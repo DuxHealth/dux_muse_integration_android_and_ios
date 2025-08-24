@@ -46,6 +46,12 @@ class MainActivity : FlutterActivity() {
                 "disconnectDevice" -> {
                     disconnectFromDevice(result)
                 }
+                "startDataStream" -> {
+                    startDataStreaming(result)
+                }
+                "stopDataStream" -> {
+                    stopDataStreaming(result)
+                }
                 else -> {
                     result.notImplemented()
                 }
@@ -131,6 +137,32 @@ class MainActivity : FlutterActivity() {
             }
         } catch (e: Exception) {
             result.error("CONNECTION_ERROR", "Failed to disconnect device", e.message)
+        }
+    }
+    
+    private fun startDataStreaming(result: MethodChannel.Result) {
+        try {
+            currentMuse?.let { muse ->
+                muse.enableDataTransmission(true)
+                result.success(true)
+            } ?: run {
+                result.error("NO_DEVICE", "No device connected", null)
+            }
+        } catch (e: Exception) {
+            result.error("STREAMING_ERROR", "Failed to start data streaming", e.message)
+        }
+    }
+    
+    private fun stopDataStreaming(result: MethodChannel.Result) {
+        try {
+            currentMuse?.let { muse ->
+                muse.enableDataTransmission(false)
+                result.success(true)
+            } ?: run {
+                result.error("NO_DEVICE", "No device connected", null)
+            }
+        } catch (e: Exception) {
+            result.error("STREAMING_ERROR", "Failed to stop data streaming", e.message)
         }
     }
 }
