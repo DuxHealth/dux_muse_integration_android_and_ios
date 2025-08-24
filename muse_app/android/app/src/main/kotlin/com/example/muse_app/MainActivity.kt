@@ -6,6 +6,7 @@ import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.EventChannel
 
 import com.choosemuse.libmuse.MuseManagerAndroid
+import com.choosemuse.libmuse.Muse
 
 class MainActivity : FlutterActivity() {
     
@@ -19,6 +20,7 @@ class MainActivity : FlutterActivity() {
     
     // Muse SDK Components
     private lateinit var museManager: MuseManagerAndroid
+    private var currentMuse: Muse? = null
     private var isScanning = false
     
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -36,6 +38,13 @@ class MainActivity : FlutterActivity() {
                 }
                 "stopScan" -> {
                     stopDeviceScan(result)
+                }
+                "connectDevice" -> {
+                    val deviceId = call.argument<String>("deviceId")
+                    connectToDevice(deviceId, result)
+                }
+                "disconnectDevice" -> {
+                    disconnectFromDevice(result)
                 }
                 else -> {
                     result.notImplemented()
@@ -86,6 +95,42 @@ class MainActivity : FlutterActivity() {
             result.success(true)
         } catch (e: Exception) {
             result.error("SCAN_ERROR", "Failed to stop device scan", e.message)
+        }
+    }
+    
+    private fun connectToDevice(deviceId: String?, result: MethodChannel.Result) {
+        if (deviceId == null) {
+            result.error("INVALID_ARGUMENT", "Device ID is required", null)
+            return
+        }
+        
+        try {
+            val muses = museManager.getMuses()
+            val targetMuse = muses.find { it.macAddress == deviceId }
+            
+            if (targetMuse != null) {
+                currentMuse = targetMuse
+                targetMuse.connect()
+                result.success(true)
+            } else {
+                result.error("DEVICE_NOT_FOUND", "Device with ID $deviceId not found", null)
+            }
+        } catch (e: Exception) {
+            result.error("CONNECTION_ERROR", "Failed to connect to device", e.message)
+        }
+    }
+    
+    private fun disconnectFromDevice(result: MethodChannel.Result) {
+        try {
+            currentMuse?.let { muse ->
+                muse.disconnect()
+                currentMuse = null
+                result.success(true)
+            } ?: run {
+                result.error("NO_DEVICE", "No device connected", null)
+            }
+        } catch (e: Exception) {
+            result.error("CONNECTION_ERROR", "Failed to disconnect device", e.message)
         }
     }
 }
