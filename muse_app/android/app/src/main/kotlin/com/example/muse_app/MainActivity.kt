@@ -33,5 +33,14 @@ class MainActivity : FlutterActivity() {
         
         // Set up EventChannel for real-time data
         eventChannel = EventChannel(flutterEngine.dartExecutor.binaryMessenger, EVENT_CHANNEL_NAME)
+        eventChannel.setStreamHandler(object : EventChannel.StreamHandler {
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                // Handle stream start
+            }
+            
+            override fun onCancel(arguments: Any?) {
+                // Handle stream cancel
+            }
+        })
     }
 }
