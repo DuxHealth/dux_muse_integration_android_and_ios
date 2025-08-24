@@ -48,25 +48,6 @@ lib/
   - **EventChannel**: Real-time data streaming (device discovery, connection status, EEG data, errors)
   - Singleton pattern for easy access across the app
 
-## Development Guidelines
-
-- **File Naming**: Use snake_case for file names (e.g., `muse_device.dart`)
-- **Class Naming**: Use PascalCase for class names (e.g., `MuseDevice`)
-- **Import Organization**: Group imports by: Flutter/Dart core, third-party packages, local files
-- **Documentation**: All public classes and methods have comprehensive Sphinx-style docstrings
-
-## Current Implementation Status
-
-### ✅ **Completed (Phase 2, Step 4)**
-- **Data Models**: Complete MuseDevice, MuseData, and MuseStatus classes
-- **Platform Channel Service**: Full MethodChannel and EventChannel implementation
-- **Flutter UI**: Complete app with SDK initialization and device scanning
-- **Event Handling**: Real-time event listeners for device discovery and status updates
-
-### 🔄 **Next Steps (Phase 2, Steps 5-6)**
-- **Native Android Handler**: Implement MethodChannel handlers in MainActivity.kt
-- **Native iOS Handler**: Implement MethodChannel handlers in AppDelegate.swift
-- **SDK Integration**: Connect platform channels to actual Muse SDK calls
 
 ## Technical Architecture
 
