@@ -5,6 +5,8 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.EventChannel
 
+import com.choosemuse.libmuse.MuseManagerAndroid
+
 class MainActivity : FlutterActivity() {
     
     companion object {
