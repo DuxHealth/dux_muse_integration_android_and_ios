@@ -19,6 +19,7 @@ class MainActivity : FlutterActivity() {
     
     // Muse SDK Components
     private lateinit var museManager: MuseManagerAndroid
+    private var isScanning = false
     
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -29,6 +30,12 @@ class MainActivity : FlutterActivity() {
             when (call.method) {
                 "initializeSDK" -> {
                     initializeMuseSDK(result)
+                }
+                "scanDevices" -> {
+                    startDeviceScan(result)
+                }
+                "stopScan" -> {
+                    stopDeviceScan(result)
                 }
                 else -> {
                     result.notImplemented()
@@ -55,6 +62,30 @@ class MainActivity : FlutterActivity() {
             result.success(true)
         } catch (e: Exception) {
             result.error("SDK_INIT_ERROR", "Failed to initialize Muse SDK", e.message)
+        }
+    }
+    
+    private fun startDeviceScan(result: MethodChannel.Result) {
+        try {
+            if (!isScanning) {
+                museManager.startListening()
+                isScanning = true
+            }
+            result.success(emptyList<Map<String, Any>>())
+        } catch (e: Exception) {
+            result.error("SCAN_ERROR", "Failed to start device scan", e.message)
+        }
+    }
+    
+    private fun stopDeviceScan(result: MethodChannel.Result) {
+        try {
+            if (isScanning) {
+                museManager.stopListening()
+                isScanning = false
+            }
+            result.success(true)
+        } catch (e: Exception) {
+            result.error("SCAN_ERROR", "Failed to stop device scan", e.message)
         }
     }
 }
