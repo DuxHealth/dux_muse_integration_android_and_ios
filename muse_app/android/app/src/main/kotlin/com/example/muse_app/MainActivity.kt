@@ -17,6 +17,9 @@ class MainActivity : FlutterActivity() {
     private lateinit var methodChannel: MethodChannel
     private lateinit var eventChannel: EventChannel
     
+    // Muse SDK Components
+    private lateinit var museManager: MuseManagerAndroid
+    
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         
@@ -25,7 +28,7 @@ class MainActivity : FlutterActivity() {
         methodChannel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "initializeSDK" -> {
-                    result.success(true)
+                    initializeMuseSDK(result)
                 }
                 else -> {
                     result.notImplemented()
@@ -44,5 +47,14 @@ class MainActivity : FlutterActivity() {
                 // Handle stream cancel
             }
         })
+    }
+    
+    private fun initializeMuseSDK(result: MethodChannel.Result) {
+        try {
+            museManager = MuseManagerAndroid.getInstance()
+            result.success(true)
+        } catch (e: Exception) {
+            result.error("SDK_INIT_ERROR", "Failed to initialize Muse SDK", e.message)
+        }
     }
 }
