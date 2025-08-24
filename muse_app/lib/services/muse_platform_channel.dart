@@ -1,6 +1,7 @@
 /// Provides a platform-specific interface for interacting with Muse EEG devices.
 /// Uses Flutter's platform channels to communicate with native code for device discovery, connection, data streaming, and error handling.
 /// Implements MethodChannel for commands and EventChannel for real-time data streaming.
+library;
 import 'package:flutter/services.dart';
 import '../models/muse_device.dart';
 import '../models/muse_data.dart';

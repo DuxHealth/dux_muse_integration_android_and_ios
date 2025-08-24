@@ -1,6 +1,7 @@
 /// Main entry point for the Muse EEG app.
 /// Uses Flutter's MaterialApp to create a basic app with a home page that displays the status of the Muse EEG SDK.
 /// Implements platform channel integration for device discovery and connection management.
+library;
 
 import 'package:flutter/material.dart';
 import 'services/muse_platform_channel.dart';
