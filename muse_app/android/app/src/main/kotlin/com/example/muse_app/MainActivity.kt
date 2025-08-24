@@ -20,6 +20,16 @@ class MainActivity : FlutterActivity() {
         
         // Set up MethodChannel for commands
         methodChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, METHOD_CHANNEL_NAME)
+        methodChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "initializeSDK" -> {
+                    result.success(true)
+                }
+                else -> {
+                    result.notImplemented()
+                }
+            }
+        }
         
         // Set up EventChannel for real-time data
         eventChannel = EventChannel(flutterEngine.dartExecutor.binaryMessenger, EVENT_CHANNEL_NAME)
