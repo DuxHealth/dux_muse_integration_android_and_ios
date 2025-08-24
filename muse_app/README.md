@@ -14,3 +14,11 @@ A few resources to get you started if this is your first Flutter project:
 For help getting started with Flutter development, view the
 [online documentation](https://docs.flutter.dev/), which offers tutorials,
 samples, guidance on mobile development, and a full API reference.
+
+# TODO 
+
+## Finish Missing Steps for iOS on MacOS:
+
+1. Open Xcode and add the framework to the project
+2. Link the framework in build settings
+3. Test the iOS build to verify everything works
