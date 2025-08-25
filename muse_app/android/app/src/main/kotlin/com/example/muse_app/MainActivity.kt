@@ -17,12 +17,14 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import android.util.Log
 
 class MainActivity : FlutterActivity() {
     
     companion object {
         private const val METHOD_CHANNEL_NAME = "muse_methods"
         private const val EVENT_CHANNEL_NAME = "muse_events"
+        private const val TAG = "MainActivity" // Add our own TAG constant
         
         // Runtime permissions required for Muse SDK
         private val REQUIRED_PERMISSIONS = arrayOf(
@@ -188,10 +190,21 @@ class MainActivity : FlutterActivity() {
     
     private fun initializeMuseSDK(result: MethodChannel.Result) {
         try {
+            // Check permissions before initializing SDK
+            if (!hasRequiredPermissions()) {
+                Log.w(TAG, "Required permissions not granted, requesting permissions")
+                requestRequiredPermissions()
+                // Don't call result.success() here - we'll handle it after permissions
+                return
+            }
+            
             museManager = MuseManagerAndroid.getInstance()
             museManager.setMuseListener(museListener)
+            Log.i(TAG, "Muse SDK initialized successfully")
             result.success(true)
+            
         } catch (e: Exception) {
+            Log.e(TAG, "Failed to initialize Muse SDK", e)
             result.error("SDK_INIT_ERROR", "Failed to initialize Muse SDK", e.message)
         }
     }
