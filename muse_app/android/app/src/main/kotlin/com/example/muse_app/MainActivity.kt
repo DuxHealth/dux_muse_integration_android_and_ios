@@ -33,7 +33,23 @@ class MainActivity : FlutterActivity() {
     // Muse SDK Listeners
     private val museListener = object : MuseListener() {
         override fun museListChanged() {
-            // TODO: Implement device discovery event emission
+            val devices = museManager.getMuses()
+            val deviceList = devices.map { muse ->
+                mapOf(
+                    "id" to muse.macAddress,
+                    "name" to (muse.getName() ?: "Unknown"),
+                    "address" to muse.macAddress,
+                    "isConnected" to false,
+                    "rssi" to -50, // Default value, real RSSI would need scan data
+                    "model" to (muse.getModel()?.toString() ?: "Unknown"),
+                    "firmwareVersion" to "Unknown"
+                )
+            }
+            
+            eventSink?.success(mapOf(
+                "type" to "deviceDiscovery",
+                "data" to deviceList
+            ))
         }
     }
     
