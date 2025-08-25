@@ -53,6 +53,12 @@ class MainActivity : FlutterActivity() {
         }
     }
     
+    private val connectionListener = object : MuseConnectionListener() {
+        override fun receiveMuseConnectionPacket(packet: com.choosemuse.libmuse.MuseConnectionPacket?, muse: Muse?) {
+            // TODO: Implement connection status event emission
+        }
+    }
+    
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         
