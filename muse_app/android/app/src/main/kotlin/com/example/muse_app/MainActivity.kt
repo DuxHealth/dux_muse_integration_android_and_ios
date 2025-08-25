@@ -111,6 +111,7 @@ class MainActivity : FlutterActivity() {
                 "type" to "permissionStatus",
                 "data" to mapOf(
                     "status" to if (allGranted) "granted" else "denied",
+                    "permissions" to permissionStatus,
                     "allGranted" to allGranted
                 )
             ))
