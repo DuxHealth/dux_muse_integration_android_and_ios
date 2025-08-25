@@ -50,23 +50,49 @@ class MainActivity : FlutterActivity() {
     // Muse SDK Listeners
     private val museListener = object : MuseListener() {
         override fun museListChanged() {
-            val devices = museManager.getMuses()
-            val deviceList = devices.map { muse ->
-                mapOf(
-                    "id" to muse.macAddress,
-                    "name" to (muse.getName() ?: "Unknown"),
-                    "address" to muse.macAddress,
-                    "isConnected" to false,
-                    "rssi" to -50, // Default value, real RSSI would need scan data
-                    "model" to (muse.getModel()?.toString() ?: "Unknown"),
-                    "firmwareVersion" to "Unknown"
-                )
+            try {
+                val devices = museManager.getMuses()
+                val deviceList = devices.map { muse ->
+                    mapOf(
+                        "id" to muse.macAddress,
+                        "name" to (muse.getName() ?: "Unknown"),
+                        "address" to muse.macAddress,
+                        "isConnected" to (muse.getConnectionState() == com.choosemuse.libmuse.ConnectionState.CONNECTED),
+                        "connectionState" to muse.getConnectionState().toString(),
+                        "rssi" to -50, // TODO: Get real RSSI from scan data in Sub-Task 6C
+                        "model" to (muse.getModel()?.toString() ?: "Unknown"),
+                        "firmwareVersion" to "Unknown", // TODO: Get real firmware in Sub-Task 6C
+                        "batteryLevel" to "Unknown", // TODO: Get battery level in Sub-Task 6C
+                        "lastSeen" to System.currentTimeMillis(),
+                        "isPaired" to false // TODO: Check pairing status in Sub-Task 6C
+                    )
+                }
+                
+                // Send enhanced device discovery event to Flutter
+                eventSink?.success(mapOf(
+                    "type" to "deviceDiscovery",
+                    "data" to mapOf(
+                        "devices" to deviceList,
+                        "totalCount" to deviceList.size,
+                        "timestamp" to System.currentTimeMillis(),
+                        "scanActive" to isScanning
+                    )
+                ))
+                
+                Log.d(TAG, "Device discovery event sent: ${deviceList.size} devices found")
+                
+            } catch (e: Exception) {
+                Log.e(TAG, "Error processing device discovery", e)
+                
+                // Send error event to Flutter
+                eventSink?.success(mapOf(
+                    "type" to "discoveryError",
+                    "data" to mapOf(
+                        "error" to "Failed to process device discovery",
+                        "details" to e.message
+                    )
+                ))
             }
-            
-            eventSink?.success(mapOf(
-                "type" to "deviceDiscovery",
-                "data" to deviceList
-            ))
         }
     }
     
