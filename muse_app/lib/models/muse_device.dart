@@ -1,6 +1,8 @@
 /// Represents a Muse EEG device discovered or connected via Bluetooth.
 /// Provides properties for device identification, connection status, signal strength, and optional metadata.
 /// Includes serialization methods and string representation for debugging.
+import 'connection_state.dart';
+
 class MuseDevice {
   final String id;
   final String name;
@@ -13,19 +15,31 @@ class MuseDevice {
   final int? batteryLevel;
   final int? lastSeen;
   final bool? isPaired;
+  
+  // Add new connection state field
+  final ConnectionState? connectionStateEnum;
+  
+  // Add connection timestamps
+  final DateTime? connectionStartTime;
+  final DateTime? lastConnectionTime;
+  final Duration? lastConnectionDuration;
 
-  MuseDevice({
+  const MuseDevice({
     required this.id,
     required this.name,
     required this.address,
-    this.isConnected = false,
-    this.connectionState = 'DISCONNECTED',
-    this.rssi = 0,
-    this.model,
-    this.firmwareVersion,
-    this.batteryLevel,
-    this.lastSeen,
-    this.isPaired,
+    required this.isConnected,
+    required this.connectionState,
+    required this.rssi,
+    required this.model,
+    required this.firmwareVersion,
+    required this.batteryLevel,
+    required this.lastSeen,
+    required this.isPaired,
+    this.connectionStateEnum,
+    this.connectionStartTime,
+    this.lastConnectionTime,
+    this.lastConnectionDuration,
   });
 
   factory MuseDevice.fromMap(Map<String, dynamic> map) {
@@ -34,13 +48,28 @@ class MuseDevice {
       name: map['name'] ?? '',
       address: map['address'] ?? '',
       isConnected: map['isConnected'] ?? false,
-      connectionState: map['connectionState'] ?? 'DISCONNECTED',
+      connectionState: map['connectionState'] ?? '',
       rssi: map['rssi'] ?? 0,
-      model: map['model'],
-      firmwareVersion: map['firmwareVersion'],
-      batteryLevel: _parseIntOrNull(map['batteryLevel']),
-      lastSeen: _parseIntOrNull(map['lastSeen']),
-      isPaired: map['isPaired'],
+      model: map['model'] ?? '',
+      firmwareVersion: map['firmwareVersion'] ?? '',
+      batteryLevel: map['batteryLevel'] ?? 0,
+      lastSeen: map['lastSeen'] ?? 0,
+      isPaired: map['isPaired'] ?? false,
+      connectionStateEnum: map['connectionStateEnum'] != null 
+          ? ConnectionState.values.firstWhere(
+              (e) => e.name == map['connectionStateEnum'],
+              orElse: () => ConnectionState.disconnected,
+            )
+          : null,
+      connectionStartTime: map['connectionStartTime'] != null 
+          ? DateTime.parse(map['connectionStartTime'])
+          : null,
+      lastConnectionTime: map['lastConnectionTime'] != null 
+          ? DateTime.parse(map['lastConnectionTime'])
+          : null,
+      lastConnectionDuration: map['lastConnectionDuration'] != null 
+          ? Duration(seconds: map['lastConnectionDuration'])
+          : null,
     );
   }
 
@@ -67,6 +96,10 @@ class MuseDevice {
       'batteryLevel': batteryLevel,
       'lastSeen': lastSeen,
       'isPaired': isPaired,
+      'connectionStateEnum': connectionStateEnum?.name,
+      'connectionStartTime': connectionStartTime?.toIso8601String(),
+      'lastConnectionTime': lastConnectionTime?.toIso8601String(),
+      'lastConnectionDuration': lastConnectionDuration?.inSeconds,
     };
   }
 
@@ -82,6 +115,10 @@ class MuseDevice {
     int? batteryLevel,
     int? lastSeen,
     bool? isPaired,
+    ConnectionState? connectionStateEnum,
+    DateTime? connectionStartTime,
+    DateTime? lastConnectionTime,
+    Duration? lastConnectionDuration,
   }) {
     return MuseDevice(
       id: id ?? this.id,
@@ -95,11 +132,15 @@ class MuseDevice {
       batteryLevel: batteryLevel ?? this.batteryLevel,
       lastSeen: lastSeen ?? this.lastSeen,
       isPaired: isPaired ?? this.isPaired,
+      connectionStateEnum: connectionStateEnum ?? this.connectionStateEnum,
+      connectionStartTime: connectionStartTime ?? this.connectionStartTime,
+      lastConnectionTime: lastConnectionTime ?? this.lastConnectionTime,
+      lastConnectionDuration: lastConnectionDuration ?? this.lastConnectionDuration,
     );
   }
 
   @override
   String toString() {
-    return 'MuseDevice(id: $id, name: $name, address: $address, isConnected: $isConnected, connectionState: $connectionState)';
+    return 'MuseDevice(id: $id, name: $name, address: $address, isConnected: $isConnected, connectionState: $connectionState, connectionStateEnum: $connectionStateEnum)';
   }
 }
