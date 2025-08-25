@@ -18,6 +18,7 @@ import android.content.pm.PackageManager
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import android.util.Log
+import com.example.muse_app.utils.MuseLogger
 
 class MainActivity : FlutterActivity() {
     
@@ -302,11 +303,11 @@ class MainActivity : FlutterActivity() {
             museManager.setContext(this)
             
             isSdkInitialized = true
-            Log.i(TAG, "Muse SDK initialized successfully")
+            MuseLogger.i("Muse SDK initialized successfully", TAG)
             result.success(true)
             
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to initialize Muse SDK", e)
+            MuseLogger.e("Failed to initialize Muse SDK", TAG, e)
             isSdkInitialized = false
             result.error("SDK_INIT_ERROR", "Failed to initialize Muse SDK", e.message)
         }
@@ -338,7 +339,7 @@ class MainActivity : FlutterActivity() {
                 )
             ))
             
-            Log.i(TAG, "Device scanning started successfully")
+            MuseLogger.i("Device scanning started successfully", TAG)
             result.success(true)
             
         } catch (e: Exception) {

@@ -6,11 +6,15 @@ import 'package:flutter/services.dart';
 import '../models/muse_device.dart';
 import '../models/muse_data.dart';
 import '../models/muse_status.dart';
+import '../services/logging_service.dart';
 
 class MusePlatformChannel {
   // Channel names - must match native side
   static const MethodChannel _methodChannel = MethodChannel('muse_methods');
   static const EventChannel _eventChannel = EventChannel('muse_events');
+  
+  // Logging service
+  static final LoggingService _log = LoggingService();
 
   // Singleton pattern for easy access
   static final MusePlatformChannel _instance = MusePlatformChannel._internal();
@@ -19,6 +23,7 @@ class MusePlatformChannel {
 
   // MethodChannel methods for commands
   Future<bool> initializeSDK() async {
+    _log.platformCall('initializeSDK');
     try {
       final dynamic result = await _methodChannel.invokeMethod('initializeSDK');
       
@@ -33,13 +38,15 @@ class MusePlatformChannel {
       
       // Handle boolean result
       if (result is bool) {
+        _log.platformResponse('initializeSDK', result);
         return result;
       }
       
       // Default to false if result type is unexpected
+      _log.platformResponse('initializeSDK', 'unexpected_result_type', false);
       return false;
     } on PlatformException catch (e) {
-      print('Error initializing SDK: ${e.message}');
+      _log.platformResponse('initializeSDK', e.message, false);
       return false;
     }
   }
@@ -49,7 +56,7 @@ class MusePlatformChannel {
       final List<dynamic> result = await _methodChannel.invokeMethod('scanDevices');
       return result.map((device) => MuseDevice.fromMap(device)).toList();
     } on PlatformException catch (e) {
-      print('Error scanning devices: ${e.message}');
+      _log.error('Error scanning devices: ${e.message}');
       return [];
     }
   }
@@ -59,7 +66,7 @@ class MusePlatformChannel {
       final bool result = await _methodChannel.invokeMethod('stopScan');
       return result;
     } on PlatformException catch (e) {
-      print('Error stopping scan: ${e.message}');
+      _log.error('Error stopping scan: ${e.message}');
       return false;
     }
   }
@@ -69,7 +76,7 @@ class MusePlatformChannel {
       final bool result = await _methodChannel.invokeMethod('connectDevice', {'deviceId': deviceId});
       return result;
     } on PlatformException catch (e) {
-      print('Error connecting to device: ${e.message}');
+      _log.error('Error connecting to device: ${e.message}');
       return false;
     }
   }
@@ -80,7 +87,7 @@ class MusePlatformChannel {
         deviceId != null ? {'deviceId': deviceId} : null);
       return result;
     } on PlatformException catch (e) {
-      print('Error disconnecting device: ${e.message}');
+      _log.error('Error disconnecting device: ${e.message}');
       return false;
     }
   }
@@ -90,7 +97,7 @@ class MusePlatformChannel {
       final bool result = await _methodChannel.invokeMethod('startDataStream');
       return result;
     } on PlatformException catch (e) {
-      print('Error starting data stream: ${e.message}');
+      _log.error('Error starting data stream: ${e.message}');
       return false;
     }
   }
@@ -100,7 +107,7 @@ class MusePlatformChannel {
       final bool result = await _methodChannel.invokeMethod('stopDataStream');
       return result;
     } on PlatformException catch (e) {
-      print('Error stopping data stream: ${e.message}');
+      _log.error('Error stopping data stream: ${e.message}');
       return false;
     }
   }
@@ -110,7 +117,7 @@ class MusePlatformChannel {
       final bool result = await _methodChannel.invokeMethod('startDeviceScan');
       return result;
     } on PlatformException catch (e) {
-      print('Error starting device scan: ${e.message}');
+      _log.error('Error starting device scan: ${e.message}');
       return false;
     }
   }
@@ -120,7 +127,7 @@ class MusePlatformChannel {
       final bool result = await _methodChannel.invokeMethod('stopDeviceScan');
       return result;
     } on PlatformException catch (e) {
-      print('Error stopping device scan: ${e.message}');
+      _log.error('Error stopping device scan: ${e.message}');
       return false;
     }
   }

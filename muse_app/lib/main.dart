@@ -6,11 +6,15 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // Add this import
 import 'services/muse_platform_channel.dart';
+import 'services/logging_service.dart';
 import 'models/muse_device.dart';
 
 const EventChannel _eventChannel = EventChannel('muse_events');
 
 void main() {
+  // Initialize logging service for the app
+  LoggingService().initialize(loggerName: 'MuseEEGApp');
+  
   runApp(const MyApp());
 }
 
@@ -62,6 +66,7 @@ class MyHomePage extends StatefulWidget {
 /// 
 class _MyHomePageState extends State<MyHomePage> {
   final MusePlatformChannel _museChannel = MusePlatformChannel();
+  final LoggingService _log = LoggingService();
   bool _isInitialized = false;
   bool _isScanning = false;
   List<MuseDevice> _devices = [];
@@ -117,7 +122,7 @@ class _MyHomePageState extends State<MyHomePage> {
     });
     
     // Log error for debugging
-    print('Muse App Error: $errorMessage');
+    _log.error('Muse App Error: $errorMessage');
   }
 
   /// Schedule automatic scan retry with exponential backoff
@@ -174,7 +179,7 @@ class _MyHomePageState extends State<MyHomePage> {
             break;
             
           default:
-            print('Unknown event type: $eventType');
+            _log.warn('Unknown event type: $eventType');
         }
       }
     } catch (e) {
