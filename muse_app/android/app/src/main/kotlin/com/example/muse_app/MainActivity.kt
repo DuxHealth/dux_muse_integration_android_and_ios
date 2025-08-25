@@ -232,6 +232,10 @@ class MainActivity : FlutterActivity() {
             // Initialize Muse SDK
             museManager = MuseManagerAndroid.getInstance()
             museManager.setMuseListener(museListener)
+            
+            // Set the context before any operations - this is required for startListening()
+            museManager.setContext(this)
+            
             isSdkInitialized = true
             Log.i(TAG, "Muse SDK initialized successfully")
             result.success(true)
