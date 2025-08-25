@@ -42,6 +42,7 @@ class MainActivity : FlutterActivity() {
     private lateinit var museManager: MuseManagerAndroid
     private var currentMuse: Muse? = null
     private var isScanning = false
+    private var isSdkInitialized = false // Add this line
     
     // EventSinks for streaming data to Flutter
     private var eventSink: EventChannel.EventSink? = null
@@ -117,6 +118,25 @@ class MainActivity : FlutterActivity() {
                     "allGranted" to allGranted
                 )
             ))
+            
+            // If all permissions are granted, try to initialize SDK
+            if (allGranted && !isSdkInitialized) {
+                Log.i(TAG, "All required permissions granted, initializing Muse SDK")
+                // We need to call initializeMuseSDK without a result parameter
+                // So we'll create a simple result handler
+                val dummyResult = object : MethodChannel.Result {
+                    override fun success(result: Any?) {
+                        Log.i(TAG, "SDK initialized successfully after permissions granted")
+                    }
+                    override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {
+                        Log.e(TAG, "Failed to initialize SDK after permissions: $errorMessage")
+                    }
+                    override fun notImplemented() {
+                        Log.w(TAG, "SDK initialization not implemented")
+                    }
+                }
+                initializeMuseSDK(dummyResult)
+            }
         }
     }
     
@@ -190,21 +210,35 @@ class MainActivity : FlutterActivity() {
     
     private fun initializeMuseSDK(result: MethodChannel.Result) {
         try {
+            // Check if SDK is already initialized
+            if (isSdkInitialized) {
+                Log.i(TAG, "Muse SDK already initialized")
+                result.success(true)
+                return
+            }
+            
             // Check permissions before initializing SDK
             if (!hasRequiredPermissions()) {
                 Log.w(TAG, "Required permissions not granted, requesting permissions")
                 requestRequiredPermissions()
-                // Don't call result.success() here - we'll handle it after permissions
+                // Send a specific result indicating permissions are needed
+                result.success(mapOf(
+                    "status" to "permissions_required",
+                    "message" to "Requesting required permissions"
+                ))
                 return
             }
             
+            // Initialize Muse SDK
             museManager = MuseManagerAndroid.getInstance()
             museManager.setMuseListener(museListener)
+            isSdkInitialized = true
             Log.i(TAG, "Muse SDK initialized successfully")
             result.success(true)
             
         } catch (e: Exception) {
             Log.e(TAG, "Failed to initialize Muse SDK", e)
+            isSdkInitialized = false
             result.error("SDK_INIT_ERROR", "Failed to initialize Muse SDK", e.message)
         }
     }
