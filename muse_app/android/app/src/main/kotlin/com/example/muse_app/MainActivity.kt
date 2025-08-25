@@ -27,6 +27,9 @@ class MainActivity : FlutterActivity() {
     private var currentMuse: Muse? = null
     private var isScanning = false
     
+    // EventSinks for streaming data to Flutter
+    private var eventSink: EventChannel.EventSink? = null
+    
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         
