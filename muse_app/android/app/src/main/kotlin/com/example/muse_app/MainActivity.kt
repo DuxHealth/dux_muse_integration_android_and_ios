@@ -91,6 +91,50 @@ class MainActivity : FlutterActivity() {
         }
     }
     
+    // Handle permission request results
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        
+        if (requestCode == PERMISSION_REQUEST_CODE) {
+            val permissionStatus = permissions.zip(grantResults.toTypedArray()).associate { (permission, result) ->
+                permission to (result == PackageManager.PERMISSION_GRANTED)
+            }
+            
+            val allGranted = grantResults.all { it == PackageManager.PERMISSION_GRANTED }
+            
+            // Send permission status to Flutter
+            eventSink?.success(mapOf(
+                "type" to "permissionStatus",
+                "data" to mapOf(
+                    "status" to if (allGranted) "granted" else "denied",
+                    "allGranted" to allGranted
+                )
+            ))
+        }
+    }
+    
+    // Report current permission status to Flutter
+    private fun reportPermissionStatus() {
+        val permissionStatus = REQUIRED_PERMISSIONS.associateWith { permission ->
+            ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+        }
+        
+        val allGranted = permissionStatus.values.all { it }
+        
+        eventSink?.success(mapOf(
+            "type" to "permissionStatus",
+            "data" to mapOf(
+                "status" to if (allGranted) "granted" else "denied",
+                "permissions" to permissionStatus,
+                "allGranted" to allGranted
+            )
+        ))
+    }
+    
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         
@@ -131,6 +175,8 @@ class MainActivity : FlutterActivity() {
         eventChannel.setStreamHandler(object : EventChannel.StreamHandler {
             override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
                 eventSink = events
+                // Report current permission status when Flutter starts listening
+                reportPermissionStatus()
             }
             
             override fun onCancel(arguments: Any?) {
