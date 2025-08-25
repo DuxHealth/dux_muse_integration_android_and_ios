@@ -96,10 +96,6 @@ class _MyHomePageState extends State<MyHomePage> {
         _status = 'Error: $error';
       });
     });
-
-    // Listen for permission status updates through EventChannel
-    // Note: Permission events come through the EventChannel, not error stream
-    // We'll handle this in the native side by sending proper events
   }
 
   /// Initializes the Muse EEG SDK.
@@ -118,6 +114,7 @@ class _MyHomePageState extends State<MyHomePage> {
         _status = 'Waiting for permissions...';
       });
       // The native side will request permissions and re-initialize automatically
+      // We'll wait for the user to grant permissions
       return;
     }
     
