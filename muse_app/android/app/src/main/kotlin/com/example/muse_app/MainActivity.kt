@@ -72,7 +72,39 @@ class MainActivity : FlutterActivity() {
     
     private val connectionListener = object : MuseConnectionListener() {
         override fun receiveMuseConnectionPacket(packet: com.choosemuse.libmuse.MuseConnectionPacket?, muse: Muse?) {
-            // TODO: Implement connection status event emission
+            // Implement connection status event emission
+            try {
+                if (muse != null) {
+                    val connectionState = muse.getConnectionState()
+                    val deviceInfo = mapOf(
+                        "id" to muse.macAddress,
+                        "name" to (muse.getName() ?: "Unknown"),
+                        "address" to muse.macAddress,
+                        "connectionState" to connectionState.toString(),
+                        "model" to (muse.getModel()?.toString() ?: "Unknown"),
+                        "firmwareVersion" to "Unknown"
+                    )
+                    
+                    // Send connection status event to Flutter
+                    eventSink?.success(mapOf(
+                        "type" to "connectionStatus",
+                        "data" to deviceInfo
+                    ))
+                    
+                    Log.d(TAG, "Connection status event sent: $connectionState for device ${muse.macAddress}")
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error processing connection packet", e)
+                
+                // Send error event to Flutter
+                eventSink?.success(mapOf(
+                    "type" to "connectionError",
+                    "data" to mapOf(
+                        "error" to "Failed to process connection status",
+                        "details" to e.message
+                    )
+                ))
+            }
         }
     }
     
