@@ -48,6 +48,19 @@ class MainActivity : FlutterActivity() {
     private val dataListeners = mutableMapOf<String, MutableList<MuseDataListener>>()
     private val errorListeners = mutableMapOf<String, MuseErrorListener>()
     
+    // 4B.4: Enhanced listener management per device instance
+    
+    /**
+     * Comprehensive listener management for each device
+     * Maps device ID to all its registered listeners for proper cleanup
+     */
+    private val deviceListeners = mutableMapOf<String, MutableList<Any>>()
+    
+    /**
+     * Tracks listener types for each device for better organization
+     */
+    private val listenerTypes = mutableMapOf<String, MutableSet<String>>()
+    
     private var isScanning = false
     private var isSdkInitialized = false
     
@@ -363,7 +376,7 @@ class MainActivity : FlutterActivity() {
         }
         
         try {
-            // ADD VALIDATION HERE
+            // Validate device before operation
             if (!validateDeviceWithError(deviceId, "connectToDevice", result)) return
             
             // Check if device is already connected
@@ -381,84 +394,19 @@ class MainActivity : FlutterActivity() {
                 return
             }
             
-            // Create per-device connection listener
-            val deviceConnectionListener = object : MuseConnectionListener() {
-                override fun receiveMuseConnectionPacket(packet: com.choosemuse.libmuse.MuseConnectionPacket?, muse: Muse?) {
-                    try {
-                        if (muse != null) {
-                            val connectionState = muse.getConnectionState()
-                            val deviceInfo = mapOf(
-                                "id" to muse.macAddress,
-                                "name" to (muse.getName() ?: "Unknown"),
-                                "address" to muse.macAddress,
-                                "connectionState" to connectionState.toString(),
-                                "model" to (muse.getModel()?.toString() ?: "Unknown"),
-                                "firmwareVersion" to "Unknown"
-                            )
-                            
-                            eventSink?.success(mapOf(
-                                "type" to "connectionStatus",
-                                "data" to deviceInfo
-                            ))
-                            
-                            Log.d(TAG, "Connection status event sent: $connectionState for device ${muse.macAddress}")
-                            
-                            // Clean up if disconnected
-                            if (connectionState == com.choosemuse.libmuse.ConnectionState.DISCONNECTED) {
-                                cleanupDevice(deviceId)
-                            }
-                        }
-                    } catch (e: Exception) {
-                        Log.e(TAG, "Error processing connection packet for device $deviceId", e)
-                        
-                        eventSink?.success(mapOf(
-                            "type" to "connectionError",
-                            "data" to mapOf(
-                                "error" to "Failed to process connection status",
-                                "details" to e.message,
-                                "deviceId" to deviceId
-                            )
-                        ))
-                    }
-                }
-            }
-            
-            // Create per-device error listener - FINAL CORRECTED VERSION
-            val deviceErrorListener = object : MuseErrorListener() {
-                override fun receiveError(error: com.choosemuse.libmuse.Error, muse: Muse) {
-                    try {
-                        Log.e(TAG, "Error received for device $deviceId: ${error.getInfo()}")
-                        
-                        eventSink?.success(mapOf(
-                            "type" to "deviceError",
-                            "data" to mapOf(
-                                "deviceId" to deviceId,
-                                "errorCode" to error.getCode().toString(),
-                                "errorMessage" to error.getInfo(),
-                                "errorType" to error.getType().toString()
-                            )
-                        ))
-                    } catch (e: Exception) {
-                        Log.e(TAG, "Error processing error for device $deviceId", e)
-                    }
-                }
-            }
-            
-            // Store listeners and register them
-            connectionListeners[deviceId] = deviceConnectionListener
-            errorListeners[deviceId] = deviceErrorListener
-            
-            targetMuse.registerConnectionListener(deviceConnectionListener)
-            targetMuse.registerErrorListener(deviceErrorListener)
+            // Use the new listener management system
+            registerDeviceListeners(deviceId, targetMuse)
             
             // Connect to the device
             targetMuse.connect()
             result.success(true)
             
-            Log.d(TAG, "Connection initiated for device $deviceId")
+            Log.d(TAG, "Connection initiated for device $deviceId with proper listener management")
             
         } catch (e: Exception) {
             Log.e(TAG, "Failed to connect to device $deviceId", e)
+            // Clean up listeners on error
+            unregisterDeviceListeners(deviceId)
             result.error("CONNECTION_ERROR", "Failed to connect to device", e.message)
         }
     }
@@ -640,21 +588,18 @@ class MainActivity : FlutterActivity() {
         try {
             val muse = deviceInstances[deviceId]
             if (muse != null) {
-                // Unregister all listeners
-                muse.unregisterAllListeners()
+                // Use the new listener management system
+                unregisterDeviceListeners(deviceId)
                 
                 // Disconnect if still connected
                 if (muse.getConnectionState() == com.choosemuse.libmuse.ConnectionState.CONNECTED) {
                     muse.disconnect()
                 }
                 
-                // Remove from all maps
+                // Remove from device instances map
                 deviceInstances.remove(deviceId)
-                connectionListeners.remove(deviceId)
-                dataListeners.remove(deviceId)
-                errorListeners.remove(deviceId)
                 
-                Log.d(TAG, "Cleaned up device instance for $deviceId")
+                Log.d(TAG, "Cleaned up device instance for $deviceId with proper listener cleanup")
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error cleaning up device $deviceId", e)
@@ -753,6 +698,139 @@ class MainActivity : FlutterActivity() {
             return false
         }
         return true
+    }
+
+    /**
+     * Registers all necessary listeners for a device
+     * @param deviceId The device ID to register listeners for
+     * @param muse The Muse device instance
+     */
+    private fun registerDeviceListeners(deviceId: String, muse: Muse) {
+        try {
+            // Initialize listener collections for this device
+            deviceListeners.putIfAbsent(deviceId, mutableListOf())
+            listenerTypes.putIfAbsent(deviceId, mutableSetOf())
+            
+            // Create connection listener
+            val connectionListener = createConnectionListener(deviceId)
+            connectionListeners[deviceId] = connectionListener
+            deviceListeners[deviceId]?.add(connectionListener)
+            listenerTypes[deviceId]?.add("connection")
+            
+            // Create error listener
+            val errorListener = createErrorListener(deviceId)
+            errorListeners[deviceId] = errorListener
+            deviceListeners[deviceId]?.add(errorListener)
+            listenerTypes[deviceId]?.add("error")
+            
+            // Register listeners with the Muse device
+            muse.registerConnectionListener(connectionListener)
+            muse.registerErrorListener(errorListener)
+            
+            Log.d(TAG, "Registered listeners for device $deviceId: ${listenerTypes[deviceId]}")
+            
+        } catch (e: Exception) {
+            Log.e(TAG, "Error registering listeners for device $deviceId", e)
+            // Clean up any partially registered listeners
+            unregisterDeviceListeners(deviceId)
+        }
+    }
+    
+    /**
+     * Creates a connection listener for a specific device
+     */
+    private fun createConnectionListener(deviceId: String): MuseConnectionListener {
+        return object : MuseConnectionListener() {
+            override fun receiveMuseConnectionPacket(packet: com.choosemuse.libmuse.MuseConnectionPacket?, muse: Muse?) {
+                try {
+                    if (muse != null) {
+                        val connectionState = muse.getConnectionState()
+                        val deviceInfo = mapOf(
+                            "id" to muse.macAddress,
+                            "name" to (muse.getName() ?: "Unknown"),
+                            "address" to muse.macAddress,
+                            "connectionState" to connectionState.toString(),
+                            "model" to (muse.getModel()?.toString() ?: "Unknown"),
+                            "firmwareVersion" to "Unknown"
+                        )
+                        
+                        eventSink?.success(mapOf(
+                            "type" to "connectionStatus",
+                            "data" to deviceInfo
+                        ))
+                        
+                        Log.d(TAG, "Connection status event sent: $connectionState for device ${muse.macAddress}")
+                        
+                        // Clean up if disconnected
+                        if (connectionState == com.choosemuse.libmuse.ConnectionState.DISCONNECTED) {
+                            cleanupDevice(deviceId)
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.e(TAG, "Error processing connection packet for device $deviceId", e)
+                    
+                    eventSink?.success(mapOf(
+                        "type" to "connectionError",
+                        "data" to mapOf(
+                            "error" to "Failed to process connection status",
+                            "details" to e.message,
+                            "deviceId" to deviceId
+                        )
+                    ))
+                }
+            }
+        }
+    }
+    
+    /**
+     * Creates an error listener for a specific device
+     */
+    private fun createErrorListener(deviceId: String): MuseErrorListener {
+        return object : MuseErrorListener() {
+            override fun receiveError(error: com.choosemuse.libmuse.Error, muse: Muse) {
+                try {
+                    Log.e(TAG, "Error received for device $deviceId: ${error.getInfo()}")
+                    
+                    eventSink?.success(mapOf(
+                        "type" to "deviceError",
+                        "data" to mapOf(
+                            "deviceId" to deviceId,
+                            "errorCode" to error.getCode().toString(),
+                            "errorMessage" to error.getInfo(),
+                            "errorType" to error.getType().toString()
+                        )
+                    ))
+                } catch (e: Exception) {
+                    Log.e(TAG, "Error processing error for device $deviceId", e)
+                }
+            }
+        }
+    }
+
+    /**
+     * Unregisters all listeners for a device and cleans up resources
+     * @param deviceId The device ID to unregister listeners for
+     */
+    private fun unregisterDeviceListeners(deviceId: String) {
+        try {
+            val muse = deviceInstances[deviceId]
+
+            if (muse != null) {
+                // One-shot cleanup; avoids needing MuseDataPacketType per data listener
+                muse.unregisterAllListeners()
+                Log.d(TAG, "Unregistered all listeners for device $deviceId")
+            }
+
+            // Clean up local tracking maps
+            deviceListeners.remove(deviceId)
+            listenerTypes.remove(deviceId)
+            connectionListeners.remove(deviceId)
+            errorListeners.remove(deviceId)
+            dataListeners.remove(deviceId)
+
+        } catch (e: Exception) {
+            Log.e(TAG, "Error unregistering listeners for device $deviceId", e)
+        }
     }
 
     override fun onDestroy() {
