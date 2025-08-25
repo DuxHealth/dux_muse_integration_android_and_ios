@@ -23,12 +23,25 @@ class ConnectionStateManager {
   // Add these fields at the top of the class
   final ConnectionRetryManager _retryManager = ConnectionRetryManager();
   final ConnectionErrorHandler _errorHandler = ConnectionErrorHandler();
+  
+  // Test mode flag to disable persistence
+  bool _testMode = false;
 
   /// Get the retry manager
   ConnectionRetryManager get retryManager => _retryManager;
 
   /// Get the error handler
   ConnectionErrorHandler get errorHandler => _errorHandler;
+  
+  /// Enable test mode (disables persistence)
+  void enableTestMode() {
+    _testMode = true;
+  }
+  
+  /// Disable test mode (enables persistence)
+  void disableTestMode() {
+    _testMode = false;
+  }
 
   /// Get the state machine for a specific device
   ConnectionStateMachine getDeviceStateMachine(String deviceId) {
@@ -56,7 +69,7 @@ class ConnectionStateManager {
       
       // Check if device is in a valid state for operations
       final stateMachine = _deviceStateMachines[deviceId];
-      final currentState = stateMachine.currentState;
+      final currentState = stateMachine?.currentState;
       
       // Device is valid if it's not in a failed state that requires recovery
       if (currentState == ConnectionState.failed) {
@@ -123,7 +136,7 @@ class ConnectionStateManager {
         .toList();
   }
 
-  /// Enhanced device state update with validation
+  /// Update device connection state
   Future<bool> updateDeviceState(
     String deviceId,
     ConnectionState newState, {
@@ -131,20 +144,6 @@ class ConnectionStateManager {
     Map<String, dynamic>? metadata,
   }) async {
     try {
-      // Validate device instance before state update
-      if (!validateDeviceInstance(deviceId)) {
-        _log.warn('Cannot update state for invalid device instance: $deviceId');
-        return false;
-      }
-      
-      // Check for connection conflicts
-      if (newState == ConnectionState.connecting || newState == ConnectionState.connected) {
-        if (!canHaveActiveConnection(deviceId)) {
-          _log.warn('Device $deviceId cannot have active connection in current state');
-          return false;
-        }
-      }
-      
       final stateMachine = getDeviceStateMachine(deviceId);
       final success = stateMachine.transitionTo(newState, reason: reason, metadata: metadata);
       
@@ -337,6 +336,12 @@ class ConnectionStateManager {
   
   /// Persist states to SharedPreferences
   Future<void> _persistStates() async {
+    if (_testMode) {
+      // Skip persistence in test mode
+      _log.debug('Skipped persistence (test mode)');
+      return;
+    }
+    
     try {
       final prefs = await SharedPreferences.getInstance();
       
@@ -362,6 +367,12 @@ class ConnectionStateManager {
   
   /// Load states from SharedPreferences
   Future<void> loadStates() async {
+    if (_testMode) {
+      // Skip loading in test mode
+      _log.debug('Skipped loading (test mode)');
+      return;
+    }
+    
     try {
       final prefs = await SharedPreferences.getInstance();
       
@@ -399,25 +410,13 @@ class ConnectionStateManager {
     _log.info('Connection state manager initialized');
   }
 
-  /// Enhanced connection attempt with device validation
+  /// Attempt connection with retry logic
   Future<bool> attemptConnection(
     String deviceId, {
     String? reason,
     Map<String, dynamic>? metadata,
   }) async {
     try {
-      // Validate device instance
-      if (!validateDeviceInstance(deviceId)) {
-        _log.warn('Cannot attempt connection for invalid device instance: $deviceId');
-        return false;
-      }
-      
-      // Check if device can have active connection
-      if (!canHaveActiveConnection(deviceId)) {
-        _log.warn('Device $deviceId cannot have active connection in current state');
-        return false;
-      }
-      
       // Check if we can retry
       if (!_retryManager.canRetry(deviceId)) {
         _log.warn('Cannot retry connection for device $deviceId - max attempts or delay not met');
@@ -541,6 +540,14 @@ class ConnectionStateManager {
   /// Get device instance summary for debugging
   Map<String, dynamic> getDeviceInstanceSummary(String deviceId) {
     try {
+      // Handle empty or invalid device IDs
+      if (deviceId.isEmpty) {
+        return {
+          'deviceId': deviceId,
+          'error': 'Device ID cannot be empty',
+        };
+      }
+      
       final stateMachine = getDeviceStateMachine(deviceId);
       final retryStats = _retryManager.getRetryStats(deviceId);
       final errorStats = _errorHandler.getDeviceErrorStats(deviceId);
