@@ -7,6 +7,8 @@ import '../models/connection_state.dart';
 import '../models/connection_state_machine.dart';
 import '../models/muse_device.dart';
 import 'logging_service.dart';
+import 'connection_retry_manager.dart';
+import 'connection_error_handler.dart';
 
 /// Manages connection states for multiple devices with persistence
 class ConnectionStateManager {
@@ -18,6 +20,16 @@ class ConnectionStateManager {
   final Map<String, ConnectionStateMachine> _deviceStateMachines = {};
   ConnectionStateMachine? _globalStateMachine;
   
+  // Add these fields at the top of the class
+  final ConnectionRetryManager _retryManager = ConnectionRetryManager();
+  final ConnectionErrorHandler _errorHandler = ConnectionErrorHandler();
+
+  /// Get the retry manager
+  ConnectionRetryManager get retryManager => _retryManager;
+
+  /// Get the error handler
+  ConnectionErrorHandler get errorHandler => _errorHandler;
+
   /// Get the state machine for a specific device
   ConnectionStateMachine getDeviceStateMachine(String deviceId) {
     return _deviceStateMachines.putIfAbsent(
@@ -251,5 +263,132 @@ class ConnectionStateManager {
     await loadStates();
     await recoverStates();
     _log.info('Connection state manager initialized');
+  }
+
+  /// Attempt connection with retry logic
+  Future<bool> attemptConnection(
+    String deviceId, {
+    String? reason,
+    Map<String, dynamic>? metadata,
+  }) async {
+    try {
+      // Check if we can retry
+      if (!_retryManager.canRetry(deviceId)) {
+        _log.warn('Cannot retry connection for device $deviceId - max attempts or delay not met');
+        return false;
+      }
+
+      // Record retry attempt
+      _retryManager.recordRetryAttempt(
+        deviceId,
+        ConnectionState.connecting,
+        reason: reason,
+        metadata: metadata,
+      );
+
+      // Update state to connecting
+      final success = await updateDeviceState(
+        deviceId,
+        ConnectionState.connecting,
+        reason: reason,
+        metadata: metadata,
+      );
+
+      if (success) {
+        _log.info('Connection attempt initiated for device $deviceId');
+      } else {
+        _log.warn('Failed to update state for connection attempt on device $deviceId');
+      }
+
+      return success;
+    } catch (e) {
+      _log.error('Error during connection attempt: $e');
+      return false;
+    }
+  }
+
+  /// Handle connection failure with error categorization
+  Future<void> handleConnectionFailure(
+    String deviceId,
+    String errorMessage, {
+    ConnectionErrorCategory category = ConnectionErrorCategory.unknown,
+    ErrorSeverity severity = ErrorSeverity.medium,
+    String? details,
+    Map<String, dynamic>? metadata,
+  }) async {
+    try {
+      // Record the error
+      _errorHandler.recordError(
+        deviceId,
+        category,
+        errorMessage,
+        severity: severity,
+        details: details,
+        metadata: metadata,
+      );
+
+      // Update state to failed
+      await forceUpdateDeviceState(
+        deviceId,
+        ConnectionState.failed,
+        reason: 'Connection failed: $errorMessage',
+        metadata: metadata,
+      );
+
+      // Get recommended recovery strategy
+      final recovery = _errorHandler.getRecommendedRecovery(deviceId);
+      if (recovery != null) {
+        _log.info('Recommended recovery for device $deviceId: ${recovery.name}');
+        
+        if (recovery.automatic) {
+          _log.info('Attempting automatic recovery: ${recovery.description}');
+          // TODO: Implement automatic recovery logic
+        } else {
+          _log.info('Manual recovery required: ${recovery.description}');
+          // TODO: Notify UI for user action
+        }
+      }
+
+      _log.info('Connection failure handled for device $deviceId');
+    } catch (e) {
+      _log.error('Error handling connection failure: $e');
+    }
+  }
+
+  /// Get comprehensive connection status for a device
+  Map<String, dynamic> getDeviceConnectionStatus(String deviceId) {
+    final stateMachine = getDeviceStateMachine(deviceId);
+    final retryStats = _retryManager.getRetryStats(deviceId);
+    final errorStats = _errorHandler.getDeviceErrorStats(deviceId);
+    final recovery = _errorHandler.getRecommendedRecovery(deviceId);
+
+    return {
+      'deviceId': deviceId,
+      'currentState': stateMachine.currentState.name,
+      'stateDuration': stateMachine.getCurrentStateDuration()?.inSeconds,
+      'retryStats': retryStats,
+      'errorStats': errorStats,
+      'recommendedRecovery': recovery?.name,
+      'canRetry': _retryManager.canRetry(deviceId),
+      'hasCriticalErrors': _errorHandler.hasCriticalErrors(deviceId),
+      'lastError': errorStats['lastError'],
+    };
+  }
+
+  /// Get comprehensive status for all devices
+  Map<String, dynamic> getAllDevicesStatus() {
+    final status = <String, dynamic>{};
+    
+    for (final deviceId in _deviceStateMachines.keys) {
+      status[deviceId] = getDeviceConnectionStatus(deviceId);
+    }
+    
+    return {
+      'totalDevices': _deviceStateMachines.length,
+      'devices': status,
+      'globalState': globalStateMachine.currentState.name,
+      'hasPendingRetries': _retryManager.hasPendingRetries,
+      'totalDevicesWithErrors': _errorHandler.getAllErrorSummary()['totalDevicesWithErrors'],
+    };
   }
 }
