@@ -306,28 +306,88 @@ class MainActivity : FlutterActivity() {
     }
     
     private fun startDeviceScan(result: MethodChannel.Result) {
-        if (!ensurePermissionsBeforeOperation("startDeviceScan", result)) return
-        
         try {
-            if (!isScanning) {
-                museManager.startListening()
-                isScanning = true
+            if (!isSdkInitialized) {
+                result.error("SDK_NOT_INITIALIZED", "Muse SDK not initialized", null)
+                return
             }
-            result.success(emptyList<Map<String, Any>>())
+            
+            if (isScanning) {
+                result.error("ALREADY_SCANNING", "Device scan already in progress", null)
+                return
+            }
+            
+            // Start listening for Muse devices
+            museManager.startListening()
+            isScanning = true
+            
+            // Send scan started event to Flutter
+            eventSink?.success(mapOf(
+                "type" to "scanStatus",
+                "data" to mapOf(
+                    "status" to "started",
+                    "timestamp" to System.currentTimeMillis(),
+                    "message" to "Device scanning started"
+                )
+            ))
+            
+            Log.i(TAG, "Device scanning started successfully")
+            result.success(true)
+            
         } catch (e: Exception) {
-            result.error("SCAN_ERROR", "Failed to start device scan", e.message)
+            Log.e(TAG, "Failed to start device scan", e)
+            isScanning = false
+            
+            // Send scan error event to Flutter
+            eventSink?.success(mapOf(
+                "type" to "scanError",
+                "data" to mapOf(
+                    "error" to "Failed to start device scan",
+                    "details" to e.message
+                )
+            ))
+            
+            result.error("SCAN_START_ERROR", "Failed to start device scan", e.message)
         }
     }
     
     private fun stopDeviceScan(result: MethodChannel.Result) {
         try {
-            if (isScanning) {
-                museManager.stopListening()
-                isScanning = false
+            if (!isScanning) {
+                result.error("NOT_SCANNING", "No device scan in progress", null)
+                return
             }
+            
+            // Stop listening for Muse devices
+            museManager.stopListening()
+            isScanning = false
+            
+            // Send scan stopped event to Flutter
+            eventSink?.success(mapOf(
+                "type" to "scanStatus",
+                "data" to mapOf(
+                    "status" to "stopped",
+                    "timestamp" to System.currentTimeMillis(),
+                    "message" to "Device scanning stopped"
+                )
+            ))
+            
+            Log.i(TAG, "Device scanning stopped successfully")
             result.success(true)
+            
         } catch (e: Exception) {
-            result.error("SCAN_ERROR", "Failed to stop device scan", e.message)
+            Log.e(TAG, "Failed to stop device scan", e)
+            
+            // Send scan error event to Flutter
+            eventSink?.success(mapOf(
+                "type" to "scanError",
+                "data" to mapOf(
+                    "error" to "Failed to stop device scan",
+                    "details" to e.message
+                )
+            ))
+            
+            result.error("SCAN_STOP_ERROR", "Failed to stop device scan", e.message)
         }
     }
     
