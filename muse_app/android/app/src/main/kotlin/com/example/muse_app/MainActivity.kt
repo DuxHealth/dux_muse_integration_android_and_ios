@@ -372,7 +372,7 @@ class MainActivity : FlutterActivity() {
             }
             
             // Get or create device instance
-            val targetMuse = getOrCreateDevice(deviceId)
+            val targetMuse = getOrCreateDeviceInstance(deviceId)
             if (targetMuse == null) {
                 result.error("DEVICE_NOT_FOUND", "Device with ID $deviceId not found", null)
                 return
@@ -646,6 +646,38 @@ class MainActivity : FlutterActivity() {
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error cleaning up device $deviceId", e)
+        }
+    }
+
+    // 4B.2: Additional device instance pooling method
+    
+    /**
+     * Gets an existing device instance or creates a new one if it doesn't exist
+     * This is the enhanced version for device pooling
+     */
+    private fun getOrCreateDeviceInstance(deviceId: String): Muse? {
+        return try {
+            // First check if we already have this device instance
+            deviceInstances[deviceId]?.let { existingDevice ->
+                Log.d(TAG, "Reusing existing device instance for $deviceId")
+                return existingDevice
+            }
+            
+            // If not found, create new instance
+            val muses = museManager.getMuses()
+            val muse = muses.find { it.macAddress == deviceId }
+            
+            if (muse != null) {
+                deviceInstances[deviceId] = muse
+                Log.d(TAG, "Created new device instance for $deviceId in pool")
+                muse
+            } else {
+                Log.w(TAG, "Device $deviceId not found in available devices")
+                null
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error getting/creating device instance for $deviceId", e)
+            null
         }
     }
 
