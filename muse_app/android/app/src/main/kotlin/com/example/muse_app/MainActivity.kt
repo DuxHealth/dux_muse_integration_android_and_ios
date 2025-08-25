@@ -7,6 +7,10 @@ import io.flutter.plugin.common.EventChannel
 
 import com.choosemuse.libmuse.MuseManagerAndroid
 import com.choosemuse.libmuse.Muse
+import com.choosemuse.libmuse.MuseListener
+import com.choosemuse.libmuse.MuseConnectionListener
+import com.choosemuse.libmuse.MuseDataListener
+import com.choosemuse.libmuse.MuseErrorListener
 
 class MainActivity : FlutterActivity() {
     
