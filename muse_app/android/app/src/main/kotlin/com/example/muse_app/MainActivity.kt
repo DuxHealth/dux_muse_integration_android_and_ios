@@ -376,21 +376,16 @@ class MainActivity : FlutterActivity() {
         }
         
         try {
-            // Validate device before operation
-            if (!validateDeviceWithError(deviceId, "connectToDevice", result)) return
-            
-            // Check if device is already connected
-            val existingDevice = getDevice(deviceId)
-            if (existingDevice != null && 
-                existingDevice.getConnectionState() == com.choosemuse.libmuse.ConnectionState.CONNECTED) {
-                result.error("ALREADY_CONNECTED", "Device $deviceId is already connected", null)
+            // Get or create device instance (no premature validation - allow lazy creation)
+            val targetMuse = getOrCreateDeviceInstance(deviceId)
+            if (targetMuse == null) {
+                result.error("DEVICE_NOT_FOUND", "Device with ID $deviceId not found during discovery", null)
                 return
             }
             
-            // Get or create device instance
-            val targetMuse = getOrCreateDeviceInstance(deviceId)
-            if (targetMuse == null) {
-                result.error("DEVICE_NOT_FOUND", "Device with ID $deviceId not found", null)
+            // Check if device is already connected
+            if (targetMuse.getConnectionState() == com.choosemuse.libmuse.ConnectionState.CONNECTED) {
+                result.error("ALREADY_CONNECTED", "Device $deviceId is already connected", null)
                 return
             }
             
