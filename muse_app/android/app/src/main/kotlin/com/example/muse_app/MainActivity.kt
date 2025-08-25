@@ -244,6 +244,8 @@ class MainActivity : FlutterActivity() {
     }
     
     private fun startDeviceScan(result: MethodChannel.Result) {
+        if (!ensurePermissionsBeforeOperation("startDeviceScan", result)) return
+        
         try {
             if (!isScanning) {
                 museManager.startListening()
@@ -268,6 +270,8 @@ class MainActivity : FlutterActivity() {
     }
     
     private fun connectToDevice(deviceId: String?, result: MethodChannel.Result) {
+        if (!ensurePermissionsBeforeOperation("connectToDevice", result)) return
+        
         if (deviceId == null) {
             result.error("INVALID_ARGUMENT", "Device ID is required", null)
             return
@@ -305,6 +309,8 @@ class MainActivity : FlutterActivity() {
     }
     
     private fun startDataStreaming(result: MethodChannel.Result) {
+        if (!ensurePermissionsBeforeOperation("startDataStreaming", result)) return
+        
         try {
             currentMuse?.let { muse ->
                 muse.enableDataTransmission(true)
@@ -318,6 +324,8 @@ class MainActivity : FlutterActivity() {
     }
     
     private fun stopDataStreaming(result: MethodChannel.Result) {
+        if (!ensurePermissionsBeforeOperation("stopDataStreaming", result)) return
+        
         try {
             currentMuse?.let { muse ->
                 muse.enableDataTransmission(false)
