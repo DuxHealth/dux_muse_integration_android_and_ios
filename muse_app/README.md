@@ -371,3 +371,203 @@ Successfully implemented comprehensive runtime permission handling for the Muse 
 
 ### Next Phase Preparation
 **Phase 2 is now complete** with fully functional platform channels and SDK initialization. Ready to proceed with **Phase 3: Device Discovery** implementation, which will build upon the established platform channel infrastructure.
+
+## Testing Guide - Environment-Specific Instructions
+
+This section provides comprehensive testing instructions for each development and testing environment. Each environment has different capabilities and limitations for testing the Muse EEG headband mobile app.
+
+### Windows Environment Testing
+
+#### **What Works on Windows**
+- ✅ **Flutter Development**: Full Flutter development environment
+- ✅ **Android Development**: Complete Android SDK and toolchain
+- ✅ **Code Compilation**: All Dart and Kotlin code compiles
+- ✅ **Build Verification**: `flutter build apk` works correctly
+- ✅ **Android Emulator**: Can create and run Android emulators
+
+#### **What Doesn't Work on Windows**
+- ❌ **iOS Development**: No Xcode or iOS toolchain available
+- ❌ **iOS Testing**: Cannot build or test iOS version
+- ❌ **Physical iOS Device**: Cannot connect or test on iOS devices
+
+#### **Testing Commands for Windows**
+```bash
+# Check Flutter environment
+flutter doctor
+
+# Build Android APK
+flutter build apk
+
+# Run on Android emulator
+flutter emulators --launch <emulator_name>
+flutter run -d android
+
+# Run on connected Android device
+flutter devices
+flutter run -d <device_id>
+```
+
+#### **Windows Testing Limitations**
+- **iOS Testing**: Not possible without macOS
+- **Cross-Platform Validation**: Can only verify Android functionality
+- **iOS-Specific Issues**: Cannot identify iOS-specific problems
+
+---
+
+### Chrome (Web) Environment Testing
+
+#### **What Works on Chrome**
+- ✅ **Flutter UI**: Basic Flutter UI components render correctly
+- ✅ **App Structure**: Navigation and layout work as expected
+- ✅ **Platform Channel Calls**: Flutter attempts to call platform channels
+- ✅ **Error Handling**: Gracefully handles missing native implementations
+
+#### **What Doesn't Work on Chrome**
+- ❌ **Native Platform Channels**: No Android/iOS native code execution
+- ❌ **Muse SDK Integration**: Cannot access Muse SDK functionality
+- ❌ **Permission Handling**: No real permission dialogs
+- ❌ **Bluetooth Functionality**: No Bluetooth device access
+- ❌ **Real Device Communication**: Cannot connect to Muse devices
+
+#### **Expected Behavior on Chrome**
+```bash
+# Run on Chrome
+flutter run -d chrome
+
+# Expected Output:
+# - App launches successfully
+# - UI renders correctly
+# - Clicking "Initialize SDK" shows MissingPluginException
+# - Error: "No implementation found for method initializeSDK on channel muse_methods"
+# - Error: "No implementation found for method listen on channel muse_events"
+```
+
+#### **Chrome Testing Use Cases**
+- **UI Development**: Test Flutter UI components and layout
+- **Platform Channel Architecture**: Verify Flutter-side implementation
+- **Error Handling**: Test graceful degradation when native code unavailable
+- **Cross-Platform Validation**: Ensure Flutter code works on web
+
+---
+
+### Android Environment Testing
+
+#### **What Works on Android**
+- ✅ **Full Platform Channels**: Complete MethodChannel and EventChannel functionality
+- ✅ **Muse SDK Integration**: Full access to Muse SDK on Android
+- ✅ **Runtime Permissions**: Real permission dialogs and handling
+- ✅ **Bluetooth Functionality**: Actual Bluetooth device discovery
+- ✅ **Real Device Communication**: Can connect to physical Muse devices
+- ✅ **Permission Validation**: All SDK operations check permissions first
+
+#### **Android Testing Setup**
+
+##### **1. Enable Developer Options on Android Device**
+1. **Go to Settings** → **About phone**
+2. **Tap "Build number" 7 times** until you see "You are now a developer!"
+3. **Go back to Settings** → **Developer options**
+4. **Enable "Developer options"** toggle
+5. **Enable "USB debugging"** toggle
+
+##### **2. Connect Device to Computer**
+1. **Connect via USB cable** (use data cable, not charging-only)
+2. **On Android device**, allow USB debugging when prompted
+3. **Set USB configuration** to "File Transfer" or "MTP"
+4. **Verify connection**: `flutter devices`
+
+##### **3. Test the App**
+```bash
+# Run on Android device
+flutter run -d android
+
+# Expected Behavior:
+# 1. App installs and launches
+# 2. Click "Initialize SDK" button
+# 3. Permission dialogs appear for Bluetooth and Location
+# 4. Grant permissions when prompted
+# 5. Muse SDK initializes successfully
+# 6. Platform channels work correctly
+# 7. EventChannel streams real-time data
+```
+
+#### **Android Testing Features**
+- **Permission System**: Test runtime permission requests
+- **SDK Initialization**: Verify Muse SDK starts correctly
+- **Device Discovery**: Test Bluetooth scanning functionality
+- **Platform Channels**: Validate Flutter ↔ Native communication
+- **Error Handling**: Test real error scenarios
+
+#### **Android Testing Limitations**
+- **iOS Validation**: Cannot test iOS-specific functionality
+- **Cross-Platform Issues**: May miss platform-specific bugs
+
+---
+
+### iOS Environment Testing
+
+#### **What Works on iOS**
+- ✅ **Flutter UI**: Basic Flutter UI components render correctly
+- ✅ **Code Compilation**: iOS-specific code compiles (when built on macOS)
+- ✅ **iOS Permissions**: Real iOS permission dialogs
+- ✅ **iOS-Specific Features**: Access to iOS-specific APIs
+
+#### **What Doesn't Work on Windows**
+- ❌ **iOS Development**: No Xcode available on Windows
+- ❌ **iOS Builds**: Cannot build iOS version without macOS
+- ❌ **iOS Testing**: Cannot run or test on iOS devices
+- ❌ **iOS Simulator**: Cannot launch iOS simulator
+
+#### **iOS Testing Requirements**
+- **Hardware**: Mac computer with macOS
+- **Software**: Xcode installed and updated
+- **iOS Device**: Physical iOS device for testing
+- **Apple Developer Account**: For device provisioning
+
+#### **iOS Testing Setup (macOS Required)**
+```bash
+# On macOS with Xcode installed
+flutter doctor
+
+# Build iOS version
+flutter build ios
+
+# Run on iOS simulator
+flutter run -d ios
+
+# Run on physical iOS device
+flutter run -d <ios_device_id>
+```
+
+#### **iOS Testing Limitations on Windows**
+- **Complete Block**: Cannot test iOS functionality at all
+- **Development**: Can write iOS code but cannot validate it
+- **Integration**: Cannot verify iOS platform channel implementation
+- **Deployment**: Cannot create iOS builds or test packages
+
+---
+
+## Testing Strategy Recommendations
+
+### **For Windows Development**
+1. **Primary Testing**: Use Android device/emulator for full functionality
+2. **Secondary Testing**: Use Chrome for UI validation and error handling
+3. **iOS Preparation**: Write iOS code but defer testing until macOS access
+4. **Focus Areas**: Android platform channels, permission handling, Muse SDK integration
+
+### **For Complete Testing**
+1. **Windows**: Test Android functionality thoroughly
+2. **macOS**: Test iOS functionality and cross-platform validation
+3. **Physical Devices**: Test on real Android and iOS devices
+4. **Integration Testing**: Verify platform channels work on both platforms
+
+### **Testing Priority Order**
+1. **Android (Windows)**: Full functionality testing
+2. **Chrome (Windows)**: UI and error handling validation
+3. **iOS (macOS)**: iOS-specific functionality testing
+4. **Cross-Platform**: End-to-end testing on both platforms
+
+### **Current Testing Capabilities**
+- **Windows**: ✅ Android full testing, ✅ Chrome UI testing, ❌ iOS testing
+- **Chrome**: ✅ UI validation, ❌ Native functionality
+- **Android**: ✅ Full platform channel testing, ✅ Muse SDK integration
+- **iOS**: ❌ Cannot test on Windows, requires macOS access
