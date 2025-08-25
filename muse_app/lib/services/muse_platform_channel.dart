@@ -56,7 +56,7 @@ class MusePlatformChannel {
       final List<dynamic> result = await _methodChannel.invokeMethod('scanDevices');
       return result.map((device) => MuseDevice.fromMap(device)).toList();
     } on PlatformException catch (e) {
-      print('Error scanning devices: ${e.message}');
+      _log.error('Error scanning devices: ${e.message}');
       return [];
     }
   }
@@ -66,7 +66,7 @@ class MusePlatformChannel {
       final bool result = await _methodChannel.invokeMethod('stopScan');
       return result;
     } on PlatformException catch (e) {
-      print('Error stopping scan: ${e.message}');
+      _log.error('Error stopping scan: ${e.message}');
       return false;
     }
   }
@@ -76,7 +76,7 @@ class MusePlatformChannel {
       final bool result = await _methodChannel.invokeMethod('connectDevice', {'deviceId': deviceId});
       return result;
     } on PlatformException catch (e) {
-      print('Error connecting to device: ${e.message}');
+      _log.error('Error connecting to device: ${e.message}');
       return false;
     }
   }
@@ -87,7 +87,7 @@ class MusePlatformChannel {
         deviceId != null ? {'deviceId': deviceId} : null);
       return result;
     } on PlatformException catch (e) {
-      print('Error disconnecting device: ${e.message}');
+      _log.error('Error disconnecting device: ${e.message}');
       return false;
     }
   }
@@ -97,7 +97,7 @@ class MusePlatformChannel {
       final bool result = await _methodChannel.invokeMethod('startDataStream');
       return result;
     } on PlatformException catch (e) {
-      print('Error starting data stream: ${e.message}');
+      _log.error('Error starting data stream: ${e.message}');
       return false;
     }
   }
@@ -107,7 +107,7 @@ class MusePlatformChannel {
       final bool result = await _methodChannel.invokeMethod('stopDataStream');
       return result;
     } on PlatformException catch (e) {
-      print('Error stopping data stream: ${e.message}');
+      _log.error('Error stopping data stream: ${e.message}');
       return false;
     }
   }
@@ -117,7 +117,7 @@ class MusePlatformChannel {
       final bool result = await _methodChannel.invokeMethod('startDeviceScan');
       return result;
     } on PlatformException catch (e) {
-      print('Error starting device scan: ${e.message}');
+      _log.error('Error starting device scan: ${e.message}');
       return false;
     }
   }
@@ -127,7 +127,7 @@ class MusePlatformChannel {
       final bool result = await _methodChannel.invokeMethod('stopDeviceScan');
       return result;
     } on PlatformException catch (e) {
-      print('Error stopping device scan: ${e.message}');
+      _log.error('Error stopping device scan: ${e.message}');
       return false;
     }
   }
