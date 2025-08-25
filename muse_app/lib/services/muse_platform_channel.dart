@@ -20,8 +20,24 @@ class MusePlatformChannel {
   // MethodChannel methods for commands
   Future<bool> initializeSDK() async {
     try {
-      final bool result = await _methodChannel.invokeMethod('initializeSDK');
-      return result;
+      final dynamic result = await _methodChannel.invokeMethod('initializeSDK');
+      
+      // Handle the case where native side returns a map for permission status
+      if (result is Map) {
+        final status = result['status'] as String?;
+        if (status == 'permissions_required') {
+          // Return false to indicate initialization is pending permissions
+          return false;
+        }
+      }
+      
+      // Handle boolean result
+      if (result is bool) {
+        return result;
+      }
+      
+      // Default to false if result type is unexpected
+      return false;
     } on PlatformException catch (e) {
       print('Error initializing SDK: ${e.message}');
       return false;
