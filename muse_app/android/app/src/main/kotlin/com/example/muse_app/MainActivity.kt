@@ -363,6 +363,9 @@ class MainActivity : FlutterActivity() {
         }
         
         try {
+            // ADD VALIDATION HERE
+            if (!validateDeviceWithError(deviceId, "connectToDevice", result)) return
+            
             // Check if device is already connected
             val existingDevice = getDevice(deviceId)
             if (existingDevice != null && 
@@ -477,6 +480,9 @@ class MainActivity : FlutterActivity() {
                 result.success(true)
                 Log.d(TAG, "Disconnected from all devices")
             } else {
+                // ADD VALIDATION HERE
+                if (!validateDeviceWithError(deviceId, "disconnectFromDevice", result)) return
+                
                 // Disconnect from specific device
                 val device = getDevice(deviceId)
                 if (device == null) {
@@ -517,6 +523,9 @@ class MainActivity : FlutterActivity() {
                 result.success(true)
                 Log.d(TAG, "Data streaming started on ${connectedDevices.size} devices")
             } else {
+                // ADD VALIDATION HERE
+                if (!validateDeviceWithError(deviceId, "startDataStreaming", result)) return
+                
                 // Start streaming on specific device
                 val device = getDevice(deviceId)
                 if (device == null) {
@@ -562,6 +571,9 @@ class MainActivity : FlutterActivity() {
                 result.success(true)
                 Log.d(TAG, "Data streaming stopped on ${connectedDevices.size} devices")
             } else {
+                // ADD VALIDATION HERE
+                if (!validateDeviceWithError(deviceId, "stopDataStreaming", result)) return
+                
                 // Stop streaming on specific device
                 val device = getDevice(deviceId)
                 if (device == null) {
@@ -679,6 +691,68 @@ class MainActivity : FlutterActivity() {
             Log.e(TAG, "Error getting/creating device instance for $deviceId", e)
             null
         }
+    }
+
+    // 4B.3: Device validation before operations
+    
+    /**
+     * Validates that a device exists and is in a valid state for operations
+     * @param deviceId The device ID to validate
+     * @return true if device is valid, false otherwise
+     */
+    private fun validateDevice(deviceId: String): Boolean {
+        return try {
+            // Check if device exists in our instance map
+            val device = deviceInstances[deviceId]
+            if (device == null) {
+                Log.w(TAG, "Device validation failed: $deviceId not found in device instances")
+                return false
+            }
+            
+            // Check if device is still available in Muse Manager
+            val availableDevices = museManager.getMuses()
+            val isStillAvailable = availableDevices.any { it.macAddress == deviceId }
+            if (!isStillAvailable) {
+                Log.w(TAG, "Device validation failed: $deviceId no longer available")
+                return false
+            }
+            
+            // Check device connection state
+            val connectionState = device.getConnectionState()
+            val isValidState = connectionState != com.choosemuse.libmuse.ConnectionState.DISCONNECTED
+            
+            if (!isValidState) {
+                Log.w(TAG, "Device validation failed: $deviceId in invalid state: $connectionState")
+                return false
+            }
+            
+            Log.d(TAG, "Device validation passed for $deviceId")
+            true
+            
+        } catch (e: Exception) {
+            Log.e(TAG, "Device validation error for $deviceId", e)
+            false
+        }
+    }
+    
+    /**
+     * Validates device and returns appropriate error message if validation fails
+     * @param deviceId The device ID to validate
+     * @param operation The operation being performed (for error context)
+     * @param result The method channel result to send error to
+     * @return true if validation passed, false if failed (error already sent)
+     */
+    private fun validateDeviceWithError(deviceId: String, operation: String, result: MethodChannel.Result): Boolean {
+        if (!validateDevice(deviceId)) {
+            val errorMessage = "Device validation failed for operation: $operation"
+            Log.e(TAG, "$errorMessage - Device ID: $deviceId")
+            result.error("DEVICE_VALIDATION_FAILED", errorMessage, mapOf(
+                "deviceId" to deviceId,
+                "operation" to operation
+            ))
+            return false
+        }
+        return true
     }
 
     override fun onDestroy() {
