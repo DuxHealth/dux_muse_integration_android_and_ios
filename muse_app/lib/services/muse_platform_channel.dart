@@ -6,11 +6,15 @@ import 'package:flutter/services.dart';
 import '../models/muse_device.dart';
 import '../models/muse_data.dart';
 import '../models/muse_status.dart';
+import '../services/logging_service.dart';
 
 class MusePlatformChannel {
   // Channel names - must match native side
   static const MethodChannel _methodChannel = MethodChannel('muse_methods');
   static const EventChannel _eventChannel = EventChannel('muse_events');
+  
+  // Logging service
+  static final LoggingService _log = LoggingService();
 
   // Singleton pattern for easy access
   static final MusePlatformChannel _instance = MusePlatformChannel._internal();
@@ -19,6 +23,7 @@ class MusePlatformChannel {
 
   // MethodChannel methods for commands
   Future<bool> initializeSDK() async {
+    _log.platformCall('initializeSDK');
     try {
       final dynamic result = await _methodChannel.invokeMethod('initializeSDK');
       
@@ -33,13 +38,15 @@ class MusePlatformChannel {
       
       // Handle boolean result
       if (result is bool) {
+        _log.platformResponse('initializeSDK', result);
         return result;
       }
       
       // Default to false if result type is unexpected
+      _log.platformResponse('initializeSDK', 'unexpected_result_type', false);
       return false;
     } on PlatformException catch (e) {
-      print('Error initializing SDK: ${e.message}');
+      _log.platformResponse('initializeSDK', e.message, false);
       return false;
     }
   }

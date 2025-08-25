@@ -1,21 +1,33 @@
-import 'dart:developer' as developer;
-import 'package:logging/logging.dart';
-import 'package:logger/logger.dart' as pretty_logger;
-
 /// Centralized logging service for the Muse EEG app
 /// Provides structured logging with configurable levels and formatting
 library;
 
+import 'dart:developer' as developer;
+import 'package:logging/logging.dart';
+import 'package:logger/logger.dart' as pretty_logger;
+
 class LoggingService {
   static final LoggingService _instance = LoggingService._internal();
   factory LoggingService() => _instance;
-  LoggingService._internal();
+  LoggingService._internal() {
+    // Auto-initialize with default settings
+    _initialize();
+  }
 
   late final Logger _logger;
   late final pretty_logger.Logger _prettyLogger;
+  bool _isInitialized = false;
+  
+  /// Initialize the logging service with default settings
+  void _initialize() {
+    if (_isInitialized) return;
+    initialize(); // Call public initialize with defaults
+  }
   
   /// Initialize the logging service
   void initialize({String loggerName = 'MuseApp', Level level = Level.INFO}) {
+    if (_isInitialized) return; // Prevent double initialization
+    
     // Set up dart:developer logging
     _logger = Logger(loggerName);
     
@@ -45,6 +57,8 @@ class LoggingService {
         stackTrace: record.stackTrace,
       );
     });
+    
+    _isInitialized = true;
   }
   
   /// Log debug message
