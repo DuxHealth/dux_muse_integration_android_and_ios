@@ -42,6 +42,10 @@ android {
 // Add this dependencies block
 dependencies {
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.jar"))))
+    
+    // Runtime permission handling dependencies
+    implementation("androidx.activity:activity-ktx:1.8.2")
+    implementation("androidx.core:core-ktx:1.12.0")
 }
 
 flutter {
