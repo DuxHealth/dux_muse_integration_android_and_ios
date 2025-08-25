@@ -66,6 +66,7 @@ class MyHomePage extends StatefulWidget {
 /// 
 class _MyHomePageState extends State<MyHomePage> {
   final MusePlatformChannel _museChannel = MusePlatformChannel();
+  final LoggingService _log = LoggingService();
   bool _isInitialized = false;
   bool _isScanning = false;
   List<MuseDevice> _devices = [];
@@ -121,7 +122,7 @@ class _MyHomePageState extends State<MyHomePage> {
     });
     
     // Log error for debugging
-    print('Muse App Error: $errorMessage');
+    _log.error('Muse App Error: $errorMessage');
   }
 
   /// Schedule automatic scan retry with exponential backoff
@@ -178,7 +179,7 @@ class _MyHomePageState extends State<MyHomePage> {
             break;
             
           default:
-            print('Unknown event type: $eventType');
+            _log.warn('Unknown event type: $eventType');
         }
       }
     } catch (e) {
