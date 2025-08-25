@@ -48,6 +48,29 @@ class MainActivityTest {
         assertTrue("Should contain ACCESS_FINE_LOCATION", requiredPermissions.contains(Manifest.permission.ACCESS_FINE_LOCATION))
     }
     
+    @Test
+    fun `test channel names match Flutter platform channel expectations`() {
+        val companion = MainActivity::class.companionObject!!
+        val companionInstance = companion.objectInstance!!
+        
+        // Test that our channel names match the expected Flutter platform channel names
+        val methodChannelName = getPrivateConstant(companion, companionInstance, "METHOD_CHANNEL_NAME")
+        val eventChannelName = getPrivateConstant(companion, companionInstance, "EVENT_CHANNEL_NAME")
+        
+        // These should match what's defined in Flutter lib/services/muse_platform_channel.dart
+        assertEquals("Method channel name should match Flutter expectations", "muse_methods", methodChannelName)
+        assertEquals("Event channel name should match Flutter expectations", "muse_events", eventChannelName)
+        
+        // Channel names should be different
+        assertNotEquals("Method and Event channel names should be different", methodChannelName, eventChannelName)
+        
+        // Channel names should not be empty or null
+        assertNotNull("Method channel name should not be null", methodChannelName)
+        assertNotNull("Event channel name should not be null", eventChannelName)
+        assertTrue("Method channel name should not be empty", (methodChannelName as String).isNotEmpty())
+        assertTrue("Event channel name should not be empty", (eventChannelName as String).isNotEmpty())
+    }
+    
     private fun getPrivateConstant(companion: kotlin.reflect.KClass<*>, instance: Any?, propertyName: String): Any? {
         val property = companion.declaredMemberProperties.find { it.name == propertyName }
         assertNotNull("Property $propertyName should exist", property)
