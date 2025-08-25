@@ -245,6 +245,13 @@ class MainActivity : FlutterActivity() {
                 "stopDataStream" -> {
                     stopDataStreaming(result)
                 }
+                // ADD THESE TWO MISSING METHODS:
+                "startDeviceScan" -> {
+                    startDeviceScan(result)
+                }
+                "stopDeviceScan" -> {
+                    stopDeviceScan(result)
+                }
                 else -> {
                     result.notImplemented()
                 }
