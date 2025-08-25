@@ -329,4 +329,14 @@ class MainActivity : FlutterActivity() {
             result.error("STREAMING_ERROR", "Failed to stop data streaming", e.message)
         }
     }
+
+    // Add this helper method after the existing permission methods
+    private fun ensurePermissionsBeforeOperation(operation: String, result: MethodChannel.Result): Boolean {
+        if (!hasRequiredPermissions()) {
+            Log.w(TAG, "Required permissions not granted for operation: $operation")
+            result.error("PERMISSION_DENIED", "Required permissions not granted", null)
+            return false
+        }
+        return true
+    }
 }
