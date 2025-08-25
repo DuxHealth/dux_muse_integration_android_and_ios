@@ -6,11 +6,15 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // Add this import
 import 'services/muse_platform_channel.dart';
+import 'services/logging_service.dart';
 import 'models/muse_device.dart';
 
 const EventChannel _eventChannel = EventChannel('muse_events');
 
 void main() {
+  // Initialize logging service for the app
+  LoggingService().initialize(loggerName: 'MuseEEGApp');
+  
   runApp(const MyApp());
 }
 
