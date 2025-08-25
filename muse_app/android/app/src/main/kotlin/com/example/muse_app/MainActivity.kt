@@ -88,6 +88,7 @@ class MainActivity : FlutterActivity() {
     private fun initializeMuseSDK(result: MethodChannel.Result) {
         try {
             museManager = MuseManagerAndroid.getInstance()
+            museManager.setMuseListener(museListener)
             result.success(true)
         } catch (e: Exception) {
             result.error("SDK_INIT_ERROR", "Failed to initialize Muse SDK", e.message)
