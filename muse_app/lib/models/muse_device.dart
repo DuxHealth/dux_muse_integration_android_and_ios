@@ -44,16 +44,16 @@ class MuseDevice {
 
   factory MuseDevice.fromMap(Map<String, dynamic> map) {
     return MuseDevice(
-      id: map['id'] ?? '',
-      name: map['name'] ?? '',
-      address: map['address'] ?? '',
+      id: map['id']?.toString() ?? '',
+      name: map['name']?.toString() ?? '',
+      address: map['address']?.toString() ?? '',
       isConnected: map['isConnected'] ?? false,
-      connectionState: map['connectionState'] ?? '',
-      rssi: map['rssi'] ?? 0,
-      model: map['model'] ?? '',
-      firmwareVersion: map['firmwareVersion'] ?? '',
-      batteryLevel: map['batteryLevel'] ?? 0,
-      lastSeen: map['lastSeen'] ?? 0,
+      connectionState: map['connectionState']?.toString() ?? '',
+      rssi: _parseIntOrNull(map['rssi']) ?? 0,
+      model: map['model']?.toString() ?? '',
+      firmwareVersion: map['firmwareVersion']?.toString() ?? '',
+      batteryLevel: _parseIntOrNull(map['batteryLevel']) ?? 0,
+      lastSeen: _parseIntOrNull(map['lastSeen']) ?? 0,
       isPaired: map['isPaired'] ?? false,
       connectionStateEnum: map['connectionStateEnum'] != null 
           ? ConnectionState.values.firstWhere(
@@ -62,13 +62,13 @@ class MuseDevice {
             )
           : null,
       connectionStartTime: map['connectionStartTime'] != null 
-          ? DateTime.parse(map['connectionStartTime'])
+          ? DateTime.tryParse(map['connectionStartTime'].toString()) ?? null
           : null,
       lastConnectionTime: map['lastConnectionTime'] != null 
-          ? DateTime.parse(map['lastConnectionTime'])
+          ? DateTime.tryParse(map['lastConnectionTime'].toString()) ?? null
           : null,
       lastConnectionDuration: map['lastConnectionDuration'] != null 
-          ? Duration(seconds: map['lastConnectionDuration'])
+          ? Duration(seconds: _parseIntOrNull(map['lastConnectionDuration']) ?? 0)
           : null,
     );
   }
@@ -80,7 +80,15 @@ class MuseDevice {
     if (value is String) {
       return int.tryParse(value);
     }
-    return null;
+    if (value is double) {
+      return value.toInt();
+    }
+    // Try to convert to string first, then parse
+    try {
+      return int.tryParse(value.toString());
+    } catch (e) {
+      return null;
+    }
   }
 
   Map<String, dynamic> toMap() {
