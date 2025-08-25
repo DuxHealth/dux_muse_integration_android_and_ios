@@ -153,6 +153,7 @@ class MainActivity : FlutterActivity() {
             
             if (targetMuse != null) {
                 currentMuse = targetMuse
+                targetMuse.registerConnectionListener(connectionListener)
                 targetMuse.connect()
                 result.success(true)
             } else {
