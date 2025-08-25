@@ -97,8 +97,8 @@ class _MyHomePageState extends State<MyHomePage> {
       },
     );
 
-    // Enhanced event handling with better error recovery
-    _eventChannel.receiveBroadcastStream().listen(
+    // Listen to all events from the platform
+    _museChannel.eventsStream.listen(
       (event) {
         _handleEvent(event);
       },
@@ -156,26 +156,36 @@ class _MyHomePageState extends State<MyHomePage> {
   /// Enhanced event handling with error recovery
   void _handleEvent(dynamic event) {
     try {
-      if (event is Map<String, dynamic>) {
-        final eventType = event['type'] as String?;
+      if (event is Map) {
+        // Convert Map<Object?, Object?> to Map<String, dynamic> if needed
+        final Map<String, dynamic> safeEvent = event is Map<String, dynamic> 
+            ? event 
+            : Map<String, dynamic>.fromEntries(
+                event.entries.map((entry) => MapEntry(
+                  entry.key.toString(),
+                  entry.value,
+                )),
+              );
+        
+        final eventType = safeEvent['type'] as String?;
         
         switch (eventType) {
           case 'deviceDiscovery':
-            _handleDeviceDiscovery(event);
+            _handleDeviceDiscovery(safeEvent);
             break;
             
           case 'scanStatus':
-            _handleScanStatus(event);
+            _handleScanStatus(safeEvent);
             break;
             
           case 'connectionStatus':
-            _handleConnectionStatus(event);
+            _handleConnectionStatus(safeEvent);
             break;
             
           case 'connectionError':
           case 'scanError':
           case 'discoveryError':
-            _handleOperationError(event);
+            _handleOperationError(safeEvent);
             break;
             
           default:
@@ -190,12 +200,44 @@ class _MyHomePageState extends State<MyHomePage> {
   /// Handle device discovery events with error recovery
   void _handleDeviceDiscovery(Map<String, dynamic> event) {
     try {
-      final data = event['data'] as Map<String, dynamic>;
-      final devices = data['devices'] as List<dynamic>? ?? [];
-      final scanActive = data['scanActive'] as bool? ?? false;
+      final data = event['data'];
+      if (data is! Map) {
+        _log.warn('Device discovery data is not a Map: $data');
+        return;
+      }
+      
+      // Convert data to Map<String, dynamic> if needed
+      final Map<String, dynamic> safeData = data is Map<String, dynamic> 
+          ? data 
+          : Map<String, dynamic>.fromEntries(
+              data.entries.map((entry) => MapEntry(
+                entry.key.toString(),
+                entry.value,
+              )),
+            );
+      
+      final devices = safeData['devices'] as List<dynamic>? ?? [];
+      final scanActive = safeData['scanActive'] as bool? ?? false;
       
       setState(() {
-        _devices = devices.map((device) => MuseDevice.fromMap(device)).toList();
+        _devices = devices.map((device) {
+          // Convert each device to Map<String, dynamic> before passing to MuseDevice.fromMap
+          if (device is Map<String, dynamic>) {
+            return MuseDevice.fromMap(device);
+          } else if (device is Map) {
+            final safeDevice = Map<String, dynamic>.fromEntries(
+              device.entries.map((entry) => MapEntry(
+                entry.key.toString(),
+                entry.value,
+              )),
+            );
+            return MuseDevice.fromMap(safeDevice);
+          } else {
+            _log.warn('Device is not a Map: $device');
+            return null;
+          }
+        }).where((device) => device != null).cast<MuseDevice>().toList();
+        
         _isScanning = scanActive;
         _scanStatus = 'Found ${_devices.length} devices';
         _scanRetryCount = 0; // Reset retry count on successful discovery
@@ -209,9 +251,24 @@ class _MyHomePageState extends State<MyHomePage> {
   /// Handle scan status events with error recovery
   void _handleScanStatus(Map<String, dynamic> event) {
     try {
-      final data = event['data'] as Map<String, dynamic>;
-      final status = data['status'] as String;
-      final message = data['message'] as String;
+      final data = event['data'];
+      if (data is! Map) {
+        _log.warn('Scan status data is not a Map: $data');
+        return;
+      }
+      
+      // Convert data to Map<String, dynamic> if needed
+      final Map<String, dynamic> safeData = data is Map<String, dynamic> 
+          ? data 
+          : Map<String, dynamic>.fromEntries(
+              data.entries.map((entry) => MapEntry(
+                entry.key.toString(),
+                entry.value,
+              )),
+            );
+      
+      final status = safeData['status'] as String;
+      final message = safeData['message'] as String;
       
       setState(() {
         _isScanning = status == 'started';

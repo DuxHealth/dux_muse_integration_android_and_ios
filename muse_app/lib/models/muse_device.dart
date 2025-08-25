@@ -38,10 +38,20 @@ class MuseDevice {
       rssi: map['rssi'] ?? 0,
       model: map['model'],
       firmwareVersion: map['firmwareVersion'],
-      batteryLevel: map['batteryLevel'],
-      lastSeen: map['lastSeen'],
+      batteryLevel: _parseIntOrNull(map['batteryLevel']),
+      lastSeen: _parseIntOrNull(map['lastSeen']),
       isPaired: map['isPaired'],
     );
+  }
+
+  // Add this helper method after the fromMap method
+  static int? _parseIntOrNull(dynamic value) {
+    if (value == null) return null;
+    if (value is int) return value;
+    if (value is String) {
+      return int.tryParse(value);
+    }
+    return null;
   }
 
   Map<String, dynamic> toMap() {

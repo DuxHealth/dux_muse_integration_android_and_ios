@@ -133,27 +133,47 @@ class MusePlatformChannel {
   }
 
   // EventChannel streams for real-time data
-  Stream<MuseDevice> get deviceDiscoveryStream {
+  Stream<Map<String, dynamic>> get eventsStream {
     return _eventChannel
-        .receiveBroadcastStream('deviceDiscovery')
-        .map((event) => MuseDevice.fromMap(event));
+        .receiveBroadcastStream()
+        .map((event) {
+          // Handle the type conversion more carefully
+          if (event is Map) {
+            // Convert Map<Object?, Object?> to Map<String, dynamic>
+            return Map<String, dynamic>.fromEntries(
+              event.entries.map((entry) => MapEntry(
+                entry.key.toString(),
+                entry.value,
+              )),
+            );
+          }
+          // If it's not a Map, return an empty map to avoid crashes
+          return <String, dynamic>{};
+        });
+  }
+
+  // These streams now work by filtering the main eventsStream
+  Stream<MuseDevice> get deviceDiscoveryStream {
+    return eventsStream
+        .where((event) => event['type'] == 'deviceDiscovery')
+        .map((event) => MuseDevice.fromMap(event['data']['devices'][0]));
   }
 
   Stream<MuseStatus> get connectionStatusStream {
-    return _eventChannel
-        .receiveBroadcastStream('connectionStatus')
-        .map((event) => MuseStatus.fromMap(event));
+    return eventsStream
+        .where((event) => event['type'] == 'connectionStatus')
+        .map((event) => MuseStatus.fromMap(event['data']));
   }
 
   Stream<MuseData> get eegDataStream {
-    return _eventChannel
-        .receiveBroadcastStream('eegData')
-        .map((event) => MuseData.fromMap(event));
+    return eventsStream
+        .where((event) => event['type'] == 'eegData')
+        .map((event) => MuseData.fromMap(event['data']));
   }
 
   Stream<String> get errorEventsStream {
-    return _eventChannel
-        .receiveBroadcastStream('errorEvents')
-        .map((event) => event.toString());
+    return eventsStream
+        .where((event) => event['type']?.toString().contains('Error') == true)
+        .map((event) => event['data']['error'] ?? 'Unknown error');
   }
 }
