@@ -12,11 +12,25 @@ import com.choosemuse.libmuse.MuseConnectionListener
 import com.choosemuse.libmuse.MuseDataListener
 import com.choosemuse.libmuse.MuseErrorListener
 
+// Runtime permission handling imports
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+
 class MainActivity : FlutterActivity() {
     
     companion object {
         private const val METHOD_CHANNEL_NAME = "muse_methods"
         private const val EVENT_CHANNEL_NAME = "muse_events"
+        
+        // Runtime permissions required for Muse SDK
+        private val REQUIRED_PERMISSIONS = arrayOf(
+            Manifest.permission.BLUETOOTH_SCAN,
+            Manifest.permission.BLUETOOTH_CONNECT,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        )
+        private const val PERMISSION_REQUEST_CODE = 1001
     }
     
     private lateinit var methodChannel: MethodChannel
@@ -56,6 +70,24 @@ class MainActivity : FlutterActivity() {
     private val connectionListener = object : MuseConnectionListener() {
         override fun receiveMuseConnectionPacket(packet: com.choosemuse.libmuse.MuseConnectionPacket?, muse: Muse?) {
             // TODO: Implement connection status event emission
+        }
+    }
+    
+    // Permission checking method
+    private fun hasRequiredPermissions(): Boolean {
+        return REQUIRED_PERMISSIONS.all { permission ->
+            ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+        }
+    }
+    
+    // Permission request method
+    private fun requestRequiredPermissions() {
+        val permissionsToRequest = REQUIRED_PERMISSIONS.filter { permission ->
+            ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED
+        }.toTypedArray()
+        
+        if (permissionsToRequest.isNotEmpty()) {
+            ActivityCompat.requestPermissions(this, permissionsToRequest, PERMISSION_REQUEST_CODE)
         }
     }
     
