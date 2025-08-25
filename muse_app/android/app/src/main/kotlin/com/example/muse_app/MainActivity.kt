@@ -30,6 +30,13 @@ class MainActivity : FlutterActivity() {
     // EventSinks for streaming data to Flutter
     private var eventSink: EventChannel.EventSink? = null
     
+    // Muse SDK Listeners
+    private val museListener = object : MuseListener() {
+        override fun museListChanged() {
+            // TODO: Implement device discovery event emission
+        }
+    }
+    
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         
