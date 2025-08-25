@@ -74,9 +74,10 @@ class MusePlatformChannel {
     }
   }
 
-  Future<bool> disconnectDevice() async {
+  Future<bool> disconnectDevice([String? deviceId]) async {
     try {
-      final bool result = await _methodChannel.invokeMethod('disconnectDevice');
+      final bool result = await _methodChannel.invokeMethod('disconnectDevice', 
+        deviceId != null ? {'deviceId': deviceId} : null);
       return result;
     } on PlatformException catch (e) {
       print('Error disconnecting device: ${e.message}');
@@ -100,6 +101,26 @@ class MusePlatformChannel {
       return result;
     } on PlatformException catch (e) {
       print('Error stopping data stream: ${e.message}');
+      return false;
+    }
+  }
+
+  Future<bool> startDeviceScan() async {
+    try {
+      final bool result = await _methodChannel.invokeMethod('startDeviceScan');
+      return result;
+    } on PlatformException catch (e) {
+      print('Error starting device scan: ${e.message}');
+      return false;
+    }
+  }
+
+  Future<bool> stopDeviceScan() async {
+    try {
+      final bool result = await _methodChannel.invokeMethod('stopDeviceScan');
+      return result;
+    } on PlatformException catch (e) {
+      print('Error stopping device scan: ${e.message}');
       return false;
     }
   }

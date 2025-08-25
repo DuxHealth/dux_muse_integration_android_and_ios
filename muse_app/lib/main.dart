@@ -4,8 +4,11 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart'; // Add this import
 import 'services/muse_platform_channel.dart';
 import 'models/muse_device.dart';
+
+const EventChannel _eventChannel = EventChannel('muse_events');
 
 void main() {
   runApp(const MyApp());
@@ -60,8 +63,10 @@ class MyHomePage extends StatefulWidget {
 class _MyHomePageState extends State<MyHomePage> {
   final MusePlatformChannel _museChannel = MusePlatformChannel();
   bool _isInitialized = false;
+  bool _isScanning = false;
   List<MuseDevice> _devices = [];
   String _status = 'Not initialized';
+  String _scanStatus = 'Ready to scan';
 
   @override
   void initState() {
@@ -69,32 +74,77 @@ class _MyHomePageState extends State<MyHomePage> {
     _setupEventListeners();
   }
 
-  /// Sets up event listeners for the Muse EEG SDK.
-  /// 
-  /// Listens for device discovery, connection status, and error events from the MusePlatformChannel.
-  /// Updates the state of the app in response to these events.
   void _setupEventListeners() {
-    // Listen for device discovery
-    _museChannel.deviceDiscoveryStream.listen((device) {
-      setState(() {
-        if (!_devices.any((d) => d.id == device.id)) {
-          _devices.add(device);
+    // Listen for error events with proper stream error handling
+    _museChannel.errorEventsStream.listen(
+      (eventString) {
+        setState(() {
+          _status = 'Error: $eventString';
+        });
+      },
+      onError: (error) {
+        setState(() {
+          _status = 'Stream error: $error';
+        });
+      },
+    );
+
+    // Listen to raw event stream and filter by type
+    _eventChannel.receiveBroadcastStream().listen((event) {
+      if (event is Map<String, dynamic>) {
+        final eventType = event['type'] as String?;
+        
+        switch (eventType) {
+          case 'deviceDiscovery':
+            final data = event['data'] as Map<String, dynamic>;
+            final devices = data['devices'] as List<dynamic>? ?? [];
+            final scanActive = data['scanActive'] as bool? ?? false;
+            
+            setState(() {
+              _devices = devices.map((device) => MuseDevice.fromMap(device)).toList();
+              _isScanning = scanActive;
+              _scanStatus = 'Found ${_devices.length} devices';
+            });
+            break;
+            
+          case 'scanStatus':
+            final data = event['data'] as Map<String, dynamic>;
+            final status = data['status'] as String;
+            final message = data['message'] as String;
+            
+            setState(() {
+              _isScanning = status == 'started';
+              _scanStatus = message;
+            });
+            break;
+            
+          case 'connectionStatus':
+            final data = event['data'] as Map<String, dynamic>;
+            final deviceId = data['id'] as String;
+            final connectionState = data['connectionState'] as String;
+            
+            setState(() {
+              final deviceIndex = _devices.indexWhere((d) => d.id == deviceId);
+              if (deviceIndex != -1) {
+                _devices[deviceIndex] = _devices[deviceIndex].copyWith(
+                  connectionState: connectionState,
+                  isConnected: connectionState == 'CONNECTED',
+                );
+              }
+            });
+            break;
+            
+          case 'connectionError':
+          case 'scanError':
+          case 'discoveryError':
+            final data = event['data'] as Map<String, dynamic>;
+            final error = data['error'] as String? ?? 'Unknown error';
+            setState(() {
+              _status = 'Error: $error';
+            });
+            break;
         }
-      });
-    });
-
-    // Listen for connection status
-    _museChannel.connectionStatusStream.listen((status) {
-      setState(() {
-        _status = 'Connection: ${status.connectionState}';
-      });
-    });
-
-    // Listen for errors
-    _museChannel.errorEventsStream.listen((error) {
-      setState(() {
-        _status = 'Error: $error';
-      });
+      }
     });
   }
 
@@ -124,11 +174,8 @@ class _MyHomePageState extends State<MyHomePage> {
     });
   }
 
-  /// Scans for Muse devices.
-  /// 
-  /// Checks if the SDK is initialized and calls the scanDevices method from the MusePlatformChannel.
-  /// Updates the state of the app in response to the device discovery result.
-  Future<void> _scanDevices() async {
+  /// Starts or stops device scanning based on current state
+  Future<void> _toggleScan() async {
     if (!_isInitialized) {
       setState(() {
         _status = 'Please initialize SDK first';
@@ -136,66 +183,238 @@ class _MyHomePageState extends State<MyHomePage> {
       return;
     }
 
-    setState(() {
-      _status = 'Scanning...';
-      _devices.clear();
-    });
-
-    final devices = await _museChannel.scanDevices();
-    setState(() {
-      _devices = devices;
-      _status = 'Found ${devices.length} devices';
-    });
+    try {
+      if (_isScanning) {
+        await _museChannel.stopDeviceScan();
+      } else {
+        await _museChannel.startDeviceScan();
+      }
+    } catch (e) {
+      setState(() {
+        _status = 'Scan error: $e';
+      });
+    }
   }
 
-  /// Builds the main home page UI.
-  /// 
-  /// Displays the current status of the Muse EEG SDK, discovered Muse devices, and manages device connection events.
-  /// Integrates with the MusePlatformChannel to listen for device discovery, connection status, and error events.
-  /// Provides the primary user interface for interacting with Muse EEG devices.
+  /// Builds the scan control section
+  Widget _buildScanControls() {
+    return Card(
+      margin: const EdgeInsets.all(16.0),
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Device Discovery',
+              style: Theme.of(context).textTheme.headlineSmall,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: _isInitialized ? _toggleScan : null,
+                    icon: Icon(_isScanning ? Icons.stop : Icons.search),
+                    label: Text(_isScanning ? 'Stop Scan' : 'Start Scan'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _isScanning ? Colors.red : Colors.blue,
+                      foregroundColor: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _scanStatus,
+              style: Theme.of(context).textTheme.bodyMedium,
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Builds the device list section
+  Widget _buildDeviceList() {
+    if (_devices.isEmpty) {
+      return Card(
+        margin: const EdgeInsets.all(16.0),
+        child: Padding(
+          padding: const EdgeInsets.all(32.0),
+          child: Column(
+            children: [
+              Icon(
+                Icons.bluetooth_searching,
+                size: 64,
+                color: Colors.grey[400],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'No devices found',
+                style: Theme.of(context).textTheme.titleMedium,
+                textAlign: TextAlign.center,
+              ),
+              Text(
+                'Start scanning to discover Muse devices',
+                style: Theme.of(context).textTheme.bodyMedium,
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Card(
+      margin: const EdgeInsets.all(16.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Text(
+              'Discovered Devices (${_devices.length})',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+          ),
+          ListView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: _devices.length,
+            itemBuilder: (context, index) {
+              final device = _devices[index];
+              return ListTile(
+                leading: Icon(
+                  _getDeviceIcon(device.connectionState),
+                  color: _getDeviceColor(device.connectionState),
+                ),
+                title: Text(device.name),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${device.model} • ${device.address}'),
+                    Text('Status: ${device.connectionState}'),
+                  ],
+                ),
+                trailing: ElevatedButton(
+                  onPressed: device.connectionState == 'CONNECTED' 
+                    ? () => _disconnectDevice(device)
+                    : () => _connectDevice(device),
+                  child: Text(
+                    device.connectionState == 'CONNECTED' ? 'Disconnect' : 'Connect'
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Gets the appropriate icon for device connection state
+  IconData _getDeviceIcon(String connectionState) {
+    switch (connectionState) {
+      case 'CONNECTED':
+        return Icons.bluetooth_connected;
+      case 'CONNECTING':
+        return Icons.bluetooth_searching;
+      case 'DISCONNECTING':
+        return Icons.bluetooth_disabled;
+      default:
+        return Icons.bluetooth;
+    }
+  }
+
+  /// Gets the appropriate color for device connection state
+  Color _getDeviceColor(String connectionState) {
+    switch (connectionState) {
+      case 'CONNECTED':
+        return Colors.green;
+      case 'CONNECTING':
+        return Colors.orange;
+      case 'DISCONNECTING':
+        return Colors.red;
+      default:
+        return Colors.grey;
+    }
+  }
+
+  /// Connects to a specific device
+  Future<void> _connectDevice(MuseDevice device) async {
+    try {
+      await _museChannel.connectDevice(device.id);
+      setState(() {
+        _status = 'Connecting to ${device.name}...';
+      });
+    } catch (e) {
+      setState(() {
+        _status = 'Connection failed: $e';
+      });
+    }
+  }
+
+  /// Disconnects from a specific device
+  Future<void> _disconnectDevice(MuseDevice device) async {
+    try {
+      await _museChannel.disconnectDevice(device.id);
+      setState(() {
+        _status = 'Disconnecting from ${device.name}...';
+      });
+    } catch (e) {
+      setState(() {
+        _status = 'Disconnection failed: $e';
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        title: const Text('Muse EEG App'),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        title: Text(widget.title),
       ),
-      body: Padding(
+      body: SingleChildScrollView(
+        child: Column(
+          children: [
+            _buildSDKControls(),
+            _buildScanControls(),
+            _buildDeviceList(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Builds the SDK initialization controls
+  Widget _buildSDKControls() {
+    return Card(
+      margin: const EdgeInsets.all(16.0),
+      child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Status: $_status', style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                ElevatedButton(
-                  onPressed: _isInitialized ? null : _initializeSDK,
-                  child: const Text('Initialize SDK'),
-                ),
-                const SizedBox(width: 10),
-                ElevatedButton(
-                  onPressed: _isInitialized ? _scanDevices : null,
-                  child: const Text('Scan Devices'),
-                ),
-              ],
+            Text(
+              'SDK Initialization',
+              style: Theme.of(context).textTheme.headlineSmall,
+              textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 20),
-            Text('Devices Found: ${_devices.length}', style: Theme.of(context).textTheme.titleMedium),
-            Expanded(
-              child: ListView.builder(
-                itemCount: _devices.length,
-                itemBuilder: (context, index) {
-                  final device = _devices[index];
-                  return ListTile(
-                    title: Text(device.name),
-                    subtitle: Text('${device.address} (RSSI: ${device.rssi})'),
-                    trailing: device.isConnected 
-                        ? const Icon(Icons.bluetooth_connected, color: Colors.green)
-                        : const Icon(Icons.bluetooth, color: Colors.grey),
-                  );
-                },
-              ),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: _isInitialized ? null : _initializeSDK,
+              child: Text(_isInitialized ? 'SDK Initialized' : 'Initialize SDK'),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _status,
+              style: Theme.of(context).textTheme.bodyMedium,
+              textAlign: TextAlign.center,
             ),
           ],
         ),
