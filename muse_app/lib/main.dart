@@ -67,6 +67,13 @@ class _MyHomePageState extends State<MyHomePage> {
   List<MuseDevice> _devices = [];
   String _status = 'Not initialized';
   String _scanStatus = 'Ready to scan';
+  
+  // ADD THESE NEW ERROR HANDLING PROPERTIES:
+  String? _lastError;
+  DateTime? _lastErrorTime;
+  int _scanRetryCount = 0;
+  static const int _maxScanRetries = 3;
+  bool _isRecovering = false;
 
   @override
   void initState() {
@@ -75,77 +82,377 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   void _setupEventListeners() {
-    // Listen for error events with proper stream error handling
+    // Enhanced error handling for error events
     _museChannel.errorEventsStream.listen(
       (eventString) {
-        setState(() {
-          _status = 'Error: $eventString';
-        });
+        _handleError('Platform Error: $eventString');
       },
       onError: (error) {
-        setState(() {
-          _status = 'Stream error: $error';
-        });
+        _handleError('Stream Error: $error');
       },
     );
 
-    // Listen to raw event stream and filter by type
-    _eventChannel.receiveBroadcastStream().listen((event) {
+    // Enhanced event handling with better error recovery
+    _eventChannel.receiveBroadcastStream().listen(
+      (event) {
+        _handleEvent(event);
+      },
+      onError: (error) {
+        _handleError('Event Stream Error: $error');
+      },
+    );
+  }
+
+  /// Centralized error handling with recovery logic
+  void _handleError(String errorMessage, {bool isRecoverable = true}) {
+    setState(() {
+      _lastError = errorMessage;
+      _lastErrorTime = DateTime.now();
+      _status = errorMessage;
+      
+      // Auto-recovery for scan errors
+      if (isRecoverable && _isScanning && _scanRetryCount < _maxScanRetries) {
+        _scheduleScanRetry();
+      }
+    });
+    
+    // Log error for debugging
+    print('Muse App Error: $errorMessage');
+  }
+
+  /// Schedule automatic scan retry with exponential backoff
+  void _scheduleScanRetry() {
+    if (_scanRetryCount >= _maxScanRetries) {
+      _handleError('Scan failed after $_maxScanRetries attempts. Please try manually.', isRecoverable: false);
+      return;
+    }
+
+    setState(() {
+      _isRecovering = true;
+      _scanStatus = 'Retrying scan... (${_scanRetryCount + 1}/$_maxScanRetries)';
+    });
+
+    // Exponential backoff: 1s, 2s, 4s
+    final delay = Duration(seconds: 1 << _scanRetryCount);
+    
+    Future.delayed(delay, () async {
+      if (mounted && _isScanning) {
+        try {
+          await _museChannel.startDeviceScan();
+          _scanRetryCount = 0; // Reset on success
+        } catch (e) {
+          _scanRetryCount++;
+          _scheduleScanRetry();
+        }
+      }
+    });
+  }
+
+  /// Enhanced event handling with error recovery
+  void _handleEvent(dynamic event) {
+    try {
       if (event is Map<String, dynamic>) {
         final eventType = event['type'] as String?;
         
         switch (eventType) {
           case 'deviceDiscovery':
-            final data = event['data'] as Map<String, dynamic>;
-            final devices = data['devices'] as List<dynamic>? ?? [];
-            final scanActive = data['scanActive'] as bool? ?? false;
-            
-            setState(() {
-              _devices = devices.map((device) => MuseDevice.fromMap(device)).toList();
-              _isScanning = scanActive;
-              _scanStatus = 'Found ${_devices.length} devices';
-            });
+            _handleDeviceDiscovery(event);
             break;
             
           case 'scanStatus':
-            final data = event['data'] as Map<String, dynamic>;
-            final status = data['status'] as String;
-            final message = data['message'] as String;
-            
-            setState(() {
-              _isScanning = status == 'started';
-              _scanStatus = message;
-            });
+            _handleScanStatus(event);
             break;
             
           case 'connectionStatus':
-            final data = event['data'] as Map<String, dynamic>;
-            final deviceId = data['id'] as String;
-            final connectionState = data['connectionState'] as String;
-            
-            setState(() {
-              final deviceIndex = _devices.indexWhere((d) => d.id == deviceId);
-              if (deviceIndex != -1) {
-                _devices[deviceIndex] = _devices[deviceIndex].copyWith(
-                  connectionState: connectionState,
-                  isConnected: connectionState == 'CONNECTED',
-                );
-              }
-            });
+            _handleConnectionStatus(event);
             break;
             
           case 'connectionError':
           case 'scanError':
           case 'discoveryError':
-            final data = event['data'] as Map<String, dynamic>;
-            final error = data['error'] as String? ?? 'Unknown error';
-            setState(() {
-              _status = 'Error: $error';
-            });
+            _handleOperationError(event);
             break;
+            
+          default:
+            print('Unknown event type: $eventType');
         }
       }
-    });
+    } catch (e) {
+      _handleError('Event processing error: $e');
+    }
+  }
+
+  /// Handle device discovery events with error recovery
+  void _handleDeviceDiscovery(Map<String, dynamic> event) {
+    try {
+      final data = event['data'] as Map<String, dynamic>;
+      final devices = data['devices'] as List<dynamic>? ?? [];
+      final scanActive = data['scanActive'] as bool? ?? false;
+      
+      setState(() {
+        _devices = devices.map((device) => MuseDevice.fromMap(device)).toList();
+        _isScanning = scanActive;
+        _scanStatus = 'Found ${_devices.length} devices';
+        _scanRetryCount = 0; // Reset retry count on successful discovery
+        _isRecovering = false;
+      });
+    } catch (e) {
+      _handleError('Device discovery processing error: $e');
+    }
+  }
+
+  /// Handle scan status events with error recovery
+  void _handleScanStatus(Map<String, dynamic> event) {
+    try {
+      final data = event['data'] as Map<String, dynamic>;
+      final status = data['status'] as String;
+      final message = data['message'] as String;
+      
+      setState(() {
+        _isScanning = status == 'started';
+        _scanStatus = message;
+        
+        if (status == 'started') {
+          _scanRetryCount = 0; // Reset retry count when scan starts
+          _isRecovering = false;
+        }
+      });
+    } catch (e) {
+      _handleError('Scan status processing error: $e');
+    }
+  }
+
+  /// Handle connection status events with error recovery
+  void _handleConnectionStatus(Map<String, dynamic> event) {
+    try {
+      final data = event['data'] as Map<String, dynamic>;
+      final deviceId = data['id'] as String;
+      final connectionState = data['connectionState'] as String;
+      
+      setState(() {
+        final deviceIndex = _devices.indexWhere((d) => d.id == deviceId);
+        if (deviceIndex != -1) {
+          _devices[deviceIndex] = _devices[deviceIndex].copyWith(
+            connectionState: connectionState,
+            isConnected: connectionState == 'CONNECTED',
+          );
+        }
+      });
+    } catch (e) {
+      _handleError('Connection status processing error: $e');
+    }
+  }
+
+  /// Handle operation errors with recovery suggestions
+  void _handleOperationError(Map<String, dynamic> event) {
+    try {
+      final data = event['data'] as Map<String, dynamic>;
+      final error = data['error'] as String? ?? 'Unknown error';
+      final details = data['details'] as String?;
+      
+      String userMessage = error;
+      if (details != null) {
+        userMessage += '\n\nDetails: $details';
+      }
+      
+      // Add recovery suggestions based on error type
+      if (error.toLowerCase().contains('scan')) {
+        userMessage += '\n\nSuggestion: Try stopping and restarting the scan.';
+      } else if (error.toLowerCase().contains('connection')) {
+        userMessage += '\n\nSuggestion: Check if the device is still nearby and try reconnecting.';
+      } else if (error.toLowerCase().contains('permission')) {
+        userMessage += '\n\nSuggestion: Grant the required permissions in device settings.';
+      }
+      
+      _handleError(userMessage, isRecoverable: true);
+    } catch (e) {
+      _handleError('Error processing operation error: $e');
+    }
+  }
+
+  /// Enhanced scan toggle with error recovery
+  Future<void> _toggleScan() async {
+    if (!_isInitialized) {
+      _handleError('Please initialize SDK first', isRecoverable: false);
+      return;
+    }
+
+    try {
+      if (_isScanning) {
+        await _museChannel.stopDeviceScan();
+        setState(() {
+          _scanRetryCount = 0; // Reset retry count when manually stopping
+          _isRecovering = false;
+        });
+      } else {
+        await _museChannel.startDeviceScan();
+      }
+    } catch (e) {
+      _handleError('Scan operation failed: $e');
+    }
+  }
+
+  /// Enhanced device connection with error recovery
+  Future<void> _connectDevice(MuseDevice device) async {
+    try {
+      setState(() {
+        _status = 'Connecting to ${device.name}...';
+      });
+      
+      await _museChannel.connectDevice(device.id);
+      
+      // Connection initiated successfully
+      setState(() {
+        _status = 'Connection initiated to ${device.name}';
+      });
+    } catch (e) {
+      _handleError('Connection failed: $e\n\nSuggestion: Ensure the device is nearby and not connected to another app.');
+    }
+  }
+
+  /// Enhanced device disconnection with error recovery
+  Future<void> _disconnectDevice(MuseDevice device) async {
+    try {
+      setState(() {
+        _status = 'Disconnecting from ${device.name}...';
+      });
+      
+      await _museChannel.disconnectDevice(device.id);
+      
+      setState(() {
+        _status = 'Disconnection initiated from ${device.name}';
+      });
+    } catch (e) {
+      _handleError('Disconnection failed: $e\n\nSuggestion: Try force-closing the app if the device remains connected.');
+    }
+  }
+
+  /// Build error display widget
+  Widget _buildErrorDisplay() {
+    if (_lastError == null) return const SizedBox.shrink();
+    
+    return Card(
+      margin: const EdgeInsets.all(16.0),
+      color: Colors.red[50],
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.error_outline, color: Colors.red[700]),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Error Occurred',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: Colors.red[700],
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () {
+                    setState(() {
+                      _lastError = null;
+                      _lastErrorTime = null;
+                    });
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _lastError!,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            if (_lastErrorTime != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Time: ${_lastErrorTime!.toString().substring(11, 19)}',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Colors.grey[600],
+                ),
+              ),
+            ],
+            if (_isRecovering) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.blue[400]!),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Attempting automatic recovery...',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Colors.blue[700],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Muse EEG App'),
+        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
+      ),
+      body: SingleChildScrollView(
+        child: Column(
+          children: [
+            _buildSDKControls(),
+            _buildScanControls(),
+            _buildErrorDisplay(), // ADD THIS LINE
+            _buildDeviceList(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Builds the SDK initialization controls
+  Widget _buildSDKControls() {
+    return Card(
+      margin: const EdgeInsets.all(16.0),
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'SDK Initialization',
+              style: Theme.of(context).textTheme.headlineSmall,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: _isInitialized ? null : _initializeSDK,
+              child: Text(_isInitialized ? 'SDK Initialized' : 'Initialize SDK'),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _status,
+              style: Theme.of(context).textTheme.bodyMedium,
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   /// Initializes the Muse EEG SDK.
@@ -172,28 +479,6 @@ class _MyHomePageState extends State<MyHomePage> {
       _isInitialized = success;
       _status = success ? 'SDK Initialized' : 'Initialization Failed';
     });
-  }
-
-  /// Starts or stops device scanning based on current state
-  Future<void> _toggleScan() async {
-    if (!_isInitialized) {
-      setState(() {
-        _status = 'Please initialize SDK first';
-      });
-      return;
-    }
-
-    try {
-      if (_isScanning) {
-        await _museChannel.stopDeviceScan();
-      } else {
-        await _museChannel.startDeviceScan();
-      }
-    } catch (e) {
-      setState(() {
-        _status = 'Scan error: $e';
-      });
-    }
   }
 
   /// Builds the scan control section
@@ -342,83 +627,5 @@ class _MyHomePageState extends State<MyHomePage> {
       default:
         return Colors.grey;
     }
-  }
-
-  /// Connects to a specific device
-  Future<void> _connectDevice(MuseDevice device) async {
-    try {
-      await _museChannel.connectDevice(device.id);
-      setState(() {
-        _status = 'Connecting to ${device.name}...';
-      });
-    } catch (e) {
-      setState(() {
-        _status = 'Connection failed: $e';
-      });
-    }
-  }
-
-  /// Disconnects from a specific device
-  Future<void> _disconnectDevice(MuseDevice device) async {
-    try {
-      await _museChannel.disconnectDevice(device.id);
-      setState(() {
-        _status = 'Disconnecting from ${device.name}...';
-      });
-    } catch (e) {
-      setState(() {
-        _status = 'Disconnection failed: $e';
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Muse EEG App'),
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-      ),
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            _buildSDKControls(),
-            _buildScanControls(),
-            _buildDeviceList(),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Builds the SDK initialization controls
-  Widget _buildSDKControls() {
-    return Card(
-      margin: const EdgeInsets.all(16.0),
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'SDK Initialization',
-              style: Theme.of(context).textTheme.headlineSmall,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: _isInitialized ? null : _initializeSDK,
-              child: Text(_isInitialized ? 'SDK Initialized' : 'Initialize SDK'),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              _status,
-              style: Theme.of(context).textTheme.bodyMedium,
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }
