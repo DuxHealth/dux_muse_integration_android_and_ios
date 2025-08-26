@@ -20,6 +20,7 @@ import androidx.core.content.ContextCompat
 import android.util.Log
 import com.example.muse_app.utils.MuseLogger
 import com.example.muse_app.config.Constants
+import com.example.muse_app.permissions.PermissionManager
 
 class MainActivity : FlutterActivity() {
     
@@ -32,6 +33,9 @@ class MainActivity : FlutterActivity() {
     
     // Muse SDK Components
     private lateinit var museManager: MuseManagerAndroid
+    
+    // Permission management
+    private lateinit var permissionManager: PermissionManager
     
     // 4B.1: Per-device management maps
     private val deviceInstances = mutableMapOf<String, Muse>()
@@ -136,25 +140,17 @@ class MainActivity : FlutterActivity() {
         }
     }
     
-    // Permission checking method
+    // Permission checking method - now uses PermissionManager
     private fun hasRequiredPermissions(): Boolean {
-        return Constants.Permissions.REQUIRED.all { permission ->
-            ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
-        }
+        return permissionManager.hasRequiredPermissions()
     }
     
-    // Permission request method
+    // Permission request method - now uses PermissionManager
     private fun requestRequiredPermissions() {
-        val permissionsToRequest = Constants.Permissions.REQUIRED.filter { permission ->
-            ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED
-        }.toTypedArray()
-        
-        if (permissionsToRequest.isNotEmpty()) {
-            ActivityCompat.requestPermissions(this, permissionsToRequest, Constants.Permissions.REQUEST_CODE)
-        }
+        permissionManager.requestRequiredPermissions(this)
     }
     
-    // Handle permission request results
+    // Handle permission request results - now uses PermissionManager
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,
@@ -162,29 +158,24 @@ class MainActivity : FlutterActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         
-        if (requestCode == Constants.Permissions.REQUEST_CODE) {
-            val permissionStatus = permissions.zip(grantResults.toTypedArray()).associate { (permission, result) ->
-                permission to (result == PackageManager.PERMISSION_GRANTED)
-            }
-            
-            val allGranted = grantResults.all { it == PackageManager.PERMISSION_GRANTED }
-            
+        val report = permissionManager.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (report != null) {
             // Send permission status to Flutter
             sendEvent(Constants.EventTypes.PERMISSION_STATUS, mapOf(
-                "status" to if (allGranted) Constants.Status.GRANTED else Constants.Status.DENIED,
-                "permissions" to permissionStatus,
-                "allGranted" to allGranted
+                "status" to if (report.allGranted) Constants.Status.GRANTED else Constants.Status.DENIED,
+                "permissions" to report.permissions,
+                "allGranted" to report.allGranted
             ))
             
             // If all permissions are granted, try to initialize SDK
-            if (allGranted && !isSdkInitialized) {
+            if (report.allGranted && !isSdkInitialized) {
                 Log.i(TAG, "All required permissions granted, initializing Muse SDK")
                 val dummyResult = object : MethodChannel.Result {
                     override fun success(result: Any?) {
                         Log.i(TAG, "SDK initialized successfully after permissions granted")
                     }
                     override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {
-                        Log.e(TAG, "Failed to initialize SDK after permissions: $errorMessage")
+                        Log.e(TAG, "Failed to initialize SDK after permissions: $errorDetails")
                     }
                     override fun notImplemented() {
                         Log.w(TAG, "SDK initialization not implemented")
@@ -195,12 +186,9 @@ class MainActivity : FlutterActivity() {
         }
     }
     
-    // Report current permission status to Flutter
+    // Report current permission status to Flutter - now uses PermissionManager
     private fun reportPermissionStatus() {
-        val permissionStatus = Constants.Permissions.REQUIRED.associateWith { permission ->
-            ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
-        }
-        
+        val permissionStatus = permissionManager.permissionsStatus()
         val allGranted = permissionStatus.values.all { it }
         
         sendEvent(Constants.EventTypes.PERMISSION_STATUS, mapOf(
@@ -212,6 +200,9 @@ class MainActivity : FlutterActivity() {
     
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        
+        // Initialize PermissionManager
+        permissionManager = PermissionManager.forContext(this)
         
         // Set up MethodChannel for commands
         methodChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, Constants.Channels.METHODS)
