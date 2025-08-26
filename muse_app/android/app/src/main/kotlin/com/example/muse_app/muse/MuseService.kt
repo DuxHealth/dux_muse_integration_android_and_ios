@@ -6,6 +6,8 @@ import com.choosemuse.libmuse.Muse
 import com.choosemuse.libmuse.MuseListener
 import com.choosemuse.libmuse.MuseManagerAndroid
 import com.example.muse_app.config.Constants
+import com.example.muse_app.muse.listeners.ConnectionListenerFactory
+import com.example.muse_app.muse.listeners.ErrorListenerFactory
 
 class MuseService(
     private val context: Context,
@@ -23,6 +25,10 @@ class MuseService(
     private lateinit var museManager: MuseManagerAndroid
     private var isInitialized: Boolean = false
     private var isScanning: Boolean = false
+    
+    // Listener instances per device (for future connect/disconnect steps)
+    private val connectionListeners = mutableMapOf<String, com.choosemuse.libmuse.MuseConnectionListener>()
+    private val errorListeners = mutableMapOf<String, com.choosemuse.libmuse.MuseErrorListener>()
 
     fun initialize(): Boolean {
         return try {
