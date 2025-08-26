@@ -171,9 +171,12 @@ class MainActivity : FlutterActivity() {
         // Initialize MuseService with emitter that uses existing sendEvent surface
         museService = MuseService(
             context = this,
-            emitter = object : MuseService.EventEmitter {
+            emitter = object : MuseService.EventEmitterEx {
                 override fun emit(type: String, data: Map<String, Any>) {
                     sendEvent(type, data)
+                }
+                override fun emitEvent(event: com.example.muse_app.bridge.events.AppEvent) {
+                    bridge.emit(event)
                 }
             }
         )

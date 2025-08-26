@@ -93,11 +93,7 @@ class FlutterBridge(
                         val status = permissions.permissionsStatus()
                         val allGranted = status.values.all { it }
                         MuseLogger.d("Permission status: $status, allGranted: $allGranted", TAG)
-                        emit(Constants.EventTypes.PERMISSION_STATUS, mapOf(
-                            "status" to if (allGranted) Constants.Status.GRANTED else Constants.Status.DENIED,
-                            "permissions" to status,
-                            "allGranted" to allGranted
-                        ))
+                        emit(AppEvent.PermissionStatus(allGranted = allGranted, permissions = status))
                     } catch (e: Exception) {
                         MuseLogger.e("Error reporting permission status", TAG, e)
                     }

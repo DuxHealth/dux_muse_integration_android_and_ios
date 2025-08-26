@@ -10,6 +10,7 @@ import com.example.muse_app.config.Constants
 import com.example.muse_app.muse.listeners.ConnectionListenerFactory
 import com.example.muse_app.muse.listeners.ErrorListenerFactory
 import com.example.muse_app.utils.DuxMuseLogger as MuseLogger
+import com.example.muse_app.bridge.events.AppEvent
 
 class MuseService(
     private val context: Context,
@@ -18,6 +19,11 @@ class MuseService(
 
     interface EventEmitter {
         fun emit(type: String, data: Map<String, Any>)
+    }
+
+    // Optional extended emitter to send typed AppEvent directly
+    interface EventEmitterEx : EventEmitter {
+        fun emitEvent(event: com.example.muse_app.bridge.events.AppEvent)
     }
 
     companion object { private const val TAG = "MuseService" }
@@ -205,11 +211,16 @@ class MuseService(
     }
 
     private fun emitScanStatus(status: String, message: String) {
-        emitter.emit(Constants.EventTypes.SCAN_STATUS, mapOf(
-            "status" to status,
-            "timestamp" to System.currentTimeMillis(),
-            "message" to message
-        ))
+        // prefer AppEvent path; adapter in MainActivity bridges to bridge.emit(AppEvent)
+        if (emitter is EventEmitterEx) {
+            (emitter as EventEmitterEx).emitEvent(AppEvent.ScanStatus(status = status, message = message))
+        } else {
+            emitter.emit(Constants.EventTypes.SCAN_STATUS, mapOf(
+                "status" to status,
+                "timestamp" to System.currentTimeMillis(),
+                "message" to message
+            ))
+        }
     }
 
     private fun emitDiscovery(devices: List<Map<String, Any>>) {
@@ -232,7 +243,17 @@ class MuseService(
             try {
                 val devices = museManager.getMuses()
                 val deviceList = devices.map { muse -> DeviceInfoMapper.build(muse, includeExtendedInfo = true) }
-                emitDiscovery(deviceList)
+                if (emitter is EventEmitterEx) {
+                    (emitter as EventEmitterEx).emitEvent(
+                        AppEvent.DeviceDiscovery(
+                            devices = deviceList,
+                            totalCount = deviceList.size,
+                            scanActive = isScanning
+                        )
+                    )
+                } else {
+                    emitDiscovery(deviceList)
+                }
                 MuseLogger.d("Device discovery event sent: ${deviceList.size} devices found", TAG)
             } catch (e: Exception) {
                 MuseLogger.e("Error processing device discovery", TAG, e)
