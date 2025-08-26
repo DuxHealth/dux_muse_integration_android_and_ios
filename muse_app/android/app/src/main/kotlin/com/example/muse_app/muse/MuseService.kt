@@ -9,6 +9,7 @@ import com.choosemuse.libmuse.MuseManagerAndroid
 import com.example.muse_app.config.Constants
 import com.example.muse_app.muse.listeners.ConnectionListenerFactory
 import com.example.muse_app.muse.listeners.ErrorListenerFactory
+import com.example.muse_app.muse.listeners.DataListenerFactory
 import com.example.muse_app.utils.DuxMuseLogger as MuseLogger
 import com.example.muse_app.bridge.events.AppEvent
 
@@ -36,6 +37,7 @@ class MuseService(
     // Listener instances per device (for future connect/disconnect steps)
     private val connectionListeners = mutableMapOf<String, MuseConnectionListener>()
     private val errorListeners = mutableMapOf<String, MuseErrorListener>()
+    private val dataListeners = mutableMapOf<String, MutableMap<com.choosemuse.libmuse.MuseDataPacketType, com.choosemuse.libmuse.MuseDataListener>>()
 
     fun initialize(): Boolean {
         return try {
@@ -130,6 +132,34 @@ class MuseService(
         }
     }
 
+    // --- Streaming helpers (registration only; enable/disable handled by caller for now) ---
+    fun registerDataListener(deviceId: String, type: com.choosemuse.libmuse.MuseDataPacketType) {
+        val muse = deviceRegistry.get(deviceId) ?: return
+        val map = dataListeners.getOrPut(deviceId) { mutableMapOf() }
+        if (map.containsKey(type)) return
+        val listener = DataListenerFactory.create(deviceId, type) { id, t, payload ->
+            val event = AppEvent.DataPacket(deviceId = id, type = t.name, payload = payload)
+            if (emitter is EventEmitterEx) (emitter as EventEmitterEx).emitEvent(event) else emitter.emit(Constants.EventTypes.DATA_PACKET, mapOf(
+                "deviceId" to id, "type" to t.name, "payload" to payload, "timestamp" to System.currentTimeMillis()
+            ))
+        }
+        muse.registerDataListener(listener, type)
+        map[type] = listener
+    }
+
+    fun unregisterDataListeners(deviceId: String) {
+        try {
+            val muse = deviceRegistry.get(deviceId) ?: return
+            dataListeners[deviceId]?.forEach { (type, listener) ->
+                muse.unregisterDataListener(listener, type)
+            }
+        } catch (e: Exception) {
+            MuseLogger.e("Error unregistering data listeners for $deviceId", TAG, e)
+        } finally {
+            dataListeners.remove(deviceId)
+        }
+    }
+
     private fun registerDeviceListeners(deviceId: String, muse: Muse) {
         try {
             val connectionListener = object : MuseConnectionListener() {
@@ -177,6 +207,7 @@ class MuseService(
         } finally {
             connectionListeners.remove(deviceId)
             errorListeners.remove(deviceId)
+            dataListeners.remove(deviceId)
         }
     }
 
@@ -188,6 +219,7 @@ class MuseService(
                 val info = DeviceInfoMapper.build(muse).toMutableMap()
                 info["connectionState"] = Constants.ConnectionStates.DISCONNECTED
                 emitter.emit(Constants.EventTypes.CONNECTION_STATUS, info)
+                unregisterDataListeners(deviceId)
                 unregisterDeviceListeners(deviceId)
                 if (muse.connectionState == com.choosemuse.libmuse.ConnectionState.CONNECTED) {
                     muse.disconnect()

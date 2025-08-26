@@ -34,6 +34,7 @@ object Constants {
         const val DISCOVERY_ERROR = "discoveryError"
         const val SCAN_ERROR = "scanError"
         const val DEVICE_ERROR = "deviceError"
+        const val DATA_PACKET = "dataPacket"
     }
 
     object ScanStatus {

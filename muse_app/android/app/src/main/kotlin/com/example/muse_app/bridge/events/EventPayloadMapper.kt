@@ -26,6 +26,12 @@ object EventPayloadMapper {
             event.details?.let { put("details", it) }
             event.deviceId?.let { put("deviceId", it) }
         }
+        is AppEvent.DataPacket -> Constants.EventTypes.DATA_PACKET to mapOf(
+            "deviceId" to event.deviceId,
+            "type" to event.type,
+            "payload" to event.payload,
+            "timestamp" to event.timestamp
+        )
     }
 }
 

@@ -29,6 +29,13 @@ sealed interface AppEvent {
         val details: String? = null,
         val deviceId: String? = null
     ) : AppEvent
+
+    data class DataPacket(
+        val deviceId: String,
+        val type: String,
+        val payload: Map<String, Any>,
+        val timestamp: Long = System.currentTimeMillis()
+    ) : AppEvent
 }
 
 
