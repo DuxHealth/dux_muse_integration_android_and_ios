@@ -278,7 +278,7 @@ class MainActivity : FlutterActivity() {
             }
             
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to start device scan", e)
+            MuseLogger.e("Failed to start device scan", TAG, e)
             isScanning = false
             
             sendErrorEvent(Constants.EventTypes.SCAN_ERROR, "Failed to start device scan", e.message)
@@ -297,14 +297,14 @@ class MainActivity : FlutterActivity() {
             if (ok) {
                 // MuseService already emits scan status event
                 isScanning = false
-                Log.i(TAG, "Device scanning stopped successfully")
+                MuseLogger.i("Device scanning stopped successfully", TAG)
                 result.success(true)
             } else {
                 result.error(Constants.ErrorCodes.SCAN_STOP_ERROR, "Failed to stop device scan", null)
             }
             
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to stop device scan", e)
+            MuseLogger.e("Failed to stop device scan", TAG, e)
             
             sendErrorEvent(Constants.EventTypes.SCAN_ERROR, "Failed to stop device scan", e.message)
             result.error(Constants.ErrorCodes.SCAN_STOP_ERROR, "Failed to stop device scan", e.message)
@@ -364,7 +364,7 @@ class MainActivity : FlutterActivity() {
     
     private fun ensurePermissionsBeforeOperation(operation: String, result: MethodChannel.Result): Boolean {
         if (!hasRequiredPermissions()) {
-            Log.w(TAG, "Required permissions not granted for operation: $operation")
+            MuseLogger.w("Required permissions not granted for operation: $operation", TAG)
             result.error(Constants.ErrorCodes.PERMISSION_DENIED, "Required permissions not granted", null)
             return false
         }
@@ -382,7 +382,7 @@ class MainActivity : FlutterActivity() {
             val muses = museManager.getMuses()
             muses.find { it.macAddress == deviceId }
         } catch (e: Exception) {
-            Log.e(TAG, "Error getting/creating device for $deviceId", e)
+            MuseLogger.e("Error getting/creating device for $deviceId", TAG, e)
             null
         }
     }
@@ -413,9 +413,9 @@ class MainActivity : FlutterActivity() {
             
             sendDeviceEvent(Constants.EventTypes.CONNECTION_STATUS, deviceInfo)
             
-            Log.d(TAG, "Disconnection event sent: DISCONNECTED for device ${muse.macAddress}")
+            MuseLogger.d("Disconnection event sent: DISCONNECTED for device ${muse.macAddress}", TAG)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to send disconnection event for device $deviceId", e)
+            MuseLogger.e("Failed to send disconnection event for device $deviceId", TAG, e)
         }
     }
     
@@ -435,9 +435,9 @@ class MainActivity : FlutterActivity() {
             
             sendDeviceEvent(Constants.EventTypes.CONNECTION_STATUS, deviceInfo)
             
-            Log.d(TAG, "Disconnection event sent for unknown device: $deviceId")
+            MuseLogger.d("Disconnection event sent for unknown device: $deviceId", TAG)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to send disconnection event for unknown device $deviceId", e)
+            MuseLogger.e("Failed to send disconnection event for unknown device $deviceId", TAG, e)
         }
     }
 
@@ -452,7 +452,7 @@ class MainActivity : FlutterActivity() {
             val muses = museManager.getMuses()
             muses.find { it.macAddress == deviceId }
         } catch (e: Exception) {
-            Log.e(TAG, "Error getting/creating device instance for $deviceId", e)
+            MuseLogger.e("Error getting/creating device instance for $deviceId", TAG, e)
             null
         }
     }
@@ -469,10 +469,10 @@ class MainActivity : FlutterActivity() {
             val device = museManager.getMuses().find { it.macAddress == deviceId } ?: return false
             val state = device.connectionState
             val ok = state != com.choosemuse.libmuse.ConnectionState.DISCONNECTED
-            if (!ok) Log.w(TAG, "Device validation failed: $deviceId in invalid state: $state") else Log.d(TAG, "Device validation passed for $deviceId")
+            if (!ok) MuseLogger.w("Device validation failed: $deviceId in invalid state: $state", TAG) else MuseLogger.d("Device validation passed for $deviceId", TAG)
             ok
         } catch (e: Exception) {
-            Log.e(TAG, "Device validation error for $deviceId", e)
+            MuseLogger.e("Device validation error for $deviceId", TAG, e)
             false
         }
     }
@@ -487,7 +487,7 @@ class MainActivity : FlutterActivity() {
     private fun validateDeviceWithError(deviceId: String, operation: String, result: MethodChannel.Result): Boolean {
         if (!validateDevice(deviceId)) {
             val errorMessage = "Device validation failed for operation: $operation"
-            Log.e(TAG, "$errorMessage - Device ID: $deviceId")
+            MuseLogger.e("$errorMessage - Device ID: $deviceId", TAG)
             result.error(Constants.ErrorCodes.DEVICE_VALIDATION_FAILED, errorMessage, mapOf(
                 "deviceId" to deviceId,
                 "operation" to operation
