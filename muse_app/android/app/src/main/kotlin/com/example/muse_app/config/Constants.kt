@@ -1,0 +1,91 @@
+package com.example.muse_app.config
+
+import android.Manifest
+
+object Constants {
+    object Channels {
+        const val METHODS = "muse_methods"
+        const val EVENTS = "muse_events"
+    }
+
+    object Methods {
+        const val INITIALIZE_SDK = "initializeSDK"
+        const val START_DEVICE_SCAN = "startDeviceScan"
+        const val STOP_DEVICE_SCAN = "stopDeviceScan"
+        const val CONNECT_DEVICE = "connectDevice"
+        const val DISCONNECT_DEVICE = "disconnectDevice"
+        const val START_DATA_STREAM = "startDataStream"
+        const val STOP_DATA_STREAM = "stopDataStream"
+    }
+
+    object Operations {
+        const val START_DATA_STREAMING = "startDataStreaming"
+        const val STOP_DATA_STREAMING = "stopDataStreaming"
+        const val CONNECT_TO_DEVICE = "connectToDevice"
+        const val DISCONNECT_FROM_DEVICE = "disconnectFromDevice"
+    }
+
+    object EventTypes {
+        const val DEVICE_DISCOVERY = "deviceDiscovery"
+        const val SCAN_STATUS = "scanStatus"
+        const val PERMISSION_STATUS = "permissionStatus"
+        const val CONNECTION_STATUS = "connectionStatus"
+        const val CONNECTION_ERROR = "connectionError"
+        const val DISCOVERY_ERROR = "discoveryError"
+        const val SCAN_ERROR = "scanError"
+        const val DEVICE_ERROR = "deviceError"
+        const val DATA_PACKET = "dataPacket"
+    }
+
+    object ScanStatus {
+        const val STARTED = "started"
+        const val STOPPED = "stopped"
+    }
+
+    object ConnectionStates {
+        const val DISCONNECTED = "DISCONNECTED"
+    }
+
+    object ListenerTypes {
+        const val CONNECTION = "connection"
+        const val ERROR = "error"
+    }
+
+    object Status {
+        const val PERMISSIONS_REQUIRED = "permissions_required"
+        const val GRANTED = "granted"
+        const val DENIED = "denied"
+    }
+
+    object ErrorCodes {
+        const val SDK_NOT_INITIALIZED = "SDK_NOT_INITIALIZED"
+        const val ALREADY_SCANNING = "ALREADY_SCANNING"
+        const val NOT_SCANNING = "NOT_SCANNING"
+        const val INVALID_ARGUMENT = "INVALID_ARGUMENT"
+        const val DEVICE_NOT_FOUND = "DEVICE_NOT_FOUND"
+        const val ALREADY_CONNECTED = "ALREADY_CONNECTED"
+        const val NO_DEVICES = "NO_DEVICES"
+        const val DEVICE_NOT_CONNECTED = "DEVICE_NOT_CONNECTED"
+        const val STREAMING_ERROR = "STREAMING_ERROR"
+        const val PERMISSION_DENIED = "PERMISSION_DENIED"
+        const val DEVICE_VALIDATION_FAILED = "DEVICE_VALIDATION_FAILED"
+        const val CONNECTION_ERROR = "CONNECTION_ERROR"
+        const val SDK_INIT_ERROR = "SDK_INIT_ERROR"
+        const val SCAN_START_ERROR = "SCAN_START_ERROR"
+        const val SCAN_STOP_ERROR = "SCAN_STOP_ERROR"
+    }
+
+    object Defaults {
+        const val UNKNOWN = "Unknown"
+        const val DEFAULT_RSSI = -50
+    }
+
+    object Permissions {
+        val REQUIRED = arrayOf(
+            Manifest.permission.BLUETOOTH_SCAN,
+            Manifest.permission.BLUETOOTH_CONNECT,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        )
+        const val REQUEST_CODE = 1001
+    }
+}

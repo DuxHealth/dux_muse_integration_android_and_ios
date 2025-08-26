@@ -1,0 +1,300 @@
+package com.example.muse_app.muse
+
+import android.content.Context
+import com.choosemuse.libmuse.Muse
+import com.choosemuse.libmuse.MuseListener
+import com.choosemuse.libmuse.MuseConnectionListener
+import com.choosemuse.libmuse.MuseErrorListener
+import com.choosemuse.libmuse.MuseManagerAndroid
+import com.example.muse_app.config.Constants
+import com.example.muse_app.muse.listeners.ConnectionListenerFactory
+import com.example.muse_app.muse.listeners.ErrorListenerFactory
+import com.example.muse_app.muse.listeners.DataListenerFactory
+import com.example.muse_app.utils.DuxMuseLogger as MuseLogger
+import com.example.muse_app.bridge.events.AppEvent
+
+class MuseService(
+    private val context: Context,
+    private val emitter: EventEmitter
+) {
+
+    interface EventEmitter {
+        fun emit(type: String, data: Map<String, Any>)
+    }
+
+    // Optional extended emitter to send typed AppEvent directly
+    interface EventEmitterEx : EventEmitter {
+        fun emitEvent(event: com.example.muse_app.bridge.events.AppEvent)
+    }
+
+    companion object { private const val TAG = "MuseService" }
+
+    private lateinit var museManager: MuseManagerAndroid
+    private val deviceRegistry = DeviceRegistry()
+    private var isInitialized: Boolean = false
+    private var isScanning: Boolean = false
+    
+    // Listener instances per device (for future connect/disconnect steps)
+    private val connectionListeners = mutableMapOf<String, MuseConnectionListener>()
+    private val errorListeners = mutableMapOf<String, MuseErrorListener>()
+    private val dataListeners = mutableMapOf<String, MutableMap<com.choosemuse.libmuse.MuseDataPacketType, com.choosemuse.libmuse.MuseDataListener>>()
+
+    fun initialize(): Boolean {
+        return try {
+            if (isInitialized) return true
+            museManager = MuseManagerAndroid.getInstance()
+            museManager.setMuseListener(museListener)
+            museManager.setContext(context)
+            deviceRegistry.setMuseManager(museManager)
+            isInitialized = true
+            true
+        } catch (e: Exception) {
+            MuseLogger.e("Failed to initialize Muse SDK", TAG, e)
+            isInitialized = false
+            false
+        }
+    }
+
+    fun startScan(): Boolean {
+        return try {
+            if (!isInitialized) return false
+            if (isScanning) return false
+            museManager.startListening()
+            isScanning = true
+            emitScanStatus(Constants.ScanStatus.STARTED, "Device scanning started")
+            true
+        } catch (e: Exception) {
+            MuseLogger.e("Failed to start device scan", TAG, e)
+            emitError(Constants.EventTypes.SCAN_ERROR, "Failed to start device scan", e.message)
+            isScanning = false
+            false
+        }
+    }
+
+    fun stopScan(): Boolean {
+        return try {
+            if (!isScanning) return false
+            museManager.stopListening()
+            isScanning = false
+            emitScanStatus(Constants.ScanStatus.STOPPED, "Device scanning stopped")
+            true
+        } catch (e: Exception) {
+            MuseLogger.e("Failed to stop device scan", TAG, e)
+            emitError(Constants.EventTypes.SCAN_ERROR, "Failed to stop device scan", e.message)
+            false
+        }
+    }
+
+    fun getMuseManager(): MuseManagerAndroid = museManager
+
+    fun dispose() {
+        try {
+            // Cleanup all devices
+            deviceRegistry.keys().toList().forEach { id ->
+                cleanupDevice(id)
+            }
+            if (isScanning) {
+                museManager.stopListening()
+                isScanning = false
+            }
+        } catch (e: Exception) {
+            MuseLogger.e("Error during MuseService dispose", TAG, e)
+        }
+    }
+
+    // --- Connection / Disconnection ---
+
+    fun connect(deviceId: String): Boolean {
+        return try {
+            if (!isInitialized) return false
+            val muse = deviceRegistry.getOrCreate(deviceId) ?: return false
+            // If already connected, treat as success
+            if (muse.connectionState == com.choosemuse.libmuse.ConnectionState.CONNECTED) return true
+            registerDeviceListeners(deviceId, muse)
+            muse.runAsynchronously()
+            true
+        } catch (e: Exception) {
+            MuseLogger.e("Failed to connect to device $deviceId", TAG, e)
+            unregisterDeviceListeners(deviceId)
+            false
+        }
+    }
+
+    fun disconnect(deviceId: String? = null): Boolean {
+        return try {
+            val ids = if (deviceId == null) deviceRegistry.keys().toList() else listOf(deviceId)
+            if (ids.isEmpty()) return false
+            ids.forEach { id -> cleanupDevice(id) }
+            true
+        } catch (e: Exception) {
+            MuseLogger.e("Failed to disconnect device(s)", TAG, e)
+            false
+        }
+    }
+
+    // --- Streaming helpers (registration only; enable/disable handled by caller for now) ---
+    fun registerDataListener(deviceId: String, type: com.choosemuse.libmuse.MuseDataPacketType) {
+        val muse = deviceRegistry.get(deviceId) ?: return
+        val map = dataListeners.getOrPut(deviceId) { mutableMapOf() }
+        if (map.containsKey(type)) return
+        val listener = DataListenerFactory.create(deviceId, type) { id, t, payload ->
+            val event = AppEvent.DataPacket(deviceId = id, type = t.name, payload = payload)
+            if (emitter is EventEmitterEx) (emitter as EventEmitterEx).emitEvent(event) else emitter.emit(Constants.EventTypes.DATA_PACKET, mapOf(
+                "deviceId" to id, "type" to t.name, "payload" to payload, "timestamp" to System.currentTimeMillis()
+            ))
+        }
+        muse.registerDataListener(listener, type)
+        map[type] = listener
+    }
+
+    fun unregisterDataListeners(deviceId: String) {
+        try {
+            val muse = deviceRegistry.get(deviceId) ?: return
+            dataListeners[deviceId]?.forEach { (type, listener) ->
+                muse.unregisterDataListener(listener, type)
+            }
+        } catch (e: Exception) {
+            MuseLogger.e("Error unregistering data listeners for $deviceId", TAG, e)
+        } finally {
+            dataListeners.remove(deviceId)
+        }
+    }
+
+    private fun registerDeviceListeners(deviceId: String, muse: Muse) {
+        try {
+            val connectionListener = object : MuseConnectionListener() {
+                override fun receiveMuseConnectionPacket(packet: com.choosemuse.libmuse.MuseConnectionPacket?, m: Muse?) {
+                    try {
+                        if (m != null) {
+                            val info = DeviceInfoMapper.build(m)
+                            emitter.emit(Constants.EventTypes.CONNECTION_STATUS, info)
+                            MuseLogger.d("Connection status event sent: ${m.connectionState} for ${m.macAddress}", TAG)
+                        }
+                    } catch (e: Exception) {
+                        MuseLogger.e("Error processing connection packet for $deviceId", TAG, e)
+                        emitter.emit(Constants.EventTypes.CONNECTION_ERROR, mapOf("error" to (e.message ?: "unknown")))
+                    }
+                }
+            }
+            val errorListener = object : MuseErrorListener() {
+                override fun receiveError(error: com.choosemuse.libmuse.Error, m: Muse) {
+                    try {
+                        emitter.emit(Constants.EventTypes.DEVICE_ERROR, mapOf(
+                            "error" to "Device error",
+                            "details" to error.info,
+                            "deviceId" to deviceId
+                        ))
+                    } catch (e: Exception) {
+                        MuseLogger.e("Error processing device error for $deviceId", TAG, e)
+                    }
+                }
+            }
+            connectionListeners[deviceId] = connectionListener
+            errorListeners[deviceId] = errorListener
+            muse.registerConnectionListener(connectionListener)
+            muse.registerErrorListener(errorListener)
+        } catch (e: Exception) {
+            MuseLogger.e("Error registering listeners for $deviceId", TAG, e)
+            unregisterDeviceListeners(deviceId)
+        }
+    }
+
+    private fun unregisterDeviceListeners(deviceId: String) {
+        try {
+            deviceRegistry.get(deviceId)?.unregisterAllListeners()
+        } catch (e: Exception) {
+            MuseLogger.e("Error unregistering listeners on muse for $deviceId", TAG, e)
+        } finally {
+            connectionListeners.remove(deviceId)
+            errorListeners.remove(deviceId)
+            dataListeners.remove(deviceId)
+        }
+    }
+
+    private fun cleanupDevice(deviceId: String) {
+        try {
+            val muse = deviceRegistry.get(deviceId)
+            if (muse != null) {
+                // Emit DISCONNECTED state
+                val info = DeviceInfoMapper.build(muse).toMutableMap()
+                info["connectionState"] = Constants.ConnectionStates.DISCONNECTED
+                emitter.emit(Constants.EventTypes.CONNECTION_STATUS, info)
+                unregisterDataListeners(deviceId)
+                unregisterDeviceListeners(deviceId)
+                if (muse.connectionState == com.choosemuse.libmuse.ConnectionState.CONNECTED) {
+                    muse.disconnect()
+                }
+                deviceRegistry.remove(deviceId)
+                MuseLogger.d("Cleaned up device $deviceId", TAG)
+            } else {
+                // Emit unknown device disconnect to unblock UI
+                emitter.emit(Constants.EventTypes.CONNECTION_STATUS, mapOf(
+                    "id" to deviceId,
+                    "name" to Constants.Defaults.UNKNOWN,
+                    "address" to deviceId,
+                    "connectionState" to Constants.ConnectionStates.DISCONNECTED,
+                    "model" to Constants.Defaults.UNKNOWN,
+                    "firmwareVersion" to Constants.Defaults.UNKNOWN
+                ))
+            }
+        } catch (e: Exception) {
+            MuseLogger.e("Error cleaning up device $deviceId", TAG, e)
+        }
+    }
+
+    private fun emitScanStatus(status: String, message: String) {
+        // prefer AppEvent path; adapter in MainActivity bridges to bridge.emit(AppEvent)
+        if (emitter is EventEmitterEx) {
+            (emitter as EventEmitterEx).emitEvent(AppEvent.ScanStatus(status = status, message = message))
+        } else {
+            emitter.emit(Constants.EventTypes.SCAN_STATUS, mapOf(
+                "status" to status,
+                "timestamp" to System.currentTimeMillis(),
+                "message" to message
+            ))
+        }
+    }
+
+    private fun emitDiscovery(devices: List<Map<String, Any>>) {
+        emitter.emit(Constants.EventTypes.DEVICE_DISCOVERY, mapOf(
+            "devices" to devices,
+            "totalCount" to devices.size,
+            "timestamp" to System.currentTimeMillis(),
+            "scanActive" to isScanning
+        ))
+    }
+
+    private fun emitError(type: String, error: String, details: String?) {
+        val errorData = mutableMapOf<String, Any>("error" to error)
+        details?.let { errorData["details"] = it }
+        emitter.emit(type, errorData)
+    }
+
+    private val museListener = object : MuseListener() {
+        override fun museListChanged() {
+            try {
+                val devices = museManager.getMuses()
+                val deviceList = devices.map { muse -> DeviceInfoMapper.build(muse, includeExtendedInfo = true) }
+                if (emitter is EventEmitterEx) {
+                    (emitter as EventEmitterEx).emitEvent(
+                        AppEvent.DeviceDiscovery(
+                            devices = deviceList,
+                            totalCount = deviceList.size,
+                            scanActive = isScanning
+                        )
+                    )
+                } else {
+                    emitDiscovery(deviceList)
+                }
+                MuseLogger.d("Device discovery event sent: ${deviceList.size} devices found", TAG)
+            } catch (e: Exception) {
+                MuseLogger.e("Error processing device discovery", TAG, e)
+                emitError(Constants.EventTypes.DISCOVERY_ERROR, "Failed to process device discovery", e.message)
+            }
+        }
+    }
+
+    // DeviceInfoMapper now provides the mapping
+}
+
+
