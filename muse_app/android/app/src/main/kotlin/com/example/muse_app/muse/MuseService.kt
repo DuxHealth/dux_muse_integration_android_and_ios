@@ -115,7 +115,7 @@ class MuseService(
         override fun museListChanged() {
             try {
                 val devices = museManager.getMuses()
-                val deviceList = devices.map { muse -> buildDeviceInfo(muse, includeExtendedInfo = true) }
+                val deviceList = devices.map { muse -> DeviceInfoMapper.build(muse, includeExtendedInfo = true) }
                 emitDiscovery(deviceList)
                 Log.d(TAG, "Device discovery event sent: ${deviceList.size} devices found")
             } catch (e: Exception) {
@@ -125,27 +125,7 @@ class MuseService(
         }
     }
 
-    private fun buildDeviceInfo(muse: Muse, includeExtendedInfo: Boolean = false): Map<String, Any> {
-        val baseInfo = mapOf(
-            "id" to muse.macAddress,
-            "name" to (muse.getName() ?: Constants.Defaults.UNKNOWN),
-            "address" to muse.macAddress,
-            "connectionState" to muse.getConnectionState().toString(),
-            "model" to (muse.getModel()?.toString() ?: Constants.Defaults.UNKNOWN),
-            "firmwareVersion" to Constants.Defaults.UNKNOWN
-        )
-        return if (includeExtendedInfo) {
-            baseInfo + mapOf(
-                "isConnected" to (muse.getConnectionState() == com.choosemuse.libmuse.ConnectionState.CONNECTED),
-                "rssi" to Constants.Defaults.DEFAULT_RSSI,
-                "batteryLevel" to Constants.Defaults.UNKNOWN,
-                "lastSeen" to System.currentTimeMillis(),
-                "isPaired" to false
-            )
-        } else {
-            baseInfo
-        }
-    }
+    // DeviceInfoMapper now provides the mapping
 }
 
 

@@ -94,26 +94,7 @@ class MainActivity : FlutterActivity() {
      * Builds device info map from Muse device
      */
     private fun buildDeviceInfo(muse: Muse, includeExtendedInfo: Boolean = false): Map<String, Any> {
-        val baseInfo = mapOf(
-            "id" to muse.macAddress,
-            "name" to (muse.getName() ?: Constants.Defaults.UNKNOWN),
-            "address" to muse.macAddress,
-            "connectionState" to muse.getConnectionState().toString(),
-            "model" to (muse.getModel()?.toString() ?: Constants.Defaults.UNKNOWN),
-            "firmwareVersion" to Constants.Defaults.UNKNOWN
-        )
-        
-        return if (includeExtendedInfo) {
-            baseInfo + mapOf(
-                "isConnected" to (muse.getConnectionState() == com.choosemuse.libmuse.ConnectionState.CONNECTED),
-                "rssi" to Constants.Defaults.DEFAULT_RSSI, // TODO: Get real RSSI from scan data in Sub-Task 6C
-                "batteryLevel" to Constants.Defaults.UNKNOWN, // TODO: Get battery level in Sub-Task 6C
-                "lastSeen" to System.currentTimeMillis(),
-                "isPaired" to false // TODO: Check pairing status in Sub-Task 6C
-            )
-        } else {
-            baseInfo
-        }
+        return com.example.muse_app.muse.DeviceInfoMapper.build(muse, includeExtendedInfo)
     }
     
     // Muse SDK Listeners
