@@ -67,6 +67,32 @@ class MainActivity : FlutterActivity() {
     // EventSinks for streaming data to Flutter
     private var eventSink: EventChannel.EventSink? = null
     
+    /**
+     * Utility functions for sending events to Flutter
+     */
+    private fun sendEvent(type: String, data: Map<String, Any>) {
+        eventSink?.success(mapOf("type" to type, "data" to data))
+    }
+    
+    private fun sendErrorEvent(type: String, error: String, details: String? = null, deviceId: String? = null) {
+        val errorData = mutableMapOf("error" to error)
+        details?.let { errorData["details"] = it }
+        deviceId?.let { errorData["deviceId"] = it }
+        sendEvent(type, errorData)
+    }
+    
+    private fun sendDeviceEvent(type: String, deviceInfo: Map<String, Any>) {
+        sendEvent(type, deviceInfo)
+    }
+    
+    private fun sendScanEvent(status: String, message: String) {
+        sendEvent("scanStatus", mapOf(
+            "status" to status,
+            "timestamp" to System.currentTimeMillis(),
+            "message" to message
+        ))
+    }
+    
     // Muse SDK Listeners
     private val museListener = object : MuseListener() {
         override fun museListChanged() {
@@ -89,14 +115,11 @@ class MainActivity : FlutterActivity() {
                 }
                 
                 // Send enhanced device discovery event to Flutter
-                eventSink?.success(mapOf(
-                    "type" to "deviceDiscovery",
-                    "data" to mapOf(
-                        "devices" to deviceList,
-                        "totalCount" to deviceList.size,
-                        "timestamp" to System.currentTimeMillis(),
-                        "scanActive" to isScanning
-                    )
+                sendEvent("deviceDiscovery", mapOf(
+                    "devices" to deviceList,
+                    "totalCount" to deviceList.size,
+                    "timestamp" to System.currentTimeMillis(),
+                    "scanActive" to isScanning
                 ))
                 
                 Log.d(TAG, "Device discovery event sent: ${deviceList.size} devices found")
@@ -105,13 +128,7 @@ class MainActivity : FlutterActivity() {
                 Log.e(TAG, "Error processing device discovery", e)
                 
                 // Send error event to Flutter
-                eventSink?.success(mapOf(
-                    "type" to "discoveryError",
-                    "data" to mapOf(
-                        "error" to "Failed to process device discovery",
-                        "details" to e.message
-                    )
-                ))
+                sendErrorEvent("discoveryError", "Failed to process device discovery", e.message)
             }
         }
     }
@@ -150,13 +167,10 @@ class MainActivity : FlutterActivity() {
             val allGranted = grantResults.all { it == PackageManager.PERMISSION_GRANTED }
             
             // Send permission status to Flutter
-            eventSink?.success(mapOf(
-                "type" to "permissionStatus",
-                "data" to mapOf(
-                    "status" to if (allGranted) "granted" else "denied",
-                    "permissions" to permissionStatus,
-                    "allGranted" to allGranted
-                )
+            sendEvent("permissionStatus", mapOf(
+                "status" to if (allGranted) "granted" else "denied",
+                "permissions" to permissionStatus,
+                "allGranted" to allGranted
             ))
             
             // If all permissions are granted, try to initialize SDK
@@ -186,13 +200,10 @@ class MainActivity : FlutterActivity() {
         
         val allGranted = permissionStatus.values.all { it }
         
-        eventSink?.success(mapOf(
-            "type" to "permissionStatus",
-            "data" to mapOf(
-                "status" to if (allGranted) "granted" else "denied",
-                "permissions" to permissionStatus,
-                "allGranted" to allGranted
-            )
+        sendEvent("permissionStatus", mapOf(
+            "status" to if (allGranted) "granted" else "denied",
+            "permissions" to permissionStatus,
+            "allGranted" to allGranted
         ))
     }
     
@@ -302,14 +313,7 @@ class MainActivity : FlutterActivity() {
             museManager.startListening()
             isScanning = true
             
-            eventSink?.success(mapOf(
-                "type" to "scanStatus",
-                "data" to mapOf(
-                    "status" to "started",
-                    "timestamp" to System.currentTimeMillis(),
-                    "message" to "Device scanning started"
-                )
-            ))
+            sendScanEvent("started", "Device scanning started")
             
             MuseLogger.i("Device scanning started successfully", TAG)
             result.success(true)
@@ -318,13 +322,7 @@ class MainActivity : FlutterActivity() {
             Log.e(TAG, "Failed to start device scan", e)
             isScanning = false
             
-            eventSink?.success(mapOf(
-                "type" to "scanError",
-                "data" to mapOf(
-                    "error" to "Failed to start device scan",
-                    "details" to e.message
-                )
-            ))
+            sendErrorEvent("scanError", "Failed to start device scan", e.message)
             
             result.error("SCAN_START_ERROR", "Failed to start device scan", e.message)
         }
@@ -340,14 +338,7 @@ class MainActivity : FlutterActivity() {
             museManager.stopListening()
             isScanning = false
             
-            eventSink?.success(mapOf(
-                "type" to "scanStatus",
-                "data" to mapOf(
-                    "status" to "stopped",
-                    "timestamp" to System.currentTimeMillis(),
-                    "message" to "Device scanning stopped"
-                )
-            ))
+            sendScanEvent("stopped", "Device scanning stopped")
             
             Log.i(TAG, "Device scanning stopped successfully")
             result.success(true)
@@ -355,13 +346,7 @@ class MainActivity : FlutterActivity() {
         } catch (e: Exception) {
             Log.e(TAG, "Failed to stop device scan", e)
             
-            eventSink?.success(mapOf(
-                "type" to "scanError",
-                "data" to mapOf(
-                    "error" to "Failed to stop device scan",
-                    "details" to e.message
-                )
-            ))
+            sendErrorEvent("scanError", "Failed to stop device scan", e.message)
             
             result.error("SCAN_STOP_ERROR", "Failed to stop device scan", e.message)
         }
@@ -624,10 +609,7 @@ class MainActivity : FlutterActivity() {
                 "firmwareVersion" to "Unknown"
             )
             
-            eventSink?.success(mapOf(
-                "type" to "connectionStatus",
-                "data" to deviceInfo
-            ))
+            sendDeviceEvent("connectionStatus", deviceInfo)
             
             Log.d(TAG, "Disconnection event sent: DISCONNECTED for device ${muse.macAddress}")
         } catch (e: Exception) {
@@ -649,10 +631,7 @@ class MainActivity : FlutterActivity() {
                 "firmwareVersion" to "Unknown"
             )
             
-            eventSink?.success(mapOf(
-                "type" to "connectionStatus",
-                "data" to deviceInfo
-            ))
+            sendDeviceEvent("connectionStatus", deviceInfo)
             
             Log.d(TAG, "Disconnection event sent for unknown device: $deviceId")
         } catch (e: Exception) {
@@ -811,10 +790,7 @@ class MainActivity : FlutterActivity() {
                             "firmwareVersion" to "Unknown"
                         )
                         
-                        eventSink?.success(mapOf(
-                            "type" to "connectionStatus",
-                            "data" to deviceInfo
-                        ))
+                        sendDeviceEvent("connectionStatus", deviceInfo)
                         
                         Log.d(TAG, "Connection status event sent: $connectionState for device ${muse.macAddress}")
                         
@@ -827,14 +803,7 @@ class MainActivity : FlutterActivity() {
                 } catch (e: Exception) {
                     Log.e(TAG, "Error processing connection packet for device $deviceId", e)
                     
-                    eventSink?.success(mapOf(
-                        "type" to "connectionError",
-                        "data" to mapOf(
-                            "error" to "Failed to process connection status",
-                            "details" to e.message,
-                            "deviceId" to deviceId
-                        )
-                    ))
+                    sendErrorEvent("connectionError", "Failed to process connection status", e.message, deviceId)
                 }
             }
         }
@@ -849,15 +818,7 @@ class MainActivity : FlutterActivity() {
                 try {
                     Log.e(TAG, "Error received for device $deviceId: ${error.getInfo()}")
                     
-                    eventSink?.success(mapOf(
-                        "type" to "deviceError",
-                        "data" to mapOf(
-                            "deviceId" to deviceId,
-                            "errorCode" to error.getCode().toString(),
-                            "errorMessage" to error.getInfo(),
-                            "errorType" to error.getType().toString()
-                        )
-                    ))
+                    sendErrorEvent("deviceError", "Failed to process device error", error.getInfo(), deviceId)
                 } catch (e: Exception) {
                     Log.e(TAG, "Error processing error for device $deviceId", e)
                 }
