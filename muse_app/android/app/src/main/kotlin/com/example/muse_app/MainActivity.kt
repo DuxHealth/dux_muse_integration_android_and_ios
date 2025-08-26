@@ -22,6 +22,7 @@ import com.example.muse_app.utils.MuseLogger
 import com.example.muse_app.config.Constants
 import com.example.muse_app.permissions.PermissionManager
 import com.example.muse_app.bridge.FlutterBridge
+import com.example.muse_app.muse.MuseService
 
 class MainActivity : FlutterActivity() {
     
@@ -59,6 +60,9 @@ class MainActivity : FlutterActivity() {
     
     private var isScanning = false
     private var isSdkInitialized = false
+    
+    // Muse service (init + scanning delegated here)
+    private lateinit var museService: MuseService
     
     /**
      * Utility functions for sending events to Flutter
@@ -202,6 +206,16 @@ class MainActivity : FlutterActivity() {
         // Initialize PermissionManager
         permissionManager = PermissionManager.forContext(this)
         
+        // Initialize MuseService with emitter that uses existing sendEvent surface
+        museService = MuseService(
+            context = this,
+            emitter = object : MuseService.EventEmitter {
+                override fun emit(type: String, data: Map<String, Any>) {
+                    sendEvent(type, data)
+                }
+            }
+        )
+        
         // Initialize and bind FlutterBridge
         bridge = FlutterBridge(
             messenger = flutterEngine.dartExecutor.binaryMessenger,
@@ -251,9 +265,15 @@ class MainActivity : FlutterActivity() {
                 return
             }
             
-            museManager = MuseManagerAndroid.getInstance()
-            museManager.setMuseListener(museListener)
-            museManager.setContext(this)
+            // Delegate SDK initialization to MuseService
+            val ok = museService.initialize()
+            if (!ok) {
+                isSdkInitialized = false
+                result.error(Constants.ErrorCodes.SDK_INIT_ERROR, "Failed to initialize Muse SDK", null)
+                return
+            }
+            // Expose MuseManager for legacy code paths (connect/stream) until fully migrated
+            museManager = museService.getMuseManager()
             
             isSdkInitialized = true
             MuseLogger.i("Muse SDK initialized successfully", TAG)
@@ -278,20 +298,22 @@ class MainActivity : FlutterActivity() {
                 return
             }
             
-            museManager.startListening()
-            isScanning = true
-            
-            sendScanEvent(Constants.ScanStatus.STARTED, "Device scanning started")
-            
-            MuseLogger.i("Device scanning started successfully", TAG)
-            result.success(true)
+            val ok = museService.startScan()
+            if (ok) {
+                // MuseService already emits scan status event
+                isScanning = true
+                MuseLogger.i("Device scanning started successfully", TAG)
+                result.success(true)
+            } else {
+                isScanning = false
+                result.error(Constants.ErrorCodes.SCAN_START_ERROR, "Failed to start device scan", null)
+            }
             
         } catch (e: Exception) {
             Log.e(TAG, "Failed to start device scan", e)
             isScanning = false
             
             sendErrorEvent(Constants.EventTypes.SCAN_ERROR, "Failed to start device scan", e.message)
-            
             result.error(Constants.ErrorCodes.SCAN_START_ERROR, "Failed to start device scan", e.message)
         }
     }
@@ -303,19 +325,20 @@ class MainActivity : FlutterActivity() {
                 return
             }
             
-            museManager.stopListening()
-            isScanning = false
-            
-            sendScanEvent(Constants.ScanStatus.STOPPED, "Device scanning stopped")
-            
-            Log.i(TAG, "Device scanning stopped successfully")
-            result.success(true)
+            val ok = museService.stopScan()
+            if (ok) {
+                // MuseService already emits scan status event
+                isScanning = false
+                Log.i(TAG, "Device scanning stopped successfully")
+                result.success(true)
+            } else {
+                result.error(Constants.ErrorCodes.SCAN_STOP_ERROR, "Failed to stop device scan", null)
+            }
             
         } catch (e: Exception) {
             Log.e(TAG, "Failed to stop device scan", e)
             
             sendErrorEvent(Constants.EventTypes.SCAN_ERROR, "Failed to stop device scan", e.message)
-            
             result.error(Constants.ErrorCodes.SCAN_STOP_ERROR, "Failed to stop device scan", e.message)
         }
     }
