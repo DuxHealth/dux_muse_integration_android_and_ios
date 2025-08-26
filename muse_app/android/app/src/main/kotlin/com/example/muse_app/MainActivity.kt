@@ -93,26 +93,38 @@ class MainActivity : FlutterActivity() {
         ))
     }
     
+    /**
+     * Builds device info map from Muse device
+     */
+    private fun buildDeviceInfo(muse: Muse, includeExtendedInfo: Boolean = false): Map<String, Any> {
+        val baseInfo = mapOf(
+            "id" to muse.macAddress,
+            "name" to (muse.getName() ?: "Unknown"),
+            "address" to muse.macAddress,
+            "connectionState" to muse.getConnectionState().toString(),
+            "model" to (muse.getModel()?.toString() ?: "Unknown"),
+            "firmwareVersion" to "Unknown"
+        )
+        
+        return if (includeExtendedInfo) {
+            baseInfo + mapOf(
+                "isConnected" to (muse.getConnectionState() == com.choosemuse.libmuse.ConnectionState.CONNECTED),
+                "rssi" to -50, // TODO: Get real RSSI from scan data in Sub-Task 6C
+                "batteryLevel" to "Unknown", // TODO: Get battery level in Sub-Task 6C
+                "lastSeen" to System.currentTimeMillis(),
+                "isPaired" to false // TODO: Check pairing status in Sub-Task 6C
+            )
+        } else {
+            baseInfo
+        }
+    }
+    
     // Muse SDK Listeners
     private val museListener = object : MuseListener() {
         override fun museListChanged() {
             try {
                 val devices = museManager.getMuses()
-                val deviceList = devices.map { muse ->
-                    mapOf(
-                        "id" to muse.macAddress,
-                        "name" to (muse.getName() ?: "Unknown"),
-                        "address" to muse.macAddress,
-                        "isConnected" to (muse.getConnectionState() == com.choosemuse.libmuse.ConnectionState.CONNECTED),
-                        "connectionState" to muse.getConnectionState().toString(),
-                        "rssi" to -50, // TODO: Get real RSSI from scan data in Sub-Task 6C
-                        "model" to (muse.getModel()?.toString() ?: "Unknown"),
-                        "firmwareVersion" to "Unknown", // TODO: Get real firmware in Sub-Task 6C
-                        "batteryLevel" to "Unknown", // TODO: Get battery level in Sub-Task 6C
-                        "lastSeen" to System.currentTimeMillis(),
-                        "isPaired" to false // TODO: Check pairing status in Sub-Task 6C
-                    )
-                }
+                val deviceList = devices.map { muse -> buildDeviceInfo(muse, includeExtendedInfo = true) }
                 
                 // Send enhanced device discovery event to Flutter
                 sendEvent("deviceDiscovery", mapOf(
