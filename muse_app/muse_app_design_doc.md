@@ -139,43 +139,77 @@ Build a simple cross-platform Flutter application that connects to Muse EEG head
    - Handle connect/disconnect commands
    - **KPI**: App successfully connects to and disconnects from Muse device
 
-### **Phase 5: Data Reception** (Day 5)
-**Target**: App receives and displays sensor data
+### **Phase 5: Data APIs — EEG, PPG, FNIR & Signal Quality** (Day 5)
+**Target**: Dart-first APIs to start/stop acquisition and stream data/quality for EEG, PPG, and FNIR
 
-8. **Implement Data Streaming** (5 hours)
-   - Native: Implement `MuseDataListener` / `IXNMuseDataListener`
-   - Stream EEG, accelerometer, battery data to Flutter
-   - Flutter: Display real-time data values
-   - **KPI**: App displays live EEG values updating at expected frequency
+8. **Implement Signal Acquisition & Streams** (5 hours)
+   - Native: Implement `MuseDataListener` / `IXNMuseDataListener` handlers for EEG, PPG, FNIR
+   - Platform channels: Define start/stop methods per signal type and corresponding EventChannel streams
+   - Flutter package API: Expose `startEeg()`, `stopEeg()`, `eegStream`, `startPpg()`, `stopPpg()`, `ppgStream`, `startFnir()`, `stopFnir()`, `fnirStream`
+   - **KPI**: Real-time streams deliver data at expected sampling rates for all three signals
 
-### **Phase 6: Data Transmission & Error Handling** (Day 6)
-**Target**: Robust app with command sending and error recovery
+9. **Implement Signal Quality Measurement & Streams** (3 hours)
+   - Native: Add quality metrics providers/listeners for EEG, PPG, FNIR
+   - Platform channels: Define start/stop quality methods and EventChannel streams per signal
+   - Flutter package API: Expose `startEegQuality()`, `stopEegQuality()`, `eegQualityStream` (similarly for PPG/FNIR)
+   - **KPI**: Quality streams emit periodic quality metrics that reflect device/sensor conditions
 
-9. **Implement Data Transmission** (2 hours)
-   - Send configuration commands to Muse device
-   - Handle command acknowledgments
-   - **KPI**: App can successfully configure device settings
+### **Phase 6: Device Information API & Error Handling** (Day 6)
+**Target**: Provide comprehensive device info and robust error recovery
 
-10. **Error Handling & Recovery** (3 hours)
+10. **Implement Device Information API** (3 hours)
+    - Native: Map fields from Muse SDK to a unified device info structure
+    - Flutter package API: Expose `getDeviceInfo()` returning name, type/family, state (connected/not), serial number, sampling frequency, gain (if applicable), firmware version, battery level, and channel information
+    - **KPI**: `getDeviceInfo()` returns complete, accurate info for Muse 2 and Muse 2 Gen 3
+
+11. **Error Handling & Recovery** (3 hours)
     - Implement `MuseErrorListener` / `IXNMuseErrorListener`
-    - Connection retry logic
-    - Handle edge cases (Bluetooth off, device disconnection)
-    - **KPI**: App gracefully handles all error scenarios without crashes
+    - Add connection timeouts, retry/backoff, and error surface via Dart exceptions and status streams
+    - Handle edge cases (Bluetooth off, permission denied, device disconnection)
+    - **KPI**: All critical error scenarios are surfaced clearly and recovered without crashes
 
-### **Phase 7: Testing & Polish** (Day 7)
-**Target**: Production-ready app with comprehensive testing
+### **Phase 7: Packageization & Public Dart API** (Day 7)
+**Target**: Flutter package that can be integrated without writing native code
 
-11. **Testing Implementation** (4 hours)
-    - Write unit tests for Flutter logic
-    - Write integration tests for platform channels
-    - Test with physical Muse device
-    - **KPI**: All tests pass, 90%+ coverage achieved
+12. **Define Public API Surface** (3 hours)
+    - Finalize Dart API for device discovery, connection, device info, signals (EEG/PPG/FNIR), and quality streams
+    - Ensure null-safety, clear types, and consistent naming
+    - **KPI**: A single import provides all functionality needed by app integrators
 
-12. **UI Polish & Documentation** (3 hours)
-    - Improve UI/UX design
-    - Add loading indicators and status messages
-    - Write user documentation
-    - **KPI**: App ready for distribution
+13. **Package Structure & Example App** (3 hours)
+    - Organize code as a Flutter plugin/package with an example app consuming the package
+    - Include platform channel glue internally so integrators write no native code
+    - **KPI**: Example app integrates the package solely via Dart, no native edits
+
+14. **Automated Tests** (4 hours)
+    - Add unit tests for Dart API and stream behaviors (mocks/fakes for native)
+    - Add integration tests for platform channels
+    - **KPI**: All tests pass; 90%+ coverage on package Dart code
+
+### **Phase 8: Compatibility & Device Testing** (Day 8)
+**Target**: Validated on devices and across phone models
+
+15. **Muse Device Compatibility** (3 hours)
+    - Test with Muse 2 and Muse 2 Gen 3 (Athena)
+    - Verify device info fields, data/quality streams and connection stability
+    - **KPI**: All required capabilities verified on both device models
+
+16. **Android Phone Coverage** (3 hours)
+    - Test on at least two different Android smartphones (different vendors/OS versions)
+    - **KPI**: Stable operation across phones; no device-specific regressions
+
+### **Phase 9: Documentation & Release Readiness** (Day 9)
+**Target**: Well-documented package ready for internal distribution
+
+17. **Documentation** (3 hours)
+    - Write package README with setup, permissions, quick-start, API reference, and examples
+    - Generate API docs and add usage snippets for signals and quality streams
+    - **KPI**: A new app can integrate the package using README alone
+
+18. **Release Prep** (2 hours)
+    - Add CHANGELOG, LICENSE, and versioning
+    - Validate CI builds and run tests
+    - **KPI**: Package build green and tagged for release
 
 ### **Bonus: Signal Visualization** (Optional Day 8)
 13. **EEG Signal Display** (6 hours)
