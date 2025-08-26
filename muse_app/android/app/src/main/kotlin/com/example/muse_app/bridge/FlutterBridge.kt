@@ -6,6 +6,8 @@ import io.flutter.plugin.common.MethodChannel
 import com.example.muse_app.config.Constants
 import com.example.muse_app.permissions.PermissionManager
 import com.example.muse_app.utils.MuseLogger
+import com.example.muse_app.bridge.events.AppEvent
+import com.example.muse_app.bridge.events.EventPayloadMapper
 import com.example.muse_app.utils.MainThread
 
 class FlutterBridge(
@@ -118,5 +120,10 @@ class FlutterBridge(
         } catch (e: Exception) {
             MuseLogger.e("Error emitting event: $type", TAG, e)
         }
+    }
+
+    fun emit(event: AppEvent) {
+        val (type, data) = EventPayloadMapper.toTypeAndPayload(event)
+        emit(type, data)
     }
 }
