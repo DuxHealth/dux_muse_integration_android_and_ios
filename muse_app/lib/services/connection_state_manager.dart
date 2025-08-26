@@ -23,12 +23,25 @@ class ConnectionStateManager {
   // Add these fields at the top of the class
   final ConnectionRetryManager _retryManager = ConnectionRetryManager();
   final ConnectionErrorHandler _errorHandler = ConnectionErrorHandler();
+  
+  // Test mode flag to disable persistence
+  bool _testMode = false;
 
   /// Get the retry manager
   ConnectionRetryManager get retryManager => _retryManager;
 
   /// Get the error handler
   ConnectionErrorHandler get errorHandler => _errorHandler;
+  
+  /// Enable test mode (disables persistence)
+  void enableTestMode() {
+    _testMode = true;
+  }
+  
+  /// Disable test mode (enables persistence)
+  void disableTestMode() {
+    _testMode = false;
+  }
 
   /// Get the state machine for a specific device
   ConnectionStateMachine getDeviceStateMachine(String deviceId) {
@@ -43,6 +56,86 @@ class ConnectionStateManager {
     return _globalStateMachine ??= ConnectionStateMachine();
   }
   
+  /// Validate that a device exists and is available for operations
+  /// @param deviceId The device ID to validate
+  /// @return true if device is valid and available, false otherwise
+  bool validateDeviceInstance(String deviceId) {
+    try {
+      // Check if device has a state machine (has been seen before)
+      if (!_deviceStateMachines.containsKey(deviceId)) {
+        _log.warn('Device $deviceId not found in state machines');
+        return false;
+      }
+      
+      // Check if device is in a valid state for operations
+      final stateMachine = _deviceStateMachines[deviceId];
+      final currentState = stateMachine?.currentState;
+      
+      // Device is valid if it's not in a failed state that requires recovery
+      if (currentState == ConnectionState.failed) {
+        // Check if we can retry or if it's permanently failed
+        if (!_retryManager.canRetry(deviceId)) {
+          _log.warn('Device $deviceId is permanently failed and cannot be used');
+          return false;
+        }
+      }
+      
+      return true;
+    } catch (e) {
+      _log.error('Error validating device instance $deviceId: $e');
+      return false;
+    }
+  }
+
+  /// Ensure only one active connection per device
+  /// @param deviceId The device ID to check
+  /// @return true if device can have an active connection, false if already active
+  bool canHaveActiveConnection(String deviceId) {
+    try {
+      final stateMachine = getDeviceStateMachine(deviceId);
+      final currentState = stateMachine.currentState;
+      
+      // Device can have active connection if it's disconnected or failed
+      return currentState == ConnectionState.disconnected || 
+             currentState == ConnectionState.failed;
+    } catch (e) {
+      _log.error('Error checking active connection capability for device $deviceId: $e');
+      return false;
+    }
+  }
+
+  /// Get the primary active device (first connected device)
+  /// @return device ID of primary device, or null if none connected
+  String? getPrimaryActiveDevice() {
+    final connectedDevices = getConnectedDevices();
+    return connectedDevices.isNotEmpty ? connectedDevices.first : null;
+  }
+
+  /// Check if device is the primary active device
+  /// @param deviceId The device ID to check
+  /// @return true if device is primary active, false otherwise
+  bool isPrimaryActiveDevice(String deviceId) {
+    final primaryDevice = getPrimaryActiveDevice();
+    return primaryDevice == deviceId;
+  }
+
+  /// Get all devices that can be connected to
+  /// @return List of device IDs that are available for connection
+  List<String> getAvailableDevices() {
+    return _deviceStateMachines.keys
+        .where((deviceId) => canHaveActiveConnection(deviceId))
+        .toList();
+  }
+
+  /// Get devices that are ready for data streaming
+  /// @return List of device IDs that are connected and ready for data
+  List<String> getDataStreamReadyDevices() {
+    return _deviceStateMachines.entries
+        .where((entry) => entry.value.currentState == ConnectionState.connected)
+        .map((entry) => entry.key)
+        .toList();
+  }
+
   /// Update device connection state
   Future<bool> updateDeviceState(
     String deviceId,
@@ -56,6 +149,10 @@ class ConnectionStateManager {
       
       if (success) {
         _log.info('Device $deviceId state transition: ${stateMachine.lastTransition}');
+        
+        // Update global state based on device states
+        await _updateGlobalStateFromDevices();
+        
         await _persistStates();
       } else {
         _log.warn('Invalid state transition for device $deviceId: ${stateMachine.currentState} -> $newState');
@@ -67,7 +164,7 @@ class ConnectionStateManager {
       return false;
     }
   }
-  
+
   /// Force update device state (bypasses validation)
   Future<void> forceUpdateDeviceState(
     String deviceId,
@@ -106,6 +203,42 @@ class ConnectionStateManager {
     } catch (e) {
       _log.error('Error updating global state: $e');
       return false;
+    }
+  }
+  
+  /// Update global state based on current device states
+  Future<void> _updateGlobalStateFromDevices() async {
+    try {
+      final connectedCount = getConnectedDevices().length;
+      final connectingCount = getConnectingDevices().length;
+      final totalDevices = _deviceStateMachines.length;
+      
+      ConnectionState newGlobalState;
+      
+      if (connectedCount > 0) {
+        newGlobalState = ConnectionState.connected;
+      } else if (connectingCount > 0) {
+        newGlobalState = ConnectionState.connecting;
+      } else if (totalDevices == 0) {
+        newGlobalState = ConnectionState.disconnected;
+      } else {
+        newGlobalState = ConnectionState.disconnected;
+      }
+      
+      // Only update if global state actually changed
+      if (globalStateMachine.currentState != newGlobalState) {
+        await updateGlobalState(
+          newGlobalState,
+          reason: 'Updated from device states',
+          metadata: {
+            'connectedDevices': connectedCount,
+            'connectingDevices': connectingCount,
+            'totalDevices': totalDevices,
+          },
+        );
+      }
+    } catch (e) {
+      _log.error('Error updating global state from devices: $e');
     }
   }
   
@@ -203,6 +336,12 @@ class ConnectionStateManager {
   
   /// Persist states to SharedPreferences
   Future<void> _persistStates() async {
+    if (_testMode) {
+      // Skip persistence in test mode
+      _log.debug('Skipped persistence (test mode)');
+      return;
+    }
+    
     try {
       final prefs = await SharedPreferences.getInstance();
       
@@ -228,6 +367,12 @@ class ConnectionStateManager {
   
   /// Load states from SharedPreferences
   Future<void> loadStates() async {
+    if (_testMode) {
+      // Skip loading in test mode
+      _log.debug('Skipped loading (test mode)');
+      return;
+    }
+    
     try {
       final prefs = await SharedPreferences.getInstance();
       
@@ -390,5 +535,40 @@ class ConnectionStateManager {
       'hasPendingRetries': _retryManager.hasPendingRetries,
       'totalDevicesWithErrors': _errorHandler.getAllErrorSummary()['totalDevicesWithErrors'],
     };
+  }
+
+  /// Get device instance summary for debugging
+  Map<String, dynamic> getDeviceInstanceSummary(String deviceId) {
+    try {
+      // Handle empty or invalid device IDs
+      if (deviceId.isEmpty) {
+        return {
+          'deviceId': deviceId,
+          'error': 'Device ID cannot be empty',
+        };
+      }
+      
+      final stateMachine = getDeviceStateMachine(deviceId);
+      final retryStats = _retryManager.getRetryStats(deviceId);
+      final errorStats = _errorHandler.getDeviceErrorStats(deviceId);
+      
+      return {
+        'deviceId': deviceId,
+        'hasStateMachine': _deviceStateMachines.containsKey(deviceId),
+        'currentState': stateMachine.currentState.name,
+        'stateDuration': stateMachine.getCurrentStateDuration()?.inSeconds,
+        'canHaveActiveConnection': canHaveActiveConnection(deviceId),
+        'isPrimaryActive': isPrimaryActiveDevice(deviceId),
+        'retryStats': retryStats,
+        'errorStats': errorStats,
+        'validationStatus': validateDeviceInstance(deviceId),
+      };
+    } catch (e) {
+      _log.error('Error getting device instance summary for $deviceId: $e');
+      return {
+        'deviceId': deviceId,
+        'error': e.toString(),
+      };
+    }
   }
 }

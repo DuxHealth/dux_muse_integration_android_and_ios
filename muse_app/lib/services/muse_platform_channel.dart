@@ -71,43 +71,30 @@ class MusePlatformChannel {
     }
   }
 
-  Future<bool> connectDevice(String deviceId) async {
+  Future<bool> startDataStream([String? deviceId]) async {
     try {
-      final bool result = await _methodChannel.invokeMethod('connectDevice', {'deviceId': deviceId});
+      final Map<String, dynamic> arguments = deviceId != null 
+          ? {'deviceId': deviceId} 
+          : <String, dynamic>{};
+      
+      final bool result = await _methodChannel.invokeMethod('startDataStream', arguments);
       return result;
     } on PlatformException catch (e) {
-      _log.error('Error connecting to device: ${e.message}');
+      _log.error('Error starting data stream${deviceId != null ? ' for device $deviceId' : ''}: ${e.message}');
       return false;
     }
   }
 
-  Future<bool> disconnectDevice([String? deviceId]) async {
+  Future<bool> stopDataStream([String? deviceId]) async {
     try {
-      final bool result = await _methodChannel.invokeMethod('disconnectDevice', 
-        deviceId != null ? {'deviceId': deviceId} : null);
+      final Map<String, dynamic> arguments = deviceId != null 
+          ? {'deviceId': deviceId} 
+          : <String, dynamic>{};
+      
+      final bool result = await _methodChannel.invokeMethod('stopDataStream', arguments);
       return result;
     } on PlatformException catch (e) {
-      _log.error('Error disconnecting device: ${e.message}');
-      return false;
-    }
-  }
-
-  Future<bool> startDataStream() async {
-    try {
-      final bool result = await _methodChannel.invokeMethod('startDataStream');
-      return result;
-    } on PlatformException catch (e) {
-      _log.error('Error starting data stream: ${e.message}');
-      return false;
-    }
-  }
-
-  Future<bool> stopDataStream() async {
-    try {
-      final bool result = await _methodChannel.invokeMethod('stopDataStream');
-      return result;
-    } on PlatformException catch (e) {
-      _log.error('Error stopping data stream: ${e.message}');
+      _log.error('Error stopping data stream${deviceId != null ? ' for device $deviceId' : ''}: ${e.message}');
       return false;
     }
   }
@@ -128,6 +115,62 @@ class MusePlatformChannel {
       return result;
     } on PlatformException catch (e) {
       _log.error('Error stopping device scan: ${e.message}');
+      return false;
+    }
+  }
+
+  /// Validates device ID format and returns appropriate error message
+  /// @param deviceId The device ID to validate
+  /// @return null if valid, error message if invalid
+  String? validateDeviceId(String? deviceId) {
+    if (deviceId == null || deviceId.isEmpty) {
+      return 'Device ID cannot be null or empty';
+    }
+    
+    // Basic MAC address format validation (XX:XX:XX:XX:XX:XX)
+    final macAddressRegex = RegExp(r'^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$');
+    if (!macAddressRegex.hasMatch(deviceId)) {
+      return 'Device ID must be a valid MAC address format (XX:XX:XX:XX:XX:XX)';
+    }
+    
+    return null;
+  }
+
+  /// Enhanced connectDevice with validation
+  Future<bool> connectDevice(String deviceId) async {
+    // Validate device ID on Flutter side
+    final validationError = validateDeviceId(deviceId);
+    if (validationError != null) {
+      _log.error('Device ID validation failed: $validationError');
+      return false;
+    }
+    
+    try {
+      final bool result = await _methodChannel.invokeMethod('connectDevice', {'deviceId': deviceId});
+      return result;
+    } on PlatformException catch (e) {
+      _log.error('Error connecting to device $deviceId: ${e.message}');
+      return false;
+    }
+  }
+
+  /// Enhanced disconnectDevice with validation
+  Future<bool> disconnectDevice([String? deviceId]) async {
+    // Validate device ID if provided
+    if (deviceId != null) {
+      final validationError = validateDeviceId(deviceId);
+      if (validationError != null) {
+        _log.error('Device ID validation failed: $validationError');
+        return false;
+      }
+    }
+    
+    try {
+      final bool result = await _methodChannel.invokeMethod('disconnectDevice', 
+        deviceId != null ? {'deviceId': deviceId} : null);
+      return result;
+    } on PlatformException catch (e) {
+      _log.error('Error disconnecting device${deviceId != null ? ' $deviceId' : ''}: ${e.message}');
       return false;
     }
   }

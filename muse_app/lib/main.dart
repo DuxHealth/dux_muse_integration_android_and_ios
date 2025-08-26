@@ -287,9 +287,38 @@ class _MyHomePageState extends State<MyHomePage> {
   /// Handle connection status events with error recovery
   void _handleConnectionStatus(Map<String, dynamic> event) {
     try {
-      final data = event['data'] as Map<String, dynamic>;
-      final deviceId = data['id'] as String;
-      final connectionState = data['connectionState'] as String;
+      // Convert Map<Object?, Object?> to Map<String, dynamic> if needed
+      final Map<String, dynamic> safeEvent = event is Map<String, dynamic> 
+          ? event 
+          : Map<String, dynamic>.fromEntries(
+              event.entries.map((entry) => MapEntry(
+                entry.key.toString(),
+                entry.value,
+              )),
+            );
+      
+      final data = safeEvent['data'];
+      if (data is! Map) {
+        _log.warn('Connection status data is not a Map: $data');
+        return;
+      }
+      
+      // Convert data to Map<String, dynamic> if needed
+      final Map<String, dynamic> safeData = data is Map<String, dynamic> 
+          ? data 
+          : Map<String, dynamic>.fromEntries(
+              data.entries.map((entry) => MapEntry(
+                entry.key.toString(),
+                entry.value,
+              )),
+            );
+      
+      final deviceId = safeData['id'] as String;
+      final connectionState = safeData['connectionState'] as String;
+      
+      // Add debug logging
+      _log.info('Connection status received: $connectionState for device $deviceId');
+      _log.info('Raw connection status data: $safeData');
       
       setState(() {
         final deviceIndex = _devices.indexWhere((d) => d.id == deviceId);
@@ -297,7 +326,27 @@ class _MyHomePageState extends State<MyHomePage> {
           _devices[deviceIndex] = _devices[deviceIndex].copyWith(
             connectionState: connectionState,
             isConnected: connectionState == 'CONNECTED',
+            // Add connection timestamps
+            connectionStartTime: connectionState == 'CONNECTED' 
+                ? DateTime.now() 
+                : _devices[deviceIndex].connectionStartTime,
+            lastConnectionTime: DateTime.now(),
           );
+          
+          // Update status message
+          if (connectionState == 'CONNECTED') {
+            _status = 'Connected to ${_devices[deviceIndex].name}';
+          } else if (connectionState == 'DISCONNECTED') {
+            _status = 'Disconnected from ${_devices[deviceIndex].name}';
+          } else if (connectionState == 'CONNECTING') {
+            _status = 'Connecting to ${_devices[deviceIndex].name}...';
+          } else if (connectionState == 'DISCONNECTING') {
+            _status = 'Disconnecting from ${_devices[deviceIndex].name}...';
+          }
+          
+          _log.info('Device ${_devices[deviceIndex].name} state updated to: $connectionState');
+        } else {
+          _log.warn('Device with ID $deviceId not found in device list');
         }
       });
     } catch (e) {
@@ -357,17 +406,39 @@ class _MyHomePageState extends State<MyHomePage> {
   /// Enhanced device connection with error recovery
   Future<void> _connectDevice(MuseDevice device) async {
     try {
+      _log.info('Initiating connection to device: ${device.name} (${device.id})');
+      
+      // Update device state immediately to show connecting
       setState(() {
+        final deviceIndex = _devices.indexWhere((d) => d.id == device.id);
+        if (deviceIndex != -1) {
+          _devices[deviceIndex] = _devices[deviceIndex].copyWith(
+            connectionState: 'CONNECTING',
+            isConnected: false,
+          );
+        }
         _status = 'Connecting to ${device.name}...';
       });
       
+      _log.info('Calling native connectDevice for device: ${device.id}');
       await _museChannel.connectDevice(device.id);
+      _log.info('Native connectDevice completed for device: ${device.id}');
       
-      // Connection initiated successfully
-      setState(() {
-        _status = 'Connection initiated to ${device.name}';
-      });
+      // Note: Don't update state here - wait for connection status event
+      // The native layer will send the actual connection state
     } catch (e) {
+      _log.error('Connection failed for device ${device.id}: $e');
+      
+      // Revert to previous state on error
+      setState(() {
+        final deviceIndex = _devices.indexWhere((d) => d.id == device.id);
+        if (deviceIndex != -1) {
+          _devices[deviceIndex] = _devices[deviceIndex].copyWith(
+            connectionState: 'DISCONNECTED',
+            isConnected: false,
+          );
+        }
+      });
       _handleError('Connection failed: $e\n\nSuggestion: Ensure the device is nearby and not connected to another app.');
     }
   }
@@ -375,16 +446,32 @@ class _MyHomePageState extends State<MyHomePage> {
   /// Enhanced device disconnection with error recovery
   Future<void> _disconnectDevice(MuseDevice device) async {
     try {
+      // Update device state immediately to show disconnecting
       setState(() {
+        final deviceIndex = _devices.indexWhere((d) => d.id == device.id);
+        if (deviceIndex != -1) {
+          _devices[deviceIndex] = _devices[deviceIndex].copyWith(
+            connectionState: 'DISCONNECTING',
+            isConnected: false,
+          );
+        }
         _status = 'Disconnecting from ${device.name}...';
       });
       
       await _museChannel.disconnectDevice(device.id);
       
-      setState(() {
-        _status = 'Disconnection initiated from ${device.name}';
-      });
+      // Note: Don't update state here - wait for connection status event
     } catch (e) {
+      // Revert to previous state on error
+      setState(() {
+        final deviceIndex = _devices.indexWhere((d) => d.id == device.id);
+        if (deviceIndex != -1) {
+          _devices[deviceIndex] = _devices[deviceIndex].copyWith(
+            connectionState: 'CONNECTED',
+            isConnected: true,
+          );
+        }
+      });
       _handleError('Disconnection failed: $e\n\nSuggestion: Try force-closing the app if the device remains connected.');
     }
   }
@@ -634,26 +721,82 @@ class _MyHomePageState extends State<MyHomePage> {
             itemCount: _devices.length,
             itemBuilder: (context, index) {
               final device = _devices[index];
-              return ListTile(
-                leading: Icon(
-                  _getDeviceIcon(device.connectionState),
-                  color: _getDeviceColor(device.connectionState),
-                ),
-                title: Text(device.name),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+                child: Row(
                   children: [
-                    Text('${device.model} • ${device.address}'),
-                    Text('Status: ${device.connectionState}'),
+                    // Leading icon
+                    Icon(
+                      _getDeviceIcon(device.connectionState),
+                      color: _getDeviceColor(device.connectionState),
+                      size: 32,
+                    ),
+                    const SizedBox(width: 12),
+                    
+                    // Device info (expanded to take available space)
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            device.name,
+                            style: Theme.of(context).textTheme.titleMedium,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${device.model} • ${device.address}',
+                            style: Theme.of(context).textTheme.bodyMedium,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Icon(
+                                _getConnectionStatusIcon(device.connectionState),
+                                size: 16,
+                                color: _getDeviceColor(device.connectionState),
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  'Status: ${device.connectionState}',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (device.connectionState == 'CONNECTED' && device.connectionStartTime != null) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              'Connected since: ${_formatDuration(DateTime.now().difference(device.connectionStartTime!))}',
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                color: Colors.grey[600],
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    
+                    const SizedBox(width: 12),
+                    
+                    // Action button
+                    SizedBox(
+                      width: 120, // Fixed width to prevent overflow
+                      child: ElevatedButton(
+                        onPressed: _getButtonOnPressed(device),
+                        style: _getButtonStyle(device),
+                        child: Text(
+                          _getButtonText(device),
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ),
                   ],
-                ),
-                trailing: ElevatedButton(
-                  onPressed: device.connectionState == 'CONNECTED' 
-                    ? () => _disconnectDevice(device)
-                    : () => _connectDevice(device),
-                  child: Text(
-                    device.connectionState == 'CONNECTED' ? 'Disconnect' : 'Connect'
-                  ),
                 ),
               );
             },
@@ -688,6 +831,78 @@ class _MyHomePageState extends State<MyHomePage> {
         return Colors.red;
       default:
         return Colors.grey;
+    }
+  }
+
+  void Function()? _getButtonOnPressed(MuseDevice device) {
+    if (device.connectionState == 'CONNECTED') {
+      return () { _disconnectDevice(device); };
+    } else if (device.connectionState == 'CONNECTING' ||
+               device.connectionState == 'DISCONNECTING') {
+      return null; // Disable button during transitions
+    } else {
+      return () { _connectDevice(device); };
+    }
+  }
+
+  ButtonStyle _getButtonStyle(MuseDevice device) {
+    if (device.connectionState == 'CONNECTED') {
+      return ElevatedButton.styleFrom(
+        backgroundColor: Colors.red,
+        foregroundColor: Colors.white,
+      );
+    } else if (device.connectionState == 'CONNECTING') {
+      return ElevatedButton.styleFrom(
+        backgroundColor: Colors.orange,
+        foregroundColor: Colors.white,
+      );
+    } else if (device.connectionState == 'DISCONNECTING') {
+      return ElevatedButton.styleFrom(
+        backgroundColor: Colors.red[300],
+        foregroundColor: Colors.white,
+      );
+    } else {
+      return ElevatedButton.styleFrom(
+        backgroundColor: Colors.blue,
+        foregroundColor: Colors.white,
+      );
+    }
+  }
+
+  String _getButtonText(MuseDevice device) {
+    switch (device.connectionState) {
+      case 'CONNECTED':
+        return 'Disconnect';
+      case 'CONNECTING':
+        return 'Connecting...';
+      case 'DISCONNECTING':
+        return 'Disconnecting...';
+      case 'DISCONNECTED':
+      default:
+        return 'Connect';
+    }
+  }
+
+  IconData _getConnectionStatusIcon(String connectionState) {
+    switch (connectionState) {
+      case 'CONNECTED':
+        return Icons.check_circle;
+      case 'CONNECTING':
+        return Icons.hourglass_empty;
+      case 'DISCONNECTING':
+        return Icons.hourglass_bottom;
+      default:
+        return Icons.radio_button_unchecked;
+    }
+  }
+
+  String _formatDuration(Duration duration) {
+    if (duration.inHours > 0) {
+      return '${duration.inHours}h ${duration.inMinutes % 60}m';
+    } else if (duration.inMinutes > 0) {
+      return '${duration.inMinutes}m';
+    } else {
+      return '${duration.inSeconds}s';
     }
   }
 }
