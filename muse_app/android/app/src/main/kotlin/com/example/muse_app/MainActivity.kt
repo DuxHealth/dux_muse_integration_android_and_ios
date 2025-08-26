@@ -19,7 +19,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import android.util.Log
 import com.example.muse_app.utils.MuseLogger
-import com.example.muse_app.utils.config.Constants
+import com.example.muse_app.config.Constants
 
 class MainActivity : FlutterActivity() {
     
