@@ -1,13 +1,13 @@
 package com.example.muse_app.muse
 
 import android.content.Context
-import android.util.Log
 import com.choosemuse.libmuse.Muse
 import com.choosemuse.libmuse.MuseListener
 import com.choosemuse.libmuse.MuseManagerAndroid
 import com.example.muse_app.config.Constants
 import com.example.muse_app.muse.listeners.ConnectionListenerFactory
 import com.example.muse_app.muse.listeners.ErrorListenerFactory
+import com.example.muse_app.utils.MuseLogger
 
 class MuseService(
     private val context: Context,
@@ -18,9 +18,7 @@ class MuseService(
         fun emit(type: String, data: Map<String, Any>)
     }
 
-    companion object {
-        private const val TAG = "MuseService"
-    }
+    companion object { private const val TAG = "MuseService" }
 
     private lateinit var museManager: MuseManagerAndroid
     private val deviceRegistry = DeviceRegistry()
@@ -41,7 +39,7 @@ class MuseService(
             isInitialized = true
             true
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to initialize Muse SDK", e)
+            MuseLogger.e("Failed to initialize Muse SDK", TAG, e)
             isInitialized = false
             false
         }
@@ -56,7 +54,7 @@ class MuseService(
             emitScanStatus(Constants.ScanStatus.STARTED, "Device scanning started")
             true
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to start device scan", e)
+            MuseLogger.e("Failed to start device scan", TAG, e)
             emitError(Constants.EventTypes.SCAN_ERROR, "Failed to start device scan", e.message)
             isScanning = false
             false
@@ -71,7 +69,7 @@ class MuseService(
             emitScanStatus(Constants.ScanStatus.STOPPED, "Device scanning stopped")
             true
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to stop device scan", e)
+            MuseLogger.e("Failed to stop device scan", TAG, e)
             emitError(Constants.EventTypes.SCAN_ERROR, "Failed to stop device scan", e.message)
             false
         }
@@ -86,7 +84,7 @@ class MuseService(
                 isScanning = false
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Error during MuseService dispose", e)
+            MuseLogger.e("Error during MuseService dispose", TAG, e)
         }
     }
 
@@ -119,9 +117,9 @@ class MuseService(
                 val devices = museManager.getMuses()
                 val deviceList = devices.map { muse -> DeviceInfoMapper.build(muse, includeExtendedInfo = true) }
                 emitDiscovery(deviceList)
-                Log.d(TAG, "Device discovery event sent: ${deviceList.size} devices found")
+                MuseLogger.d("Device discovery event sent: ${deviceList.size} devices found", TAG)
             } catch (e: Exception) {
-                Log.e(TAG, "Error processing device discovery", e)
+                MuseLogger.e("Error processing device discovery", TAG, e)
                 emitError(Constants.EventTypes.DISCOVERY_ERROR, "Failed to process device discovery", e.message)
             }
         }

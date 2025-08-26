@@ -10,8 +10,6 @@ object Constants {
 
     object Methods {
         const val INITIALIZE_SDK = "initializeSDK"
-        const val SCAN_DEVICES = "scanDevices"
-        const val STOP_SCAN = "stopScan"
         const val START_DEVICE_SCAN = "startDeviceScan"
         const val STOP_DEVICE_SCAN = "stopDeviceScan"
         const val CONNECT_DEVICE = "connectDevice"

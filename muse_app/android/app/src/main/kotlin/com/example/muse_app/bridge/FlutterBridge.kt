@@ -5,7 +5,7 @@ import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import com.example.muse_app.config.Constants
 import com.example.muse_app.permissions.PermissionManager
-import android.util.Log
+import com.example.muse_app.utils.MuseLogger
 import com.example.muse_app.utils.MainThread
 
 class FlutterBridge(
@@ -13,9 +13,7 @@ class FlutterBridge(
     private val permissions: PermissionManager,
     private val callbacks: Callbacks
 ) {
-    companion object {
-        private const val TAG = "FlutterBridge"
-    }
+    companion object { private const val TAG = "FlutterBridge" }
 
     interface Callbacks {
         fun initializeSdk(result: MethodChannel.Result)
@@ -32,54 +30,52 @@ class FlutterBridge(
     private var sink: EventChannel.EventSink? = null
 
     fun bind() {
-        Log.d(TAG, "Binding FlutterBridge")
+        MuseLogger.d("Binding FlutterBridge", TAG)
         
         methodChannel = MethodChannel(messenger, Constants.Channels.METHODS).also { ch ->
             ch.setMethodCallHandler { call, result ->
-                Log.d(TAG, "Received method call: ${call.method}")
+                MuseLogger.d("Received method call: ${call.method}", TAG)
                 try {
                     when (call.method) {
                         Constants.Methods.INITIALIZE_SDK -> {
-                            Log.d(TAG, "Calling initializeSdk")
+                            MuseLogger.d("Calling initializeSdk", TAG)
                             callbacks.initializeSdk(result)
                         }
-                        Constants.Methods.SCAN_DEVICES,
                         Constants.Methods.START_DEVICE_SCAN -> {
-                            Log.d(TAG, "Calling startDeviceScan")
+                            MuseLogger.d("Calling startDeviceScan", TAG)
                             callbacks.startDeviceScan(result)
                         }
-                        Constants.Methods.STOP_SCAN,
                         Constants.Methods.STOP_DEVICE_SCAN -> {
-                            Log.d(TAG, "Calling stopDeviceScan")
+                            MuseLogger.d("Calling stopDeviceScan", TAG)
                             callbacks.stopDeviceScan(result)
                         }
                         Constants.Methods.CONNECT_DEVICE -> {
                             val deviceId = call.argument<String>("deviceId")
-                            Log.d(TAG, "Calling connectDevice with ID: $deviceId")
+                            MuseLogger.d("Calling connectDevice with ID: $deviceId", TAG)
                             callbacks.connectDevice(deviceId, result)
                         }
                         Constants.Methods.DISCONNECT_DEVICE -> {
                             val deviceId = call.argument<String>("deviceId")
-                            Log.d(TAG, "Calling disconnectDevice with ID: $deviceId")
+                            MuseLogger.d("Calling disconnectDevice with ID: $deviceId", TAG)
                             callbacks.disconnectDevice(deviceId, result)
                         }
                         Constants.Methods.START_DATA_STREAM -> {
                             val deviceId = call.argument<String>("deviceId")
-                            Log.d(TAG, "Calling startDataStream with ID: $deviceId")
+                            MuseLogger.d("Calling startDataStream with ID: $deviceId", TAG)
                             callbacks.startDataStream(deviceId, result)
                         }
                         Constants.Methods.STOP_DATA_STREAM -> {
                             val deviceId = call.argument<String>("deviceId")
-                            Log.d(TAG, "Calling stopDataStream with ID: $deviceId")
+                            MuseLogger.d("Calling stopDataStream with ID: $deviceId", TAG)
                             callbacks.stopDataStream(deviceId, result)
                         }
                         else -> {
-                            Log.w(TAG, "Method not implemented: ${call.method}")
+                            MuseLogger.w("Method not implemented: ${call.method}", TAG)
                             result.notImplemented()
                         }
                     }
                 } catch (e: Exception) {
-                    Log.e(TAG, "Error handling method call: ${call.method}", e)
+                    MuseLogger.e("Error handling method call: ${call.method}", TAG, e)
                     result.error("EXCEPTION", "Error handling method call", e.message)
                 }
             }
@@ -88,39 +84,39 @@ class FlutterBridge(
         eventChannel = EventChannel(messenger, Constants.Channels.EVENTS).also { ch ->
             ch.setStreamHandler(object : EventChannel.StreamHandler {
                 override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
-                    Log.d(TAG, "EventChannel onListen called")
+                    MuseLogger.d("EventChannel onListen called", TAG)
                     sink = events
                     try {
                         // Report current permission status immediately
                         val status = permissions.permissionsStatus()
                         val allGranted = status.values.all { it }
-                        Log.d(TAG, "Permission status: $status, allGranted: $allGranted")
+                        MuseLogger.d("Permission status: $status, allGranted: $allGranted", TAG)
                         emit(Constants.EventTypes.PERMISSION_STATUS, mapOf(
                             "status" to if (allGranted) Constants.Status.GRANTED else Constants.Status.DENIED,
                             "permissions" to status,
                             "allGranted" to allGranted
                         ))
                     } catch (e: Exception) {
-                        Log.e(TAG, "Error reporting permission status", e)
+                        MuseLogger.e("Error reporting permission status", TAG, e)
                     }
                 }
                 override fun onCancel(arguments: Any?) {
-                    Log.d(TAG, "EventChannel onCancel called")
+                    MuseLogger.d("EventChannel onCancel called", TAG)
                     sink = null
                 }
             })
         }
         
-        Log.d(TAG, "FlutterBridge binding complete")
+        MuseLogger.d("FlutterBridge binding complete", TAG)
     }
 
     fun emit(type: String, data: Map<String, Any>) {
         try {
-            Log.d(TAG, "Emitting event: $type with data: $data")
+            MuseLogger.d("Emitting event: $type with data: $data", TAG)
             val payload = mapOf("type" to type, "data" to data)
             MainThread.post { sink?.success(payload) }
         } catch (e: Exception) {
-            Log.e(TAG, "Error emitting event: $type", e)
+            MuseLogger.e("Error emitting event: $type", TAG, e)
         }
     }
 }

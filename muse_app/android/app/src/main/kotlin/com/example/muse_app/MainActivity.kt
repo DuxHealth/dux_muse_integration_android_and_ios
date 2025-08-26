@@ -112,10 +112,10 @@ class MainActivity : FlutterActivity() {
                     "scanActive" to isScanning
                 ))
                 
-                Log.d(TAG, "Device discovery event sent: ${deviceList.size} devices found")
+                MuseLogger.d("Device discovery event sent: ${deviceList.size} devices found", TAG)
                 
             } catch (e: Exception) {
-                Log.e(TAG, "Error processing device discovery", e)
+                MuseLogger.e("Error processing device discovery", TAG, e)
                 
                 // Send error event to Flutter
                 sendErrorEvent(Constants.EventTypes.DISCOVERY_ERROR, "Failed to process device discovery", e.message)
@@ -152,16 +152,16 @@ class MainActivity : FlutterActivity() {
             
             // If all permissions are granted, try to initialize SDK
             if (report.allGranted && !isSdkInitialized) {
-                Log.i(TAG, "All required permissions granted, initializing Muse SDK")
+                MuseLogger.i("All required permissions granted, initializing Muse SDK", TAG)
                 val dummyResult = object : MethodChannel.Result {
                     override fun success(result: Any?) {
-                        Log.i(TAG, "SDK initialized successfully after permissions granted")
+                        MuseLogger.i("SDK initialized successfully after permissions granted", TAG)
                     }
                     override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {
-                        Log.e(TAG, "Failed to initialize SDK after permissions: $errorDetails")
+                        MuseLogger.e("Failed to initialize SDK after permissions: $errorDetails", TAG)
                     }
                     override fun notImplemented() {
-                        Log.w(TAG, "SDK initialization not implemented")
+                        MuseLogger.w("SDK initialization not implemented", TAG)
                     }
                 }
                 initializeMuseSDK(dummyResult)
@@ -231,13 +231,13 @@ class MainActivity : FlutterActivity() {
     private fun initializeMuseSDK(result: MethodChannel.Result) {
         try {
             if (isSdkInitialized) {
-                Log.i(TAG, "Muse SDK already initialized")
+                MuseLogger.i("Muse SDK already initialized", TAG)
                 result.success(true)
                 return
             }
             
             if (!hasRequiredPermissions()) {
-                Log.w(TAG, "Required permissions not granted, requesting permissions")
+                MuseLogger.w("Required permissions not granted, requesting permissions", TAG)
                 requestRequiredPermissions()
                 result.success(mapOf(
                     "status" to Constants.Status.PERMISSIONS_REQUIRED,
