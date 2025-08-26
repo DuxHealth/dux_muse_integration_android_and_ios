@@ -392,11 +392,12 @@ class MainActivity : FlutterActivity() {
             // Use the new listener management system
             registerDeviceListeners(deviceId, targetMuse)
             
-            // Connect to the device
-            targetMuse.connect()
+            // Use runAsynchronously() - handles all connection logic automatically
+            // This replaces the need for manual connect() + execute() loop
+            targetMuse.runAsynchronously()
             result.success(true)
             
-            Log.d(TAG, "Connection initiated for device $deviceId with proper listener management")
+            Log.d(TAG, "Async connection initiated for device $deviceId with proper listener management")
             
         } catch (e: Exception) {
             Log.e(TAG, "Failed to connect to device $deviceId", e)
@@ -583,6 +584,9 @@ class MainActivity : FlutterActivity() {
         try {
             val muse = deviceInstances[deviceId]
             if (muse != null) {
+                // Send disconnection status event to Flutter BEFORE cleanup
+                sendDisconnectionEvent(deviceId, muse)
+                
                 // Use the new listener management system
                 unregisterDeviceListeners(deviceId)
                 
@@ -595,9 +599,64 @@ class MainActivity : FlutterActivity() {
                 deviceInstances.remove(deviceId)
                 
                 Log.d(TAG, "Cleaned up device instance for $deviceId with proper listener cleanup")
+            } else {
+                // Device not found, but still send disconnection event in case UI is stuck
+                sendDisconnectionEventForUnknownDevice(deviceId)
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error cleaning up device $deviceId", e)
+            // Even on error, try to send disconnection event to unblock UI
+            sendDisconnectionEventForUnknownDevice(deviceId)
+        }
+    }
+    
+    /**
+     * Sends disconnection event for a known device
+     */
+    private fun sendDisconnectionEvent(deviceId: String, muse: Muse) {
+        try {
+            val deviceInfo = mapOf(
+                "id" to muse.macAddress,
+                "name" to (muse.getName() ?: "Unknown"),
+                "address" to muse.macAddress,
+                "connectionState" to "DISCONNECTED",
+                "model" to (muse.getModel()?.toString() ?: "Unknown"),
+                "firmwareVersion" to "Unknown"
+            )
+            
+            eventSink?.success(mapOf(
+                "type" to "connectionStatus",
+                "data" to deviceInfo
+            ))
+            
+            Log.d(TAG, "Disconnection event sent: DISCONNECTED for device ${muse.macAddress}")
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to send disconnection event for device $deviceId", e)
+        }
+    }
+    
+    /**
+     * Sends disconnection event for devices not in the instances map
+     */
+    private fun sendDisconnectionEventForUnknownDevice(deviceId: String) {
+        try {
+            val deviceInfo = mapOf(
+                "id" to deviceId,
+                "name" to "Unknown",
+                "address" to deviceId,
+                "connectionState" to "DISCONNECTED",
+                "model" to "Unknown",
+                "firmwareVersion" to "Unknown"
+            )
+            
+            eventSink?.success(mapOf(
+                "type" to "connectionStatus",
+                "data" to deviceInfo
+            ))
+            
+            Log.d(TAG, "Disconnection event sent for unknown device: $deviceId")
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to send disconnection event for unknown device $deviceId", e)
         }
     }
 
@@ -724,6 +783,9 @@ class MainActivity : FlutterActivity() {
             
             Log.d(TAG, "Registered listeners for device $deviceId: ${listenerTypes[deviceId]}")
             
+            // Log initial connection state
+            Log.d(TAG, "Initial connection state for device $deviceId: ${muse.getConnectionState()}")
+            
         } catch (e: Exception) {
             Log.e(TAG, "Error registering listeners for device $deviceId", e)
             // Clean up any partially registered listeners
@@ -756,9 +818,10 @@ class MainActivity : FlutterActivity() {
                         
                         Log.d(TAG, "Connection status event sent: $connectionState for device ${muse.macAddress}")
                         
-                        // Clean up if disconnected
+                        // Don't call cleanupDevice here - that creates a circular dependency
+                        // The cleanupDevice will be called explicitly when disconnect is requested
                         if (connectionState == com.choosemuse.libmuse.ConnectionState.DISCONNECTED) {
-                            cleanupDevice(deviceId)
+                            Log.d(TAG, "Device $deviceId reported disconnection via listener")
                         }
                     }
                 } catch (e: Exception) {
