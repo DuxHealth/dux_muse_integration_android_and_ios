@@ -21,6 +21,7 @@ import android.util.Log
 import com.example.muse_app.utils.MuseLogger
 import com.example.muse_app.config.Constants
 import com.example.muse_app.permissions.PermissionManager
+import com.example.muse_app.bridge.FlutterBridge
 
 class MainActivity : FlutterActivity() {
     
@@ -28,14 +29,14 @@ class MainActivity : FlutterActivity() {
         private const val TAG = "MainActivity"
     }
     
-    private lateinit var methodChannel: MethodChannel
-    private lateinit var eventChannel: EventChannel
-    
     // Muse SDK Components
     private lateinit var museManager: MuseManagerAndroid
     
     // Permission management
     private lateinit var permissionManager: PermissionManager
+    
+    // Flutter bridge
+    private lateinit var bridge: FlutterBridge
     
     // 4B.1: Per-device management maps
     private val deviceInstances = mutableMapOf<String, Muse>()
@@ -59,14 +60,11 @@ class MainActivity : FlutterActivity() {
     private var isScanning = false
     private var isSdkInitialized = false
     
-    // EventSinks for streaming data to Flutter
-    private var eventSink: EventChannel.EventSink? = null
-    
     /**
      * Utility functions for sending events to Flutter
      */
     private fun sendEvent(type: String, data: Map<String, Any>) {
-        eventSink?.success(mapOf("type" to type, "data" to data))
+        bridge.emit(type, data)
     }
     
     private fun sendErrorEvent(type: String, error: String, details: String? = null, deviceId: String? = null) {
@@ -204,59 +202,35 @@ class MainActivity : FlutterActivity() {
         // Initialize PermissionManager
         permissionManager = PermissionManager.forContext(this)
         
-        // Set up MethodChannel for commands
-        methodChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, Constants.Channels.METHODS)
-        methodChannel.setMethodCallHandler { call, result ->
-            when (call.method) {
-                Constants.Methods.INITIALIZE_SDK -> {
-                    initializeMuseSDK(result)
+        // Initialize and bind FlutterBridge
+        bridge = FlutterBridge(
+            messenger = flutterEngine.dartExecutor.binaryMessenger,
+            permissions = permissionManager,
+            callbacks = object : FlutterBridge.Callbacks {
+                override fun initializeSdk(result: MethodChannel.Result) {
+                    this@MainActivity.initializeMuseSDK(result)
                 }
-                Constants.Methods.SCAN_DEVICES -> {
-                    startDeviceScan(result)
+                override fun startDeviceScan(result: MethodChannel.Result) {
+                    this@MainActivity.startDeviceScan(result)
                 }
-                Constants.Methods.STOP_SCAN -> {
-                    stopDeviceScan(result)
+                override fun stopDeviceScan(result: MethodChannel.Result) {
+                    this@MainActivity.stopDeviceScan(result)
                 }
-                Constants.Methods.START_DEVICE_SCAN -> {
-                    startDeviceScan(result)
+                override fun connectDevice(deviceId: String?, result: MethodChannel.Result) {
+                    this@MainActivity.connectToDevice(deviceId, result)
                 }
-                Constants.Methods.STOP_DEVICE_SCAN -> {
-                    stopDeviceScan(result)
+                override fun disconnectDevice(deviceId: String?, result: MethodChannel.Result) {
+                    this@MainActivity.disconnectFromDevice(deviceId, result)
                 }
-                Constants.Methods.CONNECT_DEVICE -> {
-                    val deviceId = call.argument<String>("deviceId")
-                    connectToDevice(deviceId, result)
+                override fun startDataStream(deviceId: String?, result: MethodChannel.Result) {
+                    this@MainActivity.startDataStreaming(deviceId, result)
                 }
-                Constants.Methods.DISCONNECT_DEVICE -> {
-                    val deviceId = call.argument<String>("deviceId")
-                    disconnectFromDevice(deviceId, result)
-                }
-                Constants.Methods.START_DATA_STREAM -> {
-                    val deviceId = call.argument<String>("deviceId")
-                    startDataStreaming(deviceId, result)
-                }
-                Constants.Methods.STOP_DATA_STREAM -> {
-                    val deviceId = call.argument<String>("deviceId")
-                    stopDataStreaming(deviceId, result)
-                }
-                else -> {
-                    result.notImplemented()
+                override fun stopDataStream(deviceId: String?, result: MethodChannel.Result) {
+                    this@MainActivity.stopDataStreaming(deviceId, result)
                 }
             }
-        }
-        
-        // Set up EventChannel for real-time data
-        eventChannel = EventChannel(flutterEngine.dartExecutor.binaryMessenger, Constants.Channels.EVENTS)
-        eventChannel.setStreamHandler(object : EventChannel.StreamHandler {
-            override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
-                eventSink = events
-                reportPermissionStatus()
-            }
-            
-            override fun onCancel(arguments: Any?) {
-                eventSink = null
-            }
-        })
+        )
+        bridge.bind()
     }
     
     private fun initializeMuseSDK(result: MethodChannel.Result) {
