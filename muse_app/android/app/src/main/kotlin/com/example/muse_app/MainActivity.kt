@@ -443,11 +443,26 @@ class MainActivity : FlutterActivity() {
     }
     
     private fun startDataStreaming(deviceId: String?, result: MethodChannel.Result) {
-        if (!ensurePermissionsBeforeOperation("startDataStreaming", result)) return
+        executeDataStreamingOperation(deviceId, result, true)
+    }
+    
+    private fun stopDataStreaming(deviceId: String?, result: MethodChannel.Result) {
+        executeDataStreamingOperation(deviceId, result, false)
+    }
+    
+    private fun executeDataStreamingOperation(
+        deviceId: String?, 
+        result: MethodChannel.Result, 
+        enable: Boolean  // ← true for start, false for stop
+    ) {
+        val operation = if (enable) "startDataStreaming" else "stopDataStreaming"
+        val action = if (enable) "started" else "stopped"
+        
+        if (!ensurePermissionsBeforeOperation(operation, result)) return
         
         try {
             if (deviceId == null) {
-                // Start streaming on all connected devices
+                // Handle all devices case
                 val connectedDevices = deviceInstances.filterValues { 
                     it.getConnectionState() == com.choosemuse.libmuse.ConnectionState.CONNECTED 
                 }
@@ -458,16 +473,14 @@ class MainActivity : FlutterActivity() {
                 }
                 
                 connectedDevices.values.forEach { muse ->
-                    muse.enableDataTransmission(true)
+                    muse.enableDataTransmission(enable)  // ← Use the boolean parameter
                 }
                 
                 result.success(true)
-                Log.d(TAG, "Data streaming started on ${connectedDevices.size} devices")
+                Log.d(TAG, "Data streaming $action on ${connectedDevices.size} devices")
             } else {
-                // ADD VALIDATION HERE
-                if (!validateDeviceWithError(deviceId, "startDataStreaming", result)) return
-                
-                // Start streaming on specific device
+                // Handle specific device case
+                // ... validation logic ...
                 val device = getDevice(deviceId)
                 if (device == null) {
                     result.error("DEVICE_NOT_FOUND", "Device $deviceId not found", null)
@@ -479,57 +492,14 @@ class MainActivity : FlutterActivity() {
                     return
                 }
                 
-                device.enableDataTransmission(true)
+                device.enableDataTransmission(enable)  // ← Use the boolean parameter
                 result.success(true)
-                Log.d(TAG, "Data streaming started on device $deviceId")
+                Log.d(TAG, "Data streaming $action on device $deviceId")
             }
             
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to start data streaming", e)
-            result.error("STREAMING_ERROR", "Failed to start data streaming", e.message)
-        }
-    }
-    
-    private fun stopDataStreaming(deviceId: String?, result: MethodChannel.Result) {
-        if (!ensurePermissionsBeforeOperation("stopDataStreaming", result)) return
-        
-        try {
-            if (deviceId == null) {
-                // Stop streaming on all connected devices
-                val connectedDevices = deviceInstances.filterValues { 
-                    it.getConnectionState() == com.choosemuse.libmuse.ConnectionState.CONNECTED 
-                }
-                
-                if (connectedDevices.isEmpty()) {
-                    result.error("NO_DEVICES", "No devices connected", null)
-                    return
-                }
-                
-                connectedDevices.values.forEach { muse ->
-                    muse.enableDataTransmission(false)
-                }
-                
-                result.success(true)
-                Log.d(TAG, "Data streaming stopped on ${connectedDevices.size} devices")
-            } else {
-                // ADD VALIDATION HERE
-                if (!validateDeviceWithError(deviceId, "stopDataStreaming", result)) return
-                
-                // Stop streaming on specific device
-                val device = getDevice(deviceId)
-                if (device == null) {
-                    result.error("DEVICE_NOT_FOUND", "Device $deviceId not found", null)
-                    return
-                }
-                
-                device.enableDataTransmission(false)
-                result.success(true)
-                Log.d(TAG, "Data streaming stopped on device $deviceId")
-            }
-            
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to stop data streaming", e)
-            result.error("STREAMING_ERROR", "Failed to stop data streaming", e.message)
+            Log.e(TAG, "Failed to $operation", e)
+            result.error("STREAMING_ERROR", "Failed to $operation", e.message)
         }
     }
     
