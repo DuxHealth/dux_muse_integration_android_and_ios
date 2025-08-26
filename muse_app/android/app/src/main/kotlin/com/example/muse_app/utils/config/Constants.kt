@@ -5,6 +5,25 @@ object Channels {
     const val EVENTS = "muse_events"
 }
 
+object Methods {
+    const val INITIALIZE_SDK = "initializeSDK"
+    const val SCAN_DEVICES = "scanDevices"
+    const val STOP_SCAN = "stopScan"
+    const val START_DEVICE_SCAN = "startDeviceScan"
+    const val STOP_DEVICE_SCAN = "stopDeviceScan"
+    const val CONNECT_DEVICE = "connectDevice"
+    const val DISCONNECT_DEVICE = "disconnectDevice"
+    const val START_DATA_STREAM = "startDataStream"
+    const val STOP_DATA_STREAM = "stopDataStream"
+}
+
+object Operations {
+    const val START_DATA_STREAMING = "startDataStreaming"
+    const val STOP_DATA_STREAMING = "stopDataStreaming"
+    const val CONNECT_TO_DEVICE = "connectToDevice"
+    const val DISCONNECT_FROM_DEVICE = "disconnectFromDevice"
+}
+
 object EventTypes {
     const val DEVICE_DISCOVERY = "deviceDiscovery"
     const val SCAN_STATUS = "scanStatus"
@@ -21,8 +40,19 @@ object ScanStatus {
     const val STOPPED = "stopped"
 }
 
+object ConnectionStates {
+    const val DISCONNECTED = "DISCONNECTED"
+}
+
+object ListenerTypes {
+    const val CONNECTION = "connection"
+    const val ERROR = "error"
+}
+
 object Status {
     const val PERMISSIONS_REQUIRED = "permissions_required"
+    const val GRANTED = "granted"
+    const val DENIED = "denied"
 }
 
 object ErrorCodes {

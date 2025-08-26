@@ -19,21 +19,12 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import android.util.Log
 import com.example.muse_app.utils.MuseLogger
+import com.example.muse_app.utils.config.Constants
 
 class MainActivity : FlutterActivity() {
     
     companion object {
-        private const val METHOD_CHANNEL_NAME = "muse_methods"
-        private const val EVENT_CHANNEL_NAME = "muse_events"
         private const val TAG = "MainActivity"
-        
-        // Runtime permissions required for Muse SDK
-        private val REQUIRED_PERMISSIONS = arrayOf(
-            Manifest.permission.BLUETOOTH_SCAN,
-            Manifest.permission.BLUETOOTH_CONNECT,
-            Manifest.permission.ACCESS_FINE_LOCATION
-        )
-        private const val PERMISSION_REQUEST_CODE = 1001
     }
     
     private lateinit var methodChannel: MethodChannel
@@ -86,7 +77,7 @@ class MainActivity : FlutterActivity() {
     }
     
     private fun sendScanEvent(status: String, message: String) {
-        sendEvent("scanStatus", mapOf(
+        sendEvent(Constants.EventTypes.SCAN_STATUS, mapOf(
             "status" to status,
             "timestamp" to System.currentTimeMillis(),
             "message" to message
@@ -99,18 +90,18 @@ class MainActivity : FlutterActivity() {
     private fun buildDeviceInfo(muse: Muse, includeExtendedInfo: Boolean = false): Map<String, Any> {
         val baseInfo = mapOf(
             "id" to muse.macAddress,
-            "name" to (muse.getName() ?: "Unknown"),
+            "name" to (muse.getName() ?: Constants.Defaults.UNKNOWN),
             "address" to muse.macAddress,
             "connectionState" to muse.getConnectionState().toString(),
-            "model" to (muse.getModel()?.toString() ?: "Unknown"),
-            "firmwareVersion" to "Unknown"
+            "model" to (muse.getModel()?.toString() ?: Constants.Defaults.UNKNOWN),
+            "firmwareVersion" to Constants.Defaults.UNKNOWN
         )
         
         return if (includeExtendedInfo) {
             baseInfo + mapOf(
                 "isConnected" to (muse.getConnectionState() == com.choosemuse.libmuse.ConnectionState.CONNECTED),
-                "rssi" to -50, // TODO: Get real RSSI from scan data in Sub-Task 6C
-                "batteryLevel" to "Unknown", // TODO: Get battery level in Sub-Task 6C
+                "rssi" to Constants.Defaults.DEFAULT_RSSI, // TODO: Get real RSSI from scan data in Sub-Task 6C
+                "batteryLevel" to Constants.Defaults.UNKNOWN, // TODO: Get battery level in Sub-Task 6C
                 "lastSeen" to System.currentTimeMillis(),
                 "isPaired" to false // TODO: Check pairing status in Sub-Task 6C
             )
@@ -127,7 +118,7 @@ class MainActivity : FlutterActivity() {
                 val deviceList = devices.map { muse -> buildDeviceInfo(muse, includeExtendedInfo = true) }
                 
                 // Send enhanced device discovery event to Flutter
-                sendEvent("deviceDiscovery", mapOf(
+                sendEvent(Constants.EventTypes.DEVICE_DISCOVERY, mapOf(
                     "devices" to deviceList,
                     "totalCount" to deviceList.size,
                     "timestamp" to System.currentTimeMillis(),
@@ -140,26 +131,26 @@ class MainActivity : FlutterActivity() {
                 Log.e(TAG, "Error processing device discovery", e)
                 
                 // Send error event to Flutter
-                sendErrorEvent("discoveryError", "Failed to process device discovery", e.message)
+                sendErrorEvent(Constants.EventTypes.DISCOVERY_ERROR, "Failed to process device discovery", e.message)
             }
         }
     }
     
     // Permission checking method
     private fun hasRequiredPermissions(): Boolean {
-        return REQUIRED_PERMISSIONS.all { permission ->
+        return Constants.Permissions.REQUIRED.all { permission ->
             ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
         }
     }
     
     // Permission request method
     private fun requestRequiredPermissions() {
-        val permissionsToRequest = REQUIRED_PERMISSIONS.filter { permission ->
+        val permissionsToRequest = Constants.Permissions.REQUIRED.filter { permission ->
             ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED
         }.toTypedArray()
         
         if (permissionsToRequest.isNotEmpty()) {
-            ActivityCompat.requestPermissions(this, permissionsToRequest, PERMISSION_REQUEST_CODE)
+            ActivityCompat.requestPermissions(this, permissionsToRequest, Constants.Permissions.REQUEST_CODE)
         }
     }
     
@@ -171,7 +162,7 @@ class MainActivity : FlutterActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         
-        if (requestCode == PERMISSION_REQUEST_CODE) {
+        if (requestCode == Constants.Permissions.REQUEST_CODE) {
             val permissionStatus = permissions.zip(grantResults.toTypedArray()).associate { (permission, result) ->
                 permission to (result == PackageManager.PERMISSION_GRANTED)
             }
@@ -179,8 +170,8 @@ class MainActivity : FlutterActivity() {
             val allGranted = grantResults.all { it == PackageManager.PERMISSION_GRANTED }
             
             // Send permission status to Flutter
-            sendEvent("permissionStatus", mapOf(
-                "status" to if (allGranted) "granted" else "denied",
+            sendEvent(Constants.EventTypes.PERMISSION_STATUS, mapOf(
+                "status" to if (allGranted) Constants.Status.GRANTED else Constants.Status.DENIED,
                 "permissions" to permissionStatus,
                 "allGranted" to allGranted
             ))
@@ -206,14 +197,14 @@ class MainActivity : FlutterActivity() {
     
     // Report current permission status to Flutter
     private fun reportPermissionStatus() {
-        val permissionStatus = REQUIRED_PERMISSIONS.associateWith { permission ->
+        val permissionStatus = Constants.Permissions.REQUIRED.associateWith { permission ->
             ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
         }
         
         val allGranted = permissionStatus.values.all { it }
         
-        sendEvent("permissionStatus", mapOf(
-            "status" to if (allGranted) "granted" else "denied",
+        sendEvent(Constants.EventTypes.PERMISSION_STATUS, mapOf(
+            "status" to if (allGranted) Constants.Status.GRANTED else Constants.Status.DENIED,
             "permissions" to permissionStatus,
             "allGranted" to allGranted
         ))
@@ -223,37 +214,37 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         
         // Set up MethodChannel for commands
-        methodChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, METHOD_CHANNEL_NAME)
+        methodChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, Constants.Channels.METHODS)
         methodChannel.setMethodCallHandler { call, result ->
             when (call.method) {
-                "initializeSDK" -> {
+                Constants.Methods.INITIALIZE_SDK -> {
                     initializeMuseSDK(result)
                 }
-                "scanDevices" -> {
+                Constants.Methods.SCAN_DEVICES -> {
                     startDeviceScan(result)
                 }
-                "stopScan" -> {
+                Constants.Methods.STOP_SCAN -> {
                     stopDeviceScan(result)
                 }
-                "startDeviceScan" -> {
+                Constants.Methods.START_DEVICE_SCAN -> {
                     startDeviceScan(result)
                 }
-                "stopDeviceScan" -> {
+                Constants.Methods.STOP_DEVICE_SCAN -> {
                     stopDeviceScan(result)
                 }
-                "connectDevice" -> {
+                Constants.Methods.CONNECT_DEVICE -> {
                     val deviceId = call.argument<String>("deviceId")
                     connectToDevice(deviceId, result)
                 }
-                "disconnectDevice" -> {
+                Constants.Methods.DISCONNECT_DEVICE -> {
                     val deviceId = call.argument<String>("deviceId")
                     disconnectFromDevice(deviceId, result)
                 }
-                "startDataStream" -> {
+                Constants.Methods.START_DATA_STREAM -> {
                     val deviceId = call.argument<String>("deviceId")
                     startDataStreaming(deviceId, result)
                 }
-                "stopDataStream" -> {
+                Constants.Methods.STOP_DATA_STREAM -> {
                     val deviceId = call.argument<String>("deviceId")
                     stopDataStreaming(deviceId, result)
                 }
@@ -264,7 +255,7 @@ class MainActivity : FlutterActivity() {
         }
         
         // Set up EventChannel for real-time data
-        eventChannel = EventChannel(flutterEngine.dartExecutor.binaryMessenger, EVENT_CHANNEL_NAME)
+        eventChannel = EventChannel(flutterEngine.dartExecutor.binaryMessenger, Constants.Channels.EVENTS)
         eventChannel.setStreamHandler(object : EventChannel.StreamHandler {
             override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
                 eventSink = events
@@ -289,7 +280,7 @@ class MainActivity : FlutterActivity() {
                 Log.w(TAG, "Required permissions not granted, requesting permissions")
                 requestRequiredPermissions()
                 result.success(mapOf(
-                    "status" to "permissions_required",
+                    "status" to Constants.Status.PERMISSIONS_REQUIRED,
                     "message" to "Requesting required permissions"
                 ))
                 return
@@ -306,26 +297,26 @@ class MainActivity : FlutterActivity() {
         } catch (e: Exception) {
             MuseLogger.e("Failed to initialize Muse SDK", TAG, e)
             isSdkInitialized = false
-            result.error("SDK_INIT_ERROR", "Failed to initialize Muse SDK", e.message)
+            result.error(Constants.ErrorCodes.SDK_INIT_ERROR, "Failed to initialize Muse SDK", e.message)
         }
     }
     
     private fun startDeviceScan(result: MethodChannel.Result) {
         try {
             if (!isSdkInitialized) {
-                result.error("SDK_NOT_INITIALIZED", "Muse SDK not initialized", null)
+                result.error(Constants.ErrorCodes.SDK_NOT_INITIALIZED, "Muse SDK not initialized", null)
                 return
             }
             
             if (isScanning) {
-                result.error("ALREADY_SCANNING", "Device scan already in progress", null)
+                result.error(Constants.ErrorCodes.ALREADY_SCANNING, "Device scan already in progress", null)
                 return
             }
             
             museManager.startListening()
             isScanning = true
             
-            sendScanEvent("started", "Device scanning started")
+            sendScanEvent(Constants.ScanStatus.STARTED, "Device scanning started")
             
             MuseLogger.i("Device scanning started successfully", TAG)
             result.success(true)
@@ -334,23 +325,23 @@ class MainActivity : FlutterActivity() {
             Log.e(TAG, "Failed to start device scan", e)
             isScanning = false
             
-            sendErrorEvent("scanError", "Failed to start device scan", e.message)
+            sendErrorEvent(Constants.EventTypes.SCAN_ERROR, "Failed to start device scan", e.message)
             
-            result.error("SCAN_START_ERROR", "Failed to start device scan", e.message)
+            result.error(Constants.ErrorCodes.SCAN_START_ERROR, "Failed to start device scan", e.message)
         }
     }
     
     private fun stopDeviceScan(result: MethodChannel.Result) {
         try {
             if (!isScanning) {
-                result.error("NOT_SCANNING", "No device scan in progress", null)
+                result.error(Constants.ErrorCodes.NOT_SCANNING, "No device scan in progress", null)
                 return
             }
             
             museManager.stopListening()
             isScanning = false
             
-            sendScanEvent("stopped", "Device scanning stopped")
+            sendScanEvent(Constants.ScanStatus.STOPPED, "Device scanning stopped")
             
             Log.i(TAG, "Device scanning stopped successfully")
             result.success(true)
@@ -358,17 +349,17 @@ class MainActivity : FlutterActivity() {
         } catch (e: Exception) {
             Log.e(TAG, "Failed to stop device scan", e)
             
-            sendErrorEvent("scanError", "Failed to stop device scan", e.message)
+            sendErrorEvent(Constants.EventTypes.SCAN_ERROR, "Failed to stop device scan", e.message)
             
-            result.error("SCAN_STOP_ERROR", "Failed to stop device scan", e.message)
+            result.error(Constants.ErrorCodes.SCAN_STOP_ERROR, "Failed to stop device scan", e.message)
         }
     }
     
     private fun connectToDevice(deviceId: String?, result: MethodChannel.Result) {
-        if (!ensurePermissionsBeforeOperation("connectToDevice", result)) return
+        if (!ensurePermissionsBeforeOperation(Constants.Operations.CONNECT_TO_DEVICE, result)) return
         
         if (deviceId == null) {
-            result.error("INVALID_ARGUMENT", "Device ID is required", null)
+                            result.error(Constants.ErrorCodes.INVALID_ARGUMENT, "Device ID is required", null)
             return
         }
         
@@ -376,13 +367,13 @@ class MainActivity : FlutterActivity() {
             // Get or create device instance (no premature validation - allow lazy creation)
             val targetMuse = getOrCreateDeviceInstance(deviceId)
             if (targetMuse == null) {
-                result.error("DEVICE_NOT_FOUND", "Device with ID $deviceId not found during discovery", null)
+                result.error(Constants.ErrorCodes.DEVICE_NOT_FOUND, "Device with ID $deviceId not found during discovery", null)
                 return
             }
             
             // Check if device is already connected
             if (targetMuse.getConnectionState() == com.choosemuse.libmuse.ConnectionState.CONNECTED) {
-                result.error("ALREADY_CONNECTED", "Device $deviceId is already connected", null)
+                result.error(Constants.ErrorCodes.ALREADY_CONNECTED, "Device $deviceId is already connected", null)
                 return
             }
             
@@ -400,7 +391,7 @@ class MainActivity : FlutterActivity() {
             Log.e(TAG, "Failed to connect to device $deviceId", e)
             // Clean up listeners on error
             unregisterDeviceListeners(deviceId)
-            result.error("CONNECTION_ERROR", "Failed to connect to device", e.message)
+                            result.error(Constants.ErrorCodes.CONNECTION_ERROR, "Failed to connect to device", e.message)
         }
     }
     
@@ -410,7 +401,7 @@ class MainActivity : FlutterActivity() {
                 // Disconnect from all devices if no specific device ID
                 val deviceIds = deviceInstances.keys.toList()
                 if (deviceIds.isEmpty()) {
-                    result.error("NO_DEVICES", "No devices connected", null)
+                    result.error(Constants.ErrorCodes.NO_DEVICES, "No devices connected", null)
                     return
                 }
                 
@@ -422,12 +413,12 @@ class MainActivity : FlutterActivity() {
                 Log.d(TAG, "Disconnected from all devices")
             } else {
                 // ADD VALIDATION HERE
-                if (!validateDeviceWithError(deviceId, "disconnectFromDevice", result)) return
+                if (!validateDeviceWithError(deviceId, Constants.Operations.DISCONNECT_FROM_DEVICE, result)) return
                 
                 // Disconnect from specific device
                 val device = getDevice(deviceId)
                 if (device == null) {
-                    result.error("DEVICE_NOT_FOUND", "Device $deviceId not found", null)
+                    result.error(Constants.ErrorCodes.DEVICE_NOT_FOUND, "Device $deviceId not found", null)
                     return
                 }
                 
@@ -438,7 +429,7 @@ class MainActivity : FlutterActivity() {
             
         } catch (e: Exception) {
             Log.e(TAG, "Failed to disconnect device(s)", e)
-            result.error("CONNECTION_ERROR", "Failed to disconnect device(s)", e.message)
+                            result.error(Constants.ErrorCodes.CONNECTION_ERROR, "Failed to disconnect device(s)", e.message)
         }
     }
     
@@ -455,8 +446,8 @@ class MainActivity : FlutterActivity() {
         result: MethodChannel.Result, 
         enable: Boolean  // ← true for start, false for stop
     ) {
-        val operation = if (enable) "startDataStreaming" else "stopDataStreaming"
-        val action = if (enable) "started" else "stopped"
+        val operation = if (enable) Constants.Operations.START_DATA_STREAMING else Constants.Operations.STOP_DATA_STREAMING
+        val action = if (enable) Constants.ScanStatus.STARTED else Constants.ScanStatus.STOPPED
         
         if (!ensurePermissionsBeforeOperation(operation, result)) return
         
@@ -468,7 +459,7 @@ class MainActivity : FlutterActivity() {
                 }
                 
                 if (connectedDevices.isEmpty()) {
-                    result.error("NO_DEVICES", "No devices connected", null)
+                    result.error(Constants.ErrorCodes.NO_DEVICES, "No devices connected", null)
                     return
                 }
                 
@@ -483,12 +474,12 @@ class MainActivity : FlutterActivity() {
                 // ... validation logic ...
                 val device = getDevice(deviceId)
                 if (device == null) {
-                    result.error("DEVICE_NOT_FOUND", "Device $deviceId not found", null)
+                    result.error(Constants.ErrorCodes.DEVICE_NOT_FOUND, "Device $deviceId not found", null)
                     return
                 }
                 
                 if (device.getConnectionState() != com.choosemuse.libmuse.ConnectionState.CONNECTED) {
-                    result.error("DEVICE_NOT_CONNECTED", "Device $deviceId is not connected", null)
+                    result.error(Constants.ErrorCodes.DEVICE_NOT_CONNECTED, "Device $deviceId is not connected", null)
                     return
                 }
                 
@@ -499,14 +490,14 @@ class MainActivity : FlutterActivity() {
             
         } catch (e: Exception) {
             Log.e(TAG, "Failed to $operation", e)
-            result.error("STREAMING_ERROR", "Failed to $operation", e.message)
+            result.error(Constants.ErrorCodes.STREAMING_ERROR, "Failed to $operation", e.message)
         }
     }
     
     private fun ensurePermissionsBeforeOperation(operation: String, result: MethodChannel.Result): Boolean {
         if (!hasRequiredPermissions()) {
             Log.w(TAG, "Required permissions not granted for operation: $operation")
-            result.error("PERMISSION_DENIED", "Required permissions not granted", null)
+            result.error(Constants.ErrorCodes.PERMISSION_DENIED, "Required permissions not granted", null)
             return false
         }
         return true
@@ -584,14 +575,14 @@ class MainActivity : FlutterActivity() {
         try {
             val deviceInfo = mapOf(
                 "id" to muse.macAddress,
-                "name" to (muse.getName() ?: "Unknown"),
+                "name" to (muse.getName() ?: Constants.Defaults.UNKNOWN),
                 "address" to muse.macAddress,
-                "connectionState" to "DISCONNECTED",
-                "model" to (muse.getModel()?.toString() ?: "Unknown"),
-                "firmwareVersion" to "Unknown"
+                "connectionState" to Constants.ConnectionStates.DISCONNECTED,
+                "model" to (muse.getModel()?.toString() ?: Constants.Defaults.UNKNOWN),
+                "firmwareVersion" to Constants.Defaults.UNKNOWN
             )
             
-            sendDeviceEvent("connectionStatus", deviceInfo)
+            sendDeviceEvent(Constants.EventTypes.CONNECTION_STATUS, deviceInfo)
             
             Log.d(TAG, "Disconnection event sent: DISCONNECTED for device ${muse.macAddress}")
         } catch (e: Exception) {
@@ -606,14 +597,14 @@ class MainActivity : FlutterActivity() {
         try {
             val deviceInfo = mapOf(
                 "id" to deviceId,
-                "name" to "Unknown",
+                "name" to Constants.Defaults.UNKNOWN,
                 "address" to deviceId,
-                "connectionState" to "DISCONNECTED",
-                "model" to "Unknown",
-                "firmwareVersion" to "Unknown"
+                "connectionState" to Constants.ConnectionStates.DISCONNECTED,
+                "model" to Constants.Defaults.UNKNOWN,
+                "firmwareVersion" to Constants.Defaults.UNKNOWN
             )
             
-            sendDeviceEvent("connectionStatus", deviceInfo)
+            sendDeviceEvent(Constants.EventTypes.CONNECTION_STATUS, deviceInfo)
             
             Log.d(TAG, "Disconnection event sent for unknown device: $deviceId")
         } catch (e: Exception) {
@@ -706,7 +697,7 @@ class MainActivity : FlutterActivity() {
         if (!validateDevice(deviceId)) {
             val errorMessage = "Device validation failed for operation: $operation"
             Log.e(TAG, "$errorMessage - Device ID: $deviceId")
-            result.error("DEVICE_VALIDATION_FAILED", errorMessage, mapOf(
+            result.error(Constants.ErrorCodes.DEVICE_VALIDATION_FAILED, errorMessage, mapOf(
                 "deviceId" to deviceId,
                 "operation" to operation
             ))
@@ -730,13 +721,13 @@ class MainActivity : FlutterActivity() {
             val connectionListener = createConnectionListener(deviceId)
             connectionListeners[deviceId] = connectionListener
             deviceListeners[deviceId]?.add(connectionListener)
-            listenerTypes[deviceId]?.add("connection")
+            listenerTypes[deviceId]?.add(Constants.ListenerTypes.CONNECTION)
             
             // Create error listener
             val errorListener = createErrorListener(deviceId)
             errorListeners[deviceId] = errorListener
             deviceListeners[deviceId]?.add(errorListener)
-            listenerTypes[deviceId]?.add("error")
+            listenerTypes[deviceId]?.add(Constants.ListenerTypes.ERROR)
             
             // Register listeners with the Muse device
             muse.registerConnectionListener(connectionListener)
@@ -765,14 +756,14 @@ class MainActivity : FlutterActivity() {
                         val connectionState = muse.getConnectionState()
                         val deviceInfo = mapOf(
                             "id" to muse.macAddress,
-                            "name" to (muse.getName() ?: "Unknown"),
+                            "name" to (muse.getName() ?: Constants.Defaults.UNKNOWN),
                             "address" to muse.macAddress,
                             "connectionState" to connectionState.toString(),
-                            "model" to (muse.getModel()?.toString() ?: "Unknown"),
-                            "firmwareVersion" to "Unknown"
+                            "model" to (muse.getModel()?.toString() ?: Constants.Defaults.UNKNOWN),
+                            "firmwareVersion" to Constants.Defaults.UNKNOWN
                         )
                         
-                        sendDeviceEvent("connectionStatus", deviceInfo)
+                        sendDeviceEvent(Constants.EventTypes.CONNECTION_STATUS, deviceInfo)
                         
                         Log.d(TAG, "Connection status event sent: $connectionState for device ${muse.macAddress}")
                         
@@ -785,7 +776,7 @@ class MainActivity : FlutterActivity() {
                 } catch (e: Exception) {
                     Log.e(TAG, "Error processing connection packet for device $deviceId", e)
                     
-                    sendErrorEvent("connectionError", "Failed to process connection status", e.message, deviceId)
+                    sendErrorEvent(Constants.EventTypes.CONNECTION_ERROR, "Failed to process connection status", e.message, deviceId)
                 }
             }
         }
@@ -800,7 +791,7 @@ class MainActivity : FlutterActivity() {
                 try {
                     Log.e(TAG, "Error received for device $deviceId: ${error.getInfo()}")
                     
-                    sendErrorEvent("deviceError", "Failed to process device error", error.getInfo(), deviceId)
+                    sendErrorEvent(Constants.EventTypes.DEVICE_ERROR, "Failed to process device error", error.getInfo(), deviceId)
                 } catch (e: Exception) {
                     Log.e(TAG, "Error processing error for device $deviceId", e)
                 }
