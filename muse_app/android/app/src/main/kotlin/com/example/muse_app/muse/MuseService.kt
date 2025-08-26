@@ -9,7 +9,7 @@ import com.choosemuse.libmuse.MuseManagerAndroid
 import com.example.muse_app.config.Constants
 import com.example.muse_app.muse.listeners.ConnectionListenerFactory
 import com.example.muse_app.muse.listeners.ErrorListenerFactory
-import com.example.muse_app.utils.MuseLogger
+import com.example.muse_app.utils.DuxMuseLogger as MuseLogger
 
 class MuseService(
     private val context: Context,

@@ -1,12 +1,16 @@
 package com.example.muse_app.utils
 
 import android.util.Log
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 /**
  * Centralized logging utility for the Muse Android app
  * Provides structured logging with consistent formatting and conditional logging
  */
-object MuseLogger {
+object DuxMuseLogger {
     private const val DEFAULT_TAG = "MuseApp"
     
     // Log levels
@@ -24,12 +28,19 @@ object MuseLogger {
     /**
      * Log verbose message
      */
+    private fun withTs(message: String): String {
+        val formatter = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
+        formatter.timeZone = TimeZone.getTimeZone("UTC")
+        val isoTimestamp = formatter.format(Date())
+        return "[" + isoTimestamp + "] " + message
+    }
+
     fun v(message: String, tag: String = DEFAULT_TAG, throwable: Throwable? = null) {
         if (shouldLog(Level.VERBOSE)) {
             if (throwable != null) {
-                Log.v(tag, message, throwable)
+                Log.v(tag, withTs(message), throwable)
             } else {
-                Log.v(tag, message)
+                Log.v(tag, withTs(message))
             }
         }
     }
@@ -40,9 +51,9 @@ object MuseLogger {
     fun d(message: String, tag: String = DEFAULT_TAG, throwable: Throwable? = null) {
         if (shouldLog(Level.DEBUG)) {
             if (throwable != null) {
-                Log.d(tag, message, throwable)
+                Log.d(tag, withTs(message), throwable)
             } else {
-                Log.d(tag, message)
+                Log.d(tag, withTs(message))
             }
         }
     }
@@ -53,9 +64,9 @@ object MuseLogger {
     fun i(message: String, tag: String = DEFAULT_TAG, throwable: Throwable? = null) {
         if (shouldLog(Level.INFO)) {
             if (throwable != null) {
-                Log.i(tag, message, throwable)
+                Log.i(tag, withTs(message), throwable)
             } else {
-                Log.i(tag, message)
+                Log.i(tag, withTs(message))
             }
         }
     }
@@ -66,9 +77,9 @@ object MuseLogger {
     fun w(message: String, tag: String = DEFAULT_TAG, throwable: Throwable? = null) {
         if (shouldLog(Level.WARN)) {
             if (throwable != null) {
-                Log.w(tag, message, throwable)
+                Log.w(tag, withTs(message), throwable)
             } else {
-                Log.w(tag, message)
+                Log.w(tag, withTs(message))
             }
         }
     }
@@ -79,9 +90,9 @@ object MuseLogger {
     fun e(message: String, tag: String = DEFAULT_TAG, throwable: Throwable? = null) {
         if (shouldLog(Level.ERROR)) {
             if (throwable != null) {
-                Log.e(tag, message, throwable)
+                Log.e(tag, withTs(message), throwable)
             } else {
-                Log.e(tag, message)
+                Log.e(tag, withTs(message))
             }
         }
     }
