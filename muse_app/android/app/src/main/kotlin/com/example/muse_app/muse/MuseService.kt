@@ -23,6 +23,7 @@ class MuseService(
     }
 
     private lateinit var museManager: MuseManagerAndroid
+    private val deviceRegistry = DeviceRegistry()
     private var isInitialized: Boolean = false
     private var isScanning: Boolean = false
     
@@ -36,6 +37,7 @@ class MuseService(
             museManager = MuseManagerAndroid.getInstance()
             museManager.setMuseListener(museListener)
             museManager.setContext(context)
+            deviceRegistry.setMuseManager(museManager)
             isInitialized = true
             true
         } catch (e: Exception) {

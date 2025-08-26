@@ -6,6 +6,7 @@ import io.flutter.plugin.common.MethodChannel
 import com.example.muse_app.config.Constants
 import com.example.muse_app.permissions.PermissionManager
 import android.util.Log
+import com.example.muse_app.utils.MainThread
 
 class FlutterBridge(
     private val messenger: BinaryMessenger,
@@ -116,7 +117,8 @@ class FlutterBridge(
     fun emit(type: String, data: Map<String, Any>) {
         try {
             Log.d(TAG, "Emitting event: $type with data: $data")
-            sink?.success(mapOf("type" to type, "data" to data))
+            val payload = mapOf("type" to type, "data" to data)
+            MainThread.post { sink?.success(payload) }
         } catch (e: Exception) {
             Log.e(TAG, "Error emitting event: $type", e)
         }
