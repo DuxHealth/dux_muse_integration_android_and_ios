@@ -269,4 +269,20 @@ class MusePlatformChannel {
   /// Emits raw data packet maps for FNIR/Optics packets. Shape:
   /// { deviceId, type: 'OPTICS', payload: { timestamp, channels: {...} }, timestamp }
   Stream<Map<String, dynamic>> get fnirStream => _signalEventsOf('OPTICS');
+
+  // Per-device filtered streams
+  Stream<Map<String, dynamic>> eegStreamFor(String deviceId) {
+    return _dataPacketEvents.where((data) =>
+      data['deviceId'] == deviceId && data['type'] == 'EEG');
+  }
+
+  Stream<Map<String, dynamic>> ppgStreamFor(String deviceId) {
+    return _dataPacketEvents.where((data) =>
+      data['deviceId'] == deviceId && data['type'] == 'PPG');
+  }
+
+  Stream<Map<String, dynamic>> fnirStreamFor(String deviceId) {
+    return _dataPacketEvents.where((data) =>
+      data['deviceId'] == deviceId && data['type'] == 'OPTICS');
+  }
 }
