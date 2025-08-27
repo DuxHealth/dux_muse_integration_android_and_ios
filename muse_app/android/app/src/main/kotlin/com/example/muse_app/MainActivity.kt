@@ -213,6 +213,30 @@ class MainActivity : FlutterActivity() {
                 override fun stopDataStream(deviceId: String?, result: MethodChannel.Result) {
                     this@MainActivity.stopDataStreaming(deviceId, result)
                 }
+                override fun startEeg(deviceId: String?, result: MethodChannel.Result) {
+                    val ok = museService.startEeg(deviceId)
+                    if (ok) result.success(true) else result.error(Constants.ErrorCodes.STREAMING_ERROR, "Failed to start EEG listener", null)
+                }
+                override fun stopEeg(deviceId: String?, result: MethodChannel.Result) {
+                    val ok = museService.stopEeg(deviceId)
+                    if (ok) result.success(true) else result.error(Constants.ErrorCodes.STREAMING_ERROR, "Failed to stop EEG listener", null)
+                }
+                override fun startPpg(deviceId: String?, result: MethodChannel.Result) {
+                    val ok = museService.startPpg(deviceId)
+                    if (ok) result.success(true) else result.error(Constants.ErrorCodes.STREAMING_ERROR, "Failed to start PPG listener", null)
+                }
+                override fun stopPpg(deviceId: String?, result: MethodChannel.Result) {
+                    val ok = museService.stopPpg(deviceId)
+                    if (ok) result.success(true) else result.error(Constants.ErrorCodes.STREAMING_ERROR, "Failed to stop PPG listener", null)
+                }
+                override fun startFnir(deviceId: String?, result: MethodChannel.Result) {
+                    val ok = museService.startFnir(deviceId)
+                    if (ok) result.success(true) else result.error(Constants.ErrorCodes.STREAMING_ERROR, "Failed to start FNIR listener", null)
+                }
+                override fun stopFnir(deviceId: String?, result: MethodChannel.Result) {
+                    val ok = museService.stopFnir(deviceId)
+                    if (ok) result.success(true) else result.error(Constants.ErrorCodes.STREAMING_ERROR, "Failed to stop FNIR listener", null)
+                }
             }
         )
         bridge.bind()
