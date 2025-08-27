@@ -7,6 +7,19 @@ import 'package:muse_app/models/muse_status.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  void mockMethodChannelFailure() {
+    const methodChannel = MethodChannel('muse_methods');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      methodChannel,
+      (MethodCall call) async {
+        throw PlatformException(code: 'TEST_ERROR', message: 'Test error');
+      },
+    );
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(methodChannel, null);
+    });
+  }
   group('MusePlatformChannel', () {
     late MusePlatformChannel channel;
     
@@ -25,73 +38,63 @@ void main() {
 
     group('MethodChannel Methods', () {
       test('should handle initializeSDK platform exception', () async {
-        const methodChannel = MethodChannel('muse_methods');
-        methodChannel.setMockMethodCallHandler((call) async {
-          throw PlatformException(code: 'TEST_ERROR', message: 'Test error');
-        });
+        mockMethodChannelFailure();
         
         final result = await channel.initializeSDK();
         expect(result, isFalse);
       });
 
       test('should handle scanDevices platform exception', () async {
-        const methodChannel = MethodChannel('muse_methods');
-        methodChannel.setMockMethodCallHandler((call) async {
-          throw PlatformException(code: 'TEST_ERROR', message: 'Test error');
-        });
+        mockMethodChannelFailure();
         
         final result = await channel.scanDevices();
         expect(result, isEmpty);
       });
 
       test('should handle stopScan platform exception', () async {
-        const methodChannel = MethodChannel('muse_methods');
-        methodChannel.setMockMethodCallHandler((call) async {
-          throw PlatformException(code: 'TEST_ERROR', message: 'Test error');
-        });
+        mockMethodChannelFailure();
         
         final result = await channel.stopScan();
         expect(result, isFalse);
       });
 
       test('should handle connectDevice platform exception', () async {
-        const methodChannel = MethodChannel('muse_methods');
-        methodChannel.setMockMethodCallHandler((call) async {
-          throw PlatformException(code: 'TEST_ERROR', message: 'Test error');
-        });
+        mockMethodChannelFailure();
         
         final result = await channel.connectDevice('test-device-id');
         expect(result, isFalse);
       });
 
       test('should handle disconnectDevice platform exception', () async {
-        const methodChannel = MethodChannel('muse_methods');
-        methodChannel.setMockMethodCallHandler((call) async {
-          throw PlatformException(code: 'TEST_ERROR', message: 'Test error');
-        });
+        mockMethodChannelFailure();
         
         final result = await channel.disconnectDevice();
         expect(result, isFalse);
       });
 
       test('should handle startDataStream platform exception', () async {
-        const methodChannel = MethodChannel('muse_methods');
-        methodChannel.setMockMethodCallHandler((call) async {
-          throw PlatformException(code: 'TEST_ERROR', message: 'Test error');
-        });
+        mockMethodChannelFailure();
         
         final result = await channel.startDataStream();
         expect(result, isFalse);
       });
 
       test('should handle stopDataStream platform exception', () async {
-        const methodChannel = MethodChannel('muse_methods');
-        methodChannel.setMockMethodCallHandler((call) async {
-          throw PlatformException(code: 'TEST_ERROR', message: 'Test error');
-        });
+        mockMethodChannelFailure();
         
         final result = await channel.stopDataStream();
         expect(result, isFalse);
+      });
+
+      test('should handle per-signal controls platform exception', () async {
+        mockMethodChannelFailure();
+
+        expect(await channel.startEeg(), isFalse);
+        expect(await channel.stopEeg(), isFalse);
+        expect(await channel.startPpg(), isFalse);
+        expect(await channel.stopPpg(), isFalse);
+        expect(await channel.startFnir(), isFalse);
+        expect(await channel.stopFnir(), isFalse);
       });
     });
 
@@ -111,14 +114,17 @@ void main() {
       test('should provide errorEventsStream', () {
         expect(channel.errorEventsStream, isA<Stream<String>>());
       });
+
+      test('should provide per-signal streams', () {
+        expect(channel.eegStream, isA<Stream<Map<String, dynamic>>>());
+        expect(channel.ppgStream, isA<Stream<Map<String, dynamic>>>());
+        expect(channel.fnirStream, isA<Stream<Map<String, dynamic>>>());
+      });
     });
 
     group('Error Handling', () {
       test('should handle all method calls with platform exceptions', () async {
-        const methodChannel = MethodChannel('muse_methods');
-        methodChannel.setMockMethodCallHandler((call) async {
-          throw PlatformException(code: 'TEST_ERROR', message: 'Test error');
-        });
+        mockMethodChannelFailure();
         
         // Test all methods return appropriate default values on error
         expect(await channel.initializeSDK(), isFalse);
@@ -128,6 +134,12 @@ void main() {
         expect(await channel.disconnectDevice(), isFalse);
         expect(await channel.startDataStream(), isFalse);
         expect(await channel.stopDataStream(), isFalse);
+        expect(await channel.startEeg(), isFalse);
+        expect(await channel.stopEeg(), isFalse);
+        expect(await channel.startPpg(), isFalse);
+        expect(await channel.stopPpg(), isFalse);
+        expect(await channel.startFnir(), isFalse);
+        expect(await channel.stopFnir(), isFalse);
       });
     });
   });

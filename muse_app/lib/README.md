@@ -45,7 +45,7 @@ lib/
 - **Contents**: 
   - **MusePlatformChannel**: Complete platform channel service for native Muse SDK communication
   - **MethodChannel**: All Muse SDK commands (initializeSDK, scanDevices, connectDevice, etc.)
-  - **EventChannel**: Real-time data streaming (device discovery, connection status, EEG data, errors)
+  - **EventChannel**: Real-time data streaming (device discovery, connection status, EEG/PPG/FNIR data, errors)
   - Singleton pattern for easy access across the app
 
 
@@ -60,7 +60,19 @@ lib/
 - **Device Discovery**: Real-time updates for new devices found during scanning
 - **Connection Status**: Live connection state changes and device information
 - **EEG Data**: Continuous 256 Hz EEG sensor data streaming
+- **PPG Data**: IR/RED/AMBIENT channels with optional microamps conversion
+- **FNIR (Optics) Data**: OPTICS channel set as provided by device
 - **Error Events**: Real-time error notifications and status updates
+
+### Per-signal Controls (Dart API)
+- Start/stop per signal (per device optional):
+  - `startEeg([deviceId])` / `stopEeg([deviceId])`
+  - `startPpg([deviceId])` / `stopPpg([deviceId])`
+  - `startFnir([deviceId])` / `stopFnir([deviceId])`
+- Streams filtered from unified `dataPacket` events:
+  - `eegStream` (type `EEG`)
+  - `ppgStream` (type `PPG`)
+  - `fnirStream` (type `OPTICS`)
 
 ## Last Updated
 
