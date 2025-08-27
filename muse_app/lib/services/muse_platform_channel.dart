@@ -19,7 +19,27 @@ class MusePlatformChannel {
   // Singleton pattern for easy access
   static final MusePlatformChannel _instance = MusePlatformChannel._internal();
   factory MusePlatformChannel() => _instance;
-  MusePlatformChannel._internal();
+  MusePlatformChannel._internal() {
+    // Create a single shared broadcast stream so multiple listeners don't
+    // repeatedly subscribe/unsubscribe the native EventChannel.
+    _sharedEvents = _eventChannel
+        .receiveBroadcastStream()
+        .map((event) {
+          if (event is Map) {
+            return Map<String, dynamic>.fromEntries(
+              event.entries.map((entry) => MapEntry(
+                entry.key.toString(),
+                entry.value,
+              )),
+            );
+          }
+          return <String, dynamic>{};
+        })
+        .asBroadcastStream();
+  }
+
+  // Shared broadcast stream of events from native side
+  late final Stream<Map<String, dynamic>> _sharedEvents;
 
   // MethodChannel methods for commands
   Future<bool> initializeSDK() async {
@@ -195,24 +215,7 @@ class MusePlatformChannel {
   }
 
   // EventChannel streams for real-time data
-  Stream<Map<String, dynamic>> get eventsStream {
-    return _eventChannel
-        .receiveBroadcastStream()
-        .map((event) {
-          // Handle the type conversion more carefully
-          if (event is Map) {
-            // Convert Map<Object?, Object?> to Map<String, dynamic>
-            return Map<String, dynamic>.fromEntries(
-              event.entries.map((entry) => MapEntry(
-                entry.key.toString(),
-                entry.value,
-              )),
-            );
-          }
-          // If it's not a Map, return an empty map to avoid crashes
-          return <String, dynamic>{};
-        });
-  }
+  Stream<Map<String, dynamic>> get eventsStream => _sharedEvents;
 
   // These streams now work by filtering the main eventsStream
   Stream<MuseDevice> get deviceDiscoveryStream {

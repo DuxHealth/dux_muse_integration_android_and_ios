@@ -80,6 +80,14 @@ class _MyHomePageState extends State<MyHomePage> {
   static const int _maxScanRetries = 3;
   bool _isRecovering = false;
 
+  // Signal streaming state
+  bool _isEegActive = false;
+  bool _isPpgActive = false;
+  bool _isFnirActive = false;
+  List<Map<String, dynamic>> _eegData = [];
+  List<Map<String, dynamic>> _ppgData = [];
+  List<Map<String, dynamic>> _fnirData = [];
+
   @override
   void initState() {
     super.initState();
@@ -104,6 +112,53 @@ class _MyHomePageState extends State<MyHomePage> {
       },
       onError: (error) {
         _handleError('Event Stream Error: $error');
+      },
+    );
+
+    // Listen to signal streams
+    _museChannel.eegStream.listen(
+      (data) {
+        setState(() {
+          _eegData.add(data);
+          // Keep only last 10 packets to avoid memory issues
+          if (_eegData.length > 10) {
+            _eegData.removeAt(0);
+          }
+        });
+        _log.info('EEG Data: $data');
+      },
+      onError: (error) {
+        _handleError('EEG Stream Error: $error');
+      },
+    );
+
+    _museChannel.ppgStream.listen(
+      (data) {
+        setState(() {
+          _ppgData.add(data);
+          if (_ppgData.length > 10) {
+            _ppgData.removeAt(0);
+          }
+        });
+        _log.info('PPG Data: $data');
+      },
+      onError: (error) {
+        _handleError('PPG Stream Error: $error');
+      },
+    );
+
+    _museChannel.fnirStream.listen(
+      (data) {
+        setState(() {
+          _fnirData.add(data);
+          if (_fnirData.length > 10) {
+            _fnirData.removeAt(0);
+          }
+        });
+        _log.info('FNIR Data: $data');
+      },
+      onError: (error) {
+        _handleError('FNIR Stream Error: $error');
       },
     );
   }
@@ -476,6 +531,146 @@ class _MyHomePageState extends State<MyHomePage> {
     }
   }
 
+  // --- Signal Control Methods ---
+  
+  /// Starts EEG data streaming
+  Future<void> _startEeg() async {
+    _log.info('Starting EEG data stream');
+    setState(() {
+      _status = 'Starting EEG...';
+    });
+
+    final bool success = await _museChannel.startEeg();
+    
+    if (success) {
+      setState(() {
+        _isEegActive = true;
+        _status = 'EEG streaming active';
+      });
+      _log.info('EEG stream started successfully');
+    } else {
+      setState(() {
+        _status = 'Failed to start EEG stream';
+      });
+      _log.error('Failed to start EEG stream');
+    }
+  }
+
+  /// Stops EEG data streaming
+  Future<void> _stopEeg() async {
+    _log.info('Stopping EEG data stream');
+    setState(() {
+      _status = 'Stopping EEG...';
+    });
+
+    final bool success = await _museChannel.stopEeg();
+    
+    if (success) {
+      setState(() {
+        _isEegActive = false;
+        _status = 'EEG streaming stopped';
+      });
+      _log.info('EEG stream stopped successfully');
+    } else {
+      setState(() {
+        _status = 'Failed to stop EEG stream';
+      });
+      _log.error('Failed to stop EEG stream');
+    }
+  }
+
+  /// Starts PPG data streaming
+  Future<void> _startPpg() async {
+    _log.info('Starting PPG data stream');
+    setState(() {
+      _status = 'Starting PPG...';
+    });
+
+    final bool success = await _museChannel.startPpg();
+    
+    if (success) {
+      setState(() {
+        _isPpgActive = true;
+        _status = 'PPG streaming active';
+      });
+      _log.info('PPG stream started successfully');
+    } else {
+      setState(() {
+        _status = 'Failed to start PPG stream';
+      });
+      _log.error('Failed to start PPG stream');
+    }
+  }
+
+  /// Stops PPG data streaming
+  Future<void> _stopPpg() async {
+    _log.info('Stopping PPG data stream');
+    setState(() {
+      _status = 'Stopping PPG...';
+    });
+
+    final bool success = await _museChannel.stopPpg();
+    
+    if (success) {
+      setState(() {
+        _isPpgActive = false;
+        _status = 'PPG streaming stopped';
+      });
+      _log.info('PPG stream stopped successfully');
+    } else {
+      setState(() {
+        _status = 'Failed to stop PPG stream';
+      });
+      _log.error('Failed to stop PPG stream');
+    }
+  }
+
+  /// Starts FNIR data streaming
+  Future<void> _startFnir() async {
+    _log.info('Starting FNIR data stream');
+    setState(() {
+      _status = 'Starting FNIR...';
+    });
+
+    final bool success = await _museChannel.startFnir();
+    
+    if (success) {
+      setState(() {
+        _isFnirActive = true;
+        _status = 'FNIR streaming active';
+      });
+      _log.info('FNIR stream started successfully');
+    } else {
+      setState(() {
+        _status = 'Failed to start FNIR stream';
+      });
+      _log.error('Failed to start FNIR stream');
+    }
+  }
+
+  /// Stops FNIR data streaming
+  Future<void> _stopFnir() async {
+    _log.info('Stopping FNIR data stream');
+    setState(() {
+      _status = 'Stopping FNIR...';
+    });
+
+    final bool success = await _museChannel.stopFnir();
+    
+    if (success) {
+      setState(() {
+        _isFnirActive = false;
+        _status = 'FNIR streaming stopped';
+      });
+      _log.info('FNIR stream stopped successfully');
+    } else {
+      setState(() {
+        _status = 'Failed to stop FNIR stream';
+      });
+      _log.error('Failed to stop FNIR stream');
+    }
+  }
+
   /// Build error display widget
   Widget _buildErrorDisplay() {
     if (_lastError == null) return const SizedBox.shrink();
@@ -567,6 +762,7 @@ class _MyHomePageState extends State<MyHomePage> {
             _buildScanControls(),
             _buildErrorDisplay(), // ADD THIS LINE
             _buildDeviceList(),
+            _buildSignalControls(),
           ],
         ),
       ),
@@ -802,6 +998,171 @@ class _MyHomePageState extends State<MyHomePage> {
             },
           ),
         ],
+      ),
+    );
+  }
+
+  /// Builds the signal control section
+  Widget _buildSignalControls() {
+    // Only show if we have a connected device
+    final hasConnectedDevice = _devices.any((device) => device.connectionState == 'CONNECTED');
+    
+    if (!hasConnectedDevice) {
+      return const SizedBox.shrink();
+    }
+
+    return Card(
+      margin: const EdgeInsets.all(16.0),
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Signal Control',
+              style: Theme.of(context).textTheme.headlineSmall,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            
+            // EEG Controls
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: _isEegActive ? _stopEeg : _startEeg,
+                    icon: Icon(_isEegActive ? Icons.stop : Icons.play_arrow),
+                    label: Text(_isEegActive ? 'Stop EEG' : 'Start EEG'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _isEegActive ? Colors.red : Colors.green,
+                      foregroundColor: Colors.white,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: _isEegActive ? Colors.green : Colors.grey,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    'EEG: ${_eegData.length}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            
+            const SizedBox(height: 12),
+            
+            // PPG Controls
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: _isPpgActive ? _stopPpg : _startPpg,
+                    icon: Icon(_isPpgActive ? Icons.stop : Icons.play_arrow),
+                    label: Text(_isPpgActive ? 'Stop PPG' : 'Start PPG'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _isPpgActive ? Colors.red : Colors.blue,
+                      foregroundColor: Colors.white,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: _isPpgActive ? Colors.blue : Colors.grey,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    'PPG: ${_ppgData.length}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            
+            const SizedBox(height: 12),
+            
+            // FNIR Controls
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: _isFnirActive ? _stopFnir : _startFnir,
+                    icon: Icon(_isFnirActive ? Icons.stop : Icons.play_arrow),
+                    label: Text(_isFnirActive ? 'Stop FNIR' : 'Start FNIR'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _isFnirActive ? Colors.red : Colors.purple,
+                      foregroundColor: Colors.white,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: _isFnirActive ? Colors.purple : Colors.grey,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    'FNIR: ${_fnirData.length}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            
+            const SizedBox(height: 16),
+            
+            // Data Preview
+            if (_eegData.isNotEmpty || _ppgData.isNotEmpty || _fnirData.isNotEmpty) ...[
+              Text(
+                'Recent Data',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.grey[100],
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (_eegData.isNotEmpty) ...[
+                      Text('EEG: ${_eegData.last['type']} - ${_eegData.last['payload']?.toString().substring(0, 50)}...'),
+                      const SizedBox(height: 4),
+                    ],
+                    if (_ppgData.isNotEmpty) ...[
+                      Text('PPG: ${_ppgData.last['type']} - ${_ppgData.last['payload']?.toString().substring(0, 50)}...'),
+                      const SizedBox(height: 4),
+                    ],
+                    if (_fnirData.isNotEmpty) ...[
+                      Text('FNIR: ${_fnirData.last['type']} - ${_fnirData.last['payload']?.toString().substring(0, 50)}...'),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
