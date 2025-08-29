@@ -84,6 +84,26 @@ object Constants {
         const val SCAN_START_ERROR = "SCAN_START_ERROR"
         const val SCAN_STOP_ERROR = "SCAN_STOP_ERROR"
         const val DEVICE_INFO_ERROR = "DEVICE_INFO_ERROR"
+        // Additional error codes for comprehensive error handling
+        const val BLUETOOTH_OFF = "BLUETOOTH_OFF"
+        const val SCAN_FAILURE = "SCAN_FAILURE"
+        const val CONNECT_TIMEOUT = "CONNECT_TIMEOUT"
+        const val CONNECT_FAILURE = "CONNECT_FAILURE"
+        const val DISCONNECT_FAILURE = "DISCONNECT_FAILURE"
+        const val DEVICE_ERROR_GENERIC = "DEVICE_ERROR_GENERIC"
+    }
+
+    /**
+     * Canonical error payload structure for all error events
+     * Shape: { code: String, message: String, operation: String, deviceId?: String, details?: String, timestamp: Long }
+     */
+    object ErrorPayload {
+        const val CODE = "code"
+        const val MESSAGE = "message"
+        const val OPERATION = "operation"
+        const val DEVICE_ID = "deviceId"
+        const val DETAILS = "details"
+        const val TIMESTAMP = "timestamp"
     }
 
     object Defaults {
