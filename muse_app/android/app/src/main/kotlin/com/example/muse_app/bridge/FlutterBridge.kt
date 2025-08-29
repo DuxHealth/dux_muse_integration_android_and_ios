@@ -25,6 +25,13 @@ class FlutterBridge(
         fun disconnectDevice(deviceId: String?, result: MethodChannel.Result)
         fun startDataStream(deviceId: String?, result: MethodChannel.Result)
         fun stopDataStream(deviceId: String?, result: MethodChannel.Result)
+        // Per-signal controls
+        fun startEeg(deviceId: String?, result: MethodChannel.Result)
+        fun stopEeg(deviceId: String?, result: MethodChannel.Result)
+        fun startPpg(deviceId: String?, result: MethodChannel.Result)
+        fun stopPpg(deviceId: String?, result: MethodChannel.Result)
+        fun startFnir(deviceId: String?, result: MethodChannel.Result)
+        fun stopFnir(deviceId: String?, result: MethodChannel.Result)
     }
 
     private var methodChannel: MethodChannel? = null
@@ -70,6 +77,36 @@ class FlutterBridge(
                             val deviceId = call.argument<String>("deviceId")
                             MuseLogger.d("Calling stopDataStream with ID: $deviceId", TAG)
                             callbacks.stopDataStream(deviceId, result)
+                        }
+                        Constants.Methods.START_EEG -> {
+                            val deviceId = call.argument<String>("deviceId")
+                            MuseLogger.d("Calling startEeg with ID: $deviceId", TAG)
+                            callbacks.startEeg(deviceId, result)
+                        }
+                        Constants.Methods.STOP_EEG -> {
+                            val deviceId = call.argument<String>("deviceId")
+                            MuseLogger.d("Calling stopEeg with ID: $deviceId", TAG)
+                            callbacks.stopEeg(deviceId, result)
+                        }
+                        Constants.Methods.START_PPG -> {
+                            val deviceId = call.argument<String>("deviceId")
+                            MuseLogger.d("Calling startPpg with ID: $deviceId", TAG)
+                            callbacks.startPpg(deviceId, result)
+                        }
+                        Constants.Methods.STOP_PPG -> {
+                            val deviceId = call.argument<String>("deviceId")
+                            MuseLogger.d("Calling stopPpg with ID: $deviceId", TAG)
+                            callbacks.stopPpg(deviceId, result)
+                        }
+                        Constants.Methods.START_FNIR -> {
+                            val deviceId = call.argument<String>("deviceId")
+                            MuseLogger.d("Calling startFnir with ID: $deviceId", TAG)
+                            callbacks.startFnir(deviceId, result)
+                        }
+                        Constants.Methods.STOP_FNIR -> {
+                            val deviceId = call.argument<String>("deviceId")
+                            MuseLogger.d("Calling stopFnir with ID: $deviceId", TAG)
+                            callbacks.stopFnir(deviceId, result)
                         }
                         else -> {
                             MuseLogger.w("Method not implemented: ${call.method}", TAG)

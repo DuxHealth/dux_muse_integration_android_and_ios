@@ -16,6 +16,13 @@ object Constants {
         const val DISCONNECT_DEVICE = "disconnectDevice"
         const val START_DATA_STREAM = "startDataStream"
         const val STOP_DATA_STREAM = "stopDataStream"
+        // Per-signal controls
+        const val START_EEG = "startEeg"
+        const val STOP_EEG = "stopEeg"
+        const val START_PPG = "startPpg"
+        const val STOP_PPG = "stopPpg"
+        const val START_FNIR = "startFnir"
+        const val STOP_FNIR = "stopFnir"
     }
 
     object Operations {

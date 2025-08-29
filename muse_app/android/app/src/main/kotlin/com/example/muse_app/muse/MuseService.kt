@@ -160,6 +160,72 @@ class MuseService(
         }
     }
 
+    // --- Per-signal controls ---
+    fun startEeg(deviceId: String? = null): Boolean = registerTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.EEG)
+    fun stopEeg(deviceId: String? = null): Boolean = unregisterTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.EEG)
+
+    fun startPpg(deviceId: String? = null): Boolean = registerTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.PPG)
+    fun stopPpg(deviceId: String? = null): Boolean = unregisterTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.PPG)
+
+    fun startFnir(deviceId: String? = null): Boolean = registerTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.OPTICS)
+    fun stopFnir(deviceId: String? = null): Boolean = unregisterTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.OPTICS)
+
+    private fun registerTypeForDevices(deviceId: String?, type: com.choosemuse.libmuse.MuseDataPacketType): Boolean {
+        return try {
+            val ids = if (deviceId == null) {
+                // all connected devices
+                deviceRegistry.keys().filter { id ->
+                    deviceRegistry.get(id)?.connectionState == com.choosemuse.libmuse.ConnectionState.CONNECTED
+                }
+            } else listOf(deviceId)
+            if (ids.isEmpty()) return false
+            ids.all { id ->
+                val muse = deviceRegistry.get(id) ?: return@all false
+                val map = dataListeners.getOrPut(id) { mutableMapOf() }
+                if (!map.containsKey(type)) {
+                    val listener = DataListenerFactory.create(id, type) { devId, t, payload ->
+                        val event = AppEvent.DataPacket(deviceId = devId, type = t.name, payload = payload)
+                        if (emitter is EventEmitterEx) (emitter as EventEmitterEx).emitEvent(event) else emitter.emit(Constants.EventTypes.DATA_PACKET, mapOf(
+                            "deviceId" to devId, "type" to t.name, "payload" to payload, "timestamp" to System.currentTimeMillis()
+                        ))
+                    }
+                    muse.registerDataListener(listener, type)
+                    map[type] = listener
+                }
+                true
+            }
+        } catch (e: Exception) {
+            MuseLogger.e("Error registering type $type for device(s) ${deviceId ?: "ALL"}", TAG, e)
+            false
+        }
+    }
+
+    private fun unregisterTypeForDevices(deviceId: String?, type: com.choosemuse.libmuse.MuseDataPacketType): Boolean {
+        return try {
+            val ids = if (deviceId == null) deviceRegistry.keys().toList() else listOf(deviceId)
+            if (ids.isEmpty()) return false
+            ids.all { id -> unregisterType(id, type) }
+        } catch (e: Exception) {
+            MuseLogger.e("Error unregistering type $type for device(s) ${deviceId ?: "ALL"}", TAG, e)
+            false
+        }
+    }
+
+    private fun unregisterType(deviceId: String, type: com.choosemuse.libmuse.MuseDataPacketType): Boolean {
+        return try {
+            val muse = deviceRegistry.get(deviceId) ?: return false
+            val map = dataListeners[deviceId] ?: return false
+            val listener = map[type] ?: return false
+            muse.unregisterDataListener(listener, type)
+            map.remove(type)
+            if (map.isEmpty()) dataListeners.remove(deviceId)
+            true
+        } catch (e: Exception) {
+            MuseLogger.e("Error unregistering listener for $type on $deviceId", TAG, e)
+            false
+        }
+    }
+
     private fun registerDeviceListeners(deviceId: String, muse: Muse) {
         try {
             val connectionListener = object : MuseConnectionListener() {

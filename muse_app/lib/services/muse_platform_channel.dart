@@ -19,7 +19,27 @@ class MusePlatformChannel {
   // Singleton pattern for easy access
   static final MusePlatformChannel _instance = MusePlatformChannel._internal();
   factory MusePlatformChannel() => _instance;
-  MusePlatformChannel._internal();
+  MusePlatformChannel._internal() {
+    // Create a single shared broadcast stream so multiple listeners don't
+    // repeatedly subscribe/unsubscribe the native EventChannel.
+    _sharedEvents = _eventChannel
+        .receiveBroadcastStream()
+        .map((event) {
+          if (event is Map) {
+            return Map<String, dynamic>.fromEntries(
+              event.entries.map((entry) => MapEntry(
+                entry.key.toString(),
+                entry.value,
+              )),
+            );
+          }
+          return <String, dynamic>{};
+        })
+        .asBroadcastStream();
+  }
+
+  // Shared broadcast stream of events from native side
+  late final Stream<Map<String, dynamic>> _sharedEvents;
 
   // MethodChannel methods for commands
   Future<bool> initializeSDK() async {
@@ -119,6 +139,25 @@ class MusePlatformChannel {
     }
   }
 
+  // --- Per-signal controls (EEG / PPG / FNIR) ---
+  Future<bool> startEeg([String? deviceId]) => _invokeSignalControl('startEeg', deviceId);
+  Future<bool> stopEeg([String? deviceId]) => _invokeSignalControl('stopEeg', deviceId);
+  Future<bool> startPpg([String? deviceId]) => _invokeSignalControl('startPpg', deviceId);
+  Future<bool> stopPpg([String? deviceId]) => _invokeSignalControl('stopPpg', deviceId);
+  Future<bool> startFnir([String? deviceId]) => _invokeSignalControl('startFnir', deviceId);
+  Future<bool> stopFnir([String? deviceId]) => _invokeSignalControl('stopFnir', deviceId);
+
+  Future<bool> _invokeSignalControl(String method, [String? deviceId]) async {
+    try {
+      final Map<String, dynamic>? arguments = deviceId != null ? {'deviceId': deviceId} : null;
+      final bool result = await _methodChannel.invokeMethod(method, arguments);
+      return result;
+    } on PlatformException catch (e) {
+      _log.error('Error invoking $method${deviceId != null ? ' for device $deviceId' : ''}: ${e.message}');
+      return false;
+    }
+  }
+
   /// Validates device ID format and returns appropriate error message
   /// @param deviceId The device ID to validate
   /// @return null if valid, error message if invalid
@@ -176,24 +215,7 @@ class MusePlatformChannel {
   }
 
   // EventChannel streams for real-time data
-  Stream<Map<String, dynamic>> get eventsStream {
-    return _eventChannel
-        .receiveBroadcastStream()
-        .map((event) {
-          // Handle the type conversion more carefully
-          if (event is Map) {
-            // Convert Map<Object?, Object?> to Map<String, dynamic>
-            return Map<String, dynamic>.fromEntries(
-              event.entries.map((entry) => MapEntry(
-                entry.key.toString(),
-                entry.value,
-              )),
-            );
-          }
-          // If it's not a Map, return an empty map to avoid crashes
-          return <String, dynamic>{};
-        });
-  }
+  Stream<Map<String, dynamic>> get eventsStream => _sharedEvents;
 
   // These streams now work by filtering the main eventsStream
   Stream<MuseDevice> get deviceDiscoveryStream {
@@ -218,5 +240,49 @@ class MusePlatformChannel {
     return eventsStream
         .where((event) => event['type']?.toString().contains('Error') == true)
         .map((event) => event['data']['error'] ?? 'Unknown error');
+  }
+
+  // --- DataPacket-based streams (EEG / PPG / FNIR) ---
+  Stream<Map<String, dynamic>> get _dataPacketEvents {
+    return eventsStream
+        .where((event) => event['type'] == 'dataPacket')
+        .map((event) {
+          final data = event['data'];
+          return data is Map<String, dynamic>
+              ? data
+              : Map<String, dynamic>.from(data as Map);
+        });
+  }
+
+  Stream<Map<String, dynamic>> _signalEventsOf(String packetType) {
+    return _dataPacketEvents.where((data) => data['type'] == packetType);
+  }
+
+  /// Emits raw data packet maps for EEG packets. Shape:
+  /// { deviceId, type: 'EEG', payload: { timestamp, channels: {...} }, timestamp }
+  Stream<Map<String, dynamic>> get eegStream => _signalEventsOf('EEG');
+
+  /// Emits raw data packet maps for PPG packets. Shape:
+  /// { deviceId, type: 'PPG', payload: { timestamp, channels: {...} }, timestamp }
+  Stream<Map<String, dynamic>> get ppgStream => _signalEventsOf('PPG');
+
+  /// Emits raw data packet maps for FNIR/Optics packets. Shape:
+  /// { deviceId, type: 'OPTICS', payload: { timestamp, channels: {...} }, timestamp }
+  Stream<Map<String, dynamic>> get fnirStream => _signalEventsOf('OPTICS');
+
+  // Per-device filtered streams
+  Stream<Map<String, dynamic>> eegStreamFor(String deviceId) {
+    return _dataPacketEvents.where((data) =>
+      data['deviceId'] == deviceId && data['type'] == 'EEG');
+  }
+
+  Stream<Map<String, dynamic>> ppgStreamFor(String deviceId) {
+    return _dataPacketEvents.where((data) =>
+      data['deviceId'] == deviceId && data['type'] == 'PPG');
+  }
+
+  Stream<Map<String, dynamic>> fnirStreamFor(String deviceId) {
+    return _dataPacketEvents.where((data) =>
+      data['deviceId'] == deviceId && data['type'] == 'OPTICS');
   }
 }
