@@ -7,6 +7,7 @@ import '../models/muse_device.dart';
 import '../models/muse_data.dart';
 import '../models/muse_status.dart';
 import '../models/device_info.dart';
+import '../models/muse_error_event.dart';
 import '../services/logging_service.dart';
 
 class MusePlatformChannel {
@@ -293,6 +294,16 @@ class MusePlatformChannel {
     return eventsStream
         .where((event) => event['type']?.toString().contains('Error') == true)
         .map((event) => event['data']['error'] ?? 'Unknown error');
+  }
+
+  /// Stream of typed error events from the platform
+  /// Maps any event with type ending in 'Error' to MuseErrorEvent using the standardized payload shape
+  Stream<MuseErrorEvent> get errorStream {
+    return eventsStream
+        .where((event) => event['type']?.toString().contains('Error') == true)
+        .map((event) => MuseErrorEvent.fromMap(event['data']))
+        .where((event) => event != null)
+        .cast<MuseErrorEvent>();
   }
 
   // --- DataPacket-based streams (EEG / PPG / FNIR) ---
