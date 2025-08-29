@@ -23,6 +23,9 @@ object Constants {
         const val STOP_PPG = "stopPpg"
         const val START_FNIR = "startFnir"
         const val STOP_FNIR = "stopFnir"
+        // Device information
+        const val GET_DEVICE_INFO = "getDeviceInfo"
+        const val GET_ALL_DEVICE_INFO = "getAllDeviceInfo"
     }
 
     object Operations {
