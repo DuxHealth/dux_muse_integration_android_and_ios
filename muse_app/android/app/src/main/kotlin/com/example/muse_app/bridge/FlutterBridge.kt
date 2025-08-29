@@ -32,6 +32,8 @@ class FlutterBridge(
         fun stopPpg(deviceId: String?, result: MethodChannel.Result)
         fun startFnir(deviceId: String?, result: MethodChannel.Result)
         fun stopFnir(deviceId: String?, result: MethodChannel.Result)
+        fun getDeviceInfo(deviceId: String?, result: MethodChannel.Result)
+        fun getAllDeviceInfo(result: MethodChannel.Result)
     }
 
     private var methodChannel: MethodChannel? = null
@@ -107,6 +109,15 @@ class FlutterBridge(
                             val deviceId = call.argument<String>("deviceId")
                             MuseLogger.d("Calling stopFnir with ID: $deviceId", TAG)
                             callbacks.stopFnir(deviceId, result)
+                        }
+                        Constants.Methods.GET_DEVICE_INFO -> {
+                            val deviceId = call.argument<String>("deviceId")
+                            MuseLogger.d("Calling getDeviceInfo with ID: $deviceId", TAG)
+                            callbacks.getDeviceInfo(deviceId, result)
+                        }
+                        Constants.Methods.GET_ALL_DEVICE_INFO -> {
+                            MuseLogger.d("Calling getAllDeviceInfo", TAG)
+                            callbacks.getAllDeviceInfo(result)
                         }
                         else -> {
                             MuseLogger.w("Method not implemented: ${call.method}", TAG)

@@ -23,6 +23,9 @@ object Constants {
         const val STOP_PPG = "stopPpg"
         const val START_FNIR = "startFnir"
         const val STOP_FNIR = "stopFnir"
+        // Device information
+        const val GET_DEVICE_INFO = "getDeviceInfo"
+        const val GET_ALL_DEVICE_INFO = "getAllDeviceInfo"
     }
 
     object Operations {
@@ -80,6 +83,7 @@ object Constants {
         const val SDK_INIT_ERROR = "SDK_INIT_ERROR"
         const val SCAN_START_ERROR = "SCAN_START_ERROR"
         const val SCAN_STOP_ERROR = "SCAN_STOP_ERROR"
+        const val DEVICE_INFO_ERROR = "DEVICE_INFO_ERROR"
     }
 
     object Defaults {

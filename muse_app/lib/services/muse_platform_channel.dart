@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../models/muse_device.dart';
 import '../models/muse_data.dart';
 import '../models/muse_status.dart';
+import '../models/device_info.dart';
 import '../services/logging_service.dart';
 
 class MusePlatformChannel {
@@ -211,6 +212,58 @@ class MusePlatformChannel {
     } on PlatformException catch (e) {
       _log.error('Error disconnecting device${deviceId != null ? ' $deviceId' : ''}: ${e.message}');
       return false;
+    }
+  }
+
+  /// Retrieves comprehensive information about a specific device.
+  /// @param deviceId Optional device ID. If null, returns info for the first connected device.
+  /// @return DeviceInfo instance or null if device not found or error occurred
+  Future<DeviceInfo?> getDeviceInfo([String? deviceId]) async {
+    try {
+      final Map<String, dynamic>? arguments = deviceId != null ? {'deviceId': deviceId} : null;
+      final dynamic result = await _methodChannel.invokeMethod('getDeviceInfo', arguments);
+      
+      if (result == null) return null;
+      
+      if (result is Map) {
+        // Convert Map<Object?, Object?> to Map<String, dynamic>
+        final Map<String, dynamic> deviceMap = Map<String, dynamic>.from(result);
+        return DeviceInfo.fromMap(deviceMap);
+      }
+      
+      _log.error('getDeviceInfo returned unexpected type: ${result.runtimeType}');
+      return null;
+    } on PlatformException catch (e) {
+      _log.error('Error getting device info${deviceId != null ? ' for device $deviceId' : ''}: ${e.message}');
+      return null;
+    }
+  }
+
+  /// Retrieves comprehensive information about all known devices.
+  /// @return List of DeviceInfo instances for all devices
+  Future<List<DeviceInfo>> getAllDeviceInfo() async {
+    try {
+      final dynamic result = await _methodChannel.invokeMethod('getAllDeviceInfo');
+      
+      if (result == null) return [];
+      
+      if (result is List) {
+        return result
+            .whereType<Map>()
+            .map((map) {
+              // Convert Map<Object?, Object?> to Map<String, dynamic>
+              final Map<String, dynamic> deviceMap = Map<String, dynamic>.from(map);
+              return DeviceInfo.fromMap(deviceMap);
+            })
+            .whereType<DeviceInfo>()
+            .toList();
+      }
+      
+      _log.error('getAllDeviceInfo returned unexpected type: ${result.runtimeType}');
+      return [];
+    } on PlatformException catch (e) {
+      _log.error('Error getting all device info: ${e.message}');
+      return [];
     }
   }
 

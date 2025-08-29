@@ -20,6 +20,7 @@ object DataListenerFactory {
                         MuseDataPacketType.EEG -> buildEegPayload(packet)
                         MuseDataPacketType.PPG -> buildPpgPayload(packet, muse)
                         MuseDataPacketType.OPTICS -> buildOpticsPayload(packet)
+                        MuseDataPacketType.BATTERY -> buildBatteryPayload(packet)
                         else -> emptyMap()
                     }
                     onData(deviceId, type, payload)
@@ -80,6 +81,13 @@ object DataListenerFactory {
         return mapOf(
             "timestamp" to packet.timestamp(),
             "channels" to channels
+        )
+    }
+
+    private fun buildBatteryPayload(packet: MuseDataPacket): Map<String, Any> {
+        return mapOf(
+            "timestamp" to packet.timestamp(),
+            "battery_level" to packet.getBatteryValue(com.choosemuse.libmuse.Battery.CHARGE_PERCENTAGE_REMAINING)
         )
     }
 }
