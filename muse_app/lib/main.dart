@@ -1045,71 +1045,60 @@ class _MyHomePageState extends State<MyHomePage> {
               final device = _devices[index];
               return Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
-                child: ExpansionTile(
-                  initiallyExpanded: _expandedDevices[device.id] ?? false,
-                  onExpansionChanged: (expanded) => _toggleDeviceExpansion(device.id),
-                  title: Row(
-                    children: [
-                      // Leading icon
-                      Icon(
+                child: Column(
+                  children: [
+                    ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                      leading: Icon(
                         _getDeviceIcon(device.connectionState),
                         color: _getDeviceColor(device.connectionState),
                         size: 32,
                       ),
-                      const SizedBox(width: 12),
-                      
-                      // Device info (expanded to take available space)
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              device.name,
-                              style: Theme.of(context).textTheme.titleMedium,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '${device.model} • ${device.address}',
-                              style: Theme.of(context).textTheme.bodyMedium,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 4),
-                            Row(
-                              children: [
-                                Icon(
-                                  _getConnectionStatusIcon(device.connectionState),
-                                  size: 16,
-                                  color: _getDeviceColor(device.connectionState),
+                      title: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            device.name,
+                            style: Theme.of(context).textTheme.titleMedium,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${device.model} • ${device.address}',
+                            style: Theme.of(context).textTheme.bodyMedium,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Icon(
+                                _getConnectionStatusIcon(device.connectionState),
+                                size: 16,
+                                color: _getDeviceColor(device.connectionState),
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  'Status: ${device.connectionState}',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
-                                const SizedBox(width: 4),
-                                Expanded(
-                                  child: Text(
-                                    'Status: ${device.connectionState}',
-                                    style: Theme.of(context).textTheme.bodySmall,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            if (device.connectionState == 'CONNECTED' && device.connectionStartTime != null) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                'Connected since: ${_formatDuration(DateTime.now().difference(device.connectionStartTime!))}',
-                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  color: Colors.grey[600],
-                                ),
-                                overflow: TextOverflow.ellipsis,
                               ),
                             ],
+                          ),
+                          if (device.connectionState == 'CONNECTED' && device.connectionStartTime != null) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              'Connected since: ${_formatDuration(DateTime.now().difference(device.connectionStartTime!))}',
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                color: Colors.grey[600],
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ],
-                        ),
+                        ],
                       ),
-                      
-                      const SizedBox(width: 12),
-                      
-                      // Action button
-                      SizedBox(
+                      trailing: SizedBox(
                         width: 120, // Fixed width to prevent overflow
                         child: ElevatedButton(
                           onPressed: _getButtonOnPressed(device),
@@ -1121,10 +1110,11 @@ class _MyHomePageState extends State<MyHomePage> {
                           ),
                         ),
                       ),
-                    ],
-                  ),
-                  children: [
-                    _buildDeviceDetails(device),
+                      onTap: () => _toggleDeviceExpansion(device.id),
+                    ),
+                    // Expandable details
+                    if (_expandedDevices[device.id] ?? false)
+                      _buildDeviceDetails(device),
                   ],
                 ),
               );
