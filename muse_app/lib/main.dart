@@ -5,11 +5,12 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // Add this import
+import 'dart:async';
 import 'services/muse_platform_channel.dart';
 import 'services/logging_service.dart';
 import 'models/muse_device.dart';
 
-const EventChannel _eventChannel = EventChannel('muse_events');
+// Removed: direct EventChannel usage here; handled inside MusePlatformChannel
 
 void main() {
   // Initialize logging service for the app
@@ -80,6 +81,45 @@ class _MyHomePageState extends State<MyHomePage> {
   static const int _maxScanRetries = 3;
   bool _isRecovering = false;
 
+  // Deprecated single-device signal state (replaced by per-device state)
+  // Keeping minimal arrays for the legacy summary UI was removed.
+
+  // Per-device signal state
+  final Map<String, _DeviceSignalState> _deviceSignals = {};
+
+  void _ensureDeviceSignalState(String deviceId) {
+    _deviceSignals.putIfAbsent(deviceId, () => _DeviceSignalState(deviceId: deviceId));
+  }
+
+  void _ensureDeviceSubscriptions(String deviceId) {
+    final state = _deviceSignals[deviceId];
+    if (state == null) return;
+    // Avoid duplicate subscriptions
+    state.eegSub ??= _museChannel.eegStreamFor(deviceId).listen((data) {
+      state.eegCount++;
+      setState(() {});
+    });
+    state.ppgSub ??= _museChannel.ppgStreamFor(deviceId).listen((data) {
+      state.ppgCount++;
+      setState(() {});
+    });
+    state.fnirSub ??= _museChannel.fnirStreamFor(deviceId).listen((data) {
+      state.fnirCount++;
+      setState(() {});
+    });
+  }
+
+  void _teardownDeviceSubscriptions(String deviceId) {
+    final state = _deviceSignals[deviceId];
+    if (state == null) return;
+    state.eegSub?.cancel();
+    state.ppgSub?.cancel();
+    state.fnirSub?.cancel();
+    state.eegSub = null;
+    state.ppgSub = null;
+    state.fnirSub = null;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -106,6 +146,8 @@ class _MyHomePageState extends State<MyHomePage> {
         _handleError('Event Stream Error: $error');
       },
     );
+
+    // Per-device stream subscriptions are managed on connection events
   }
 
   /// Centralized error handling with recovery logic
@@ -348,6 +390,15 @@ class _MyHomePageState extends State<MyHomePage> {
         } else {
           _log.warn('Device with ID $deviceId not found in device list');
         }
+
+        // Maintain per-device signal state and subscriptions
+        if (connectionState == 'CONNECTED') {
+          _ensureDeviceSignalState(deviceId);
+          _ensureDeviceSubscriptions(deviceId);
+        } else if (connectionState == 'DISCONNECTED') {
+          _teardownDeviceSubscriptions(deviceId);
+          _deviceSignals.remove(deviceId);
+        }
       });
     } catch (e) {
       _handleError('Connection status processing error: $e');
@@ -476,6 +527,76 @@ class _MyHomePageState extends State<MyHomePage> {
     }
   }
 
+  // --- Signal Control Methods ---
+  // Per-device helpers and transmission toggling
+  Future<bool> _ensureTxOn(String deviceId) async {
+    final state = _deviceSignals[deviceId];
+    if (state == null) return false;
+    if (state.dataTxEnabled) return true;
+    final ok = await _museChannel.startDataStream(deviceId);
+    if (ok) setState(() { state.dataTxEnabled = true; });
+    return ok;
+  }
+
+  Future<void> _maybeTxOff(String deviceId) async {
+    final state = _deviceSignals[deviceId];
+    if (state == null) return;
+    if (!state.isEegActive && !state.isPpgActive && !state.isFnirActive && state.dataTxEnabled) {
+      final ok = await _museChannel.stopDataStream(deviceId);
+      if (ok) setState(() { state.dataTxEnabled = false; });
+    }
+  }
+
+  Future<void> _startEegFor(String deviceId) async {
+    _log.info('Starting EEG for $deviceId');
+    if (!await _ensureTxOn(deviceId)) return;
+    final ok = await _museChannel.startEeg(deviceId);
+    if (ok) setState(() { _deviceSignals[deviceId]?.isEegActive = true; });
+  }
+
+  Future<void> _stopEegFor(String deviceId) async {
+    _log.info('Stopping EEG for $deviceId');
+    final ok = await _museChannel.stopEeg(deviceId);
+    if (ok) {
+      setState(() { _deviceSignals[deviceId]?.isEegActive = false; });
+      await _maybeTxOff(deviceId);
+    }
+  }
+
+  Future<void> _startPpgFor(String deviceId) async {
+    _log.info('Starting PPG for $deviceId');
+    if (!await _ensureTxOn(deviceId)) return;
+    final ok = await _museChannel.startPpg(deviceId);
+    if (ok) setState(() { _deviceSignals[deviceId]?.isPpgActive = true; });
+  }
+
+  Future<void> _stopPpgFor(String deviceId) async {
+    _log.info('Stopping PPG for $deviceId');
+    final ok = await _museChannel.stopPpg(deviceId);
+    if (ok) {
+      setState(() { _deviceSignals[deviceId]?.isPpgActive = false; });
+      await _maybeTxOff(deviceId);
+    }
+  }
+
+  Future<void> _startFnirFor(String deviceId) async {
+    _log.info('Starting FNIR for $deviceId');
+    if (!await _ensureTxOn(deviceId)) return;
+    final ok = await _museChannel.startFnir(deviceId);
+    if (ok) setState(() { _deviceSignals[deviceId]?.isFnirActive = true; });
+  }
+
+  Future<void> _stopFnirFor(String deviceId) async {
+    _log.info('Stopping FNIR for $deviceId');
+    final ok = await _museChannel.stopFnir(deviceId);
+    if (ok) {
+      setState(() { _deviceSignals[deviceId]?.isFnirActive = false; });
+      await _maybeTxOff(deviceId);
+    }
+  }
+  
+  
+
   /// Build error display widget
   Widget _buildErrorDisplay() {
     if (_lastError == null) return const SizedBox.shrink();
@@ -567,6 +688,7 @@ class _MyHomePageState extends State<MyHomePage> {
             _buildScanControls(),
             _buildErrorDisplay(), // ADD THIS LINE
             _buildDeviceList(),
+            _buildSignalControls(),
           ],
         ),
       ),
@@ -806,6 +928,107 @@ class _MyHomePageState extends State<MyHomePage> {
     );
   }
 
+  /// Builds the signal control section
+  Widget _buildSignalControls() {
+    // Gather connected devices in current order
+    final connected = _devices.where((d) => d.connectionState == 'CONNECTED').toList();
+    if (connected.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      children: connected.map((device) {
+        final state = _deviceSignals[device.id] ?? _DeviceSignalState(deviceId: device.id);
+        return Card(
+          margin: const EdgeInsets.all(16.0),
+          child: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Signal Control • ${device.id}', style: Theme.of(context).textTheme.titleMedium),
+                    Text(device.name, style: Theme.of(context).textTheme.bodySmall),
+                  ],
+                ),
+                const SizedBox(height: 12),
+
+                // EEG row
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: state.isEegActive ? () => _stopEegFor(device.id) : () => _startEegFor(device.id),
+                        icon: Icon(state.isEegActive ? Icons.stop : Icons.play_arrow),
+                        label: Text(state.isEegActive ? 'Stop EEG' : 'Start EEG'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: state.isEegActive ? Colors.red : Colors.green,
+                          foregroundColor: Colors.white,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _counterChip('EEG', state.eegCount, state.isEegActive ? Colors.green : Colors.grey),
+                  ],
+                ),
+
+                const SizedBox(height: 10),
+
+                // PPG row
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: state.isPpgActive ? () => _stopPpgFor(device.id) : () => _startPpgFor(device.id),
+                        icon: Icon(state.isPpgActive ? Icons.stop : Icons.play_arrow),
+                        label: Text(state.isPpgActive ? 'Stop PPG' : 'Start PPG'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: state.isPpgActive ? Colors.red : Colors.blue,
+                          foregroundColor: Colors.white,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _counterChip('PPG', state.ppgCount, state.isPpgActive ? Colors.blue : Colors.grey),
+                  ],
+                ),
+
+                const SizedBox(height: 10),
+
+                // FNIR row
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: state.isFnirActive ? () => _stopFnirFor(device.id) : () => _startFnirFor(device.id),
+                        icon: Icon(state.isFnirActive ? Icons.stop : Icons.play_arrow),
+                        label: Text(state.isFnirActive ? 'Stop FNIR' : 'Start FNIR'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: state.isFnirActive ? Colors.red : Colors.purple,
+                          foregroundColor: Colors.white,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _counterChip('FNIR', state.fnirCount, state.isFnirActive ? Colors.purple : Colors.grey),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  Widget _counterChip(String label, int count, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12)),
+      child: Text('$label: $count', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+    );
+  }
+
   /// Gets the appropriate icon for device connection state
   IconData _getDeviceIcon(String connectionState) {
     switch (connectionState) {
@@ -905,4 +1128,19 @@ class _MyHomePageState extends State<MyHomePage> {
       return '${duration.inSeconds}s';
     }
   }
+}
+
+class _DeviceSignalState {
+  _DeviceSignalState({required this.deviceId});
+  final String deviceId;
+  bool isEegActive = false;
+  bool isPpgActive = false;
+  bool isFnirActive = false;
+  bool dataTxEnabled = false;
+  int eegCount = 0;
+  int ppgCount = 0;
+  int fnirCount = 0;
+  StreamSubscription<Map<String, dynamic>>? eegSub;
+  StreamSubscription<Map<String, dynamic>>? ppgSub;
+  StreamSubscription<Map<String, dynamic>>? fnirSub;
 }
