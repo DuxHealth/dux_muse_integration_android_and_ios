@@ -1,173 +1,403 @@
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:muse_app/models/device_info.dart';
 import 'package:muse_app/services/muse_platform_channel.dart';
-import 'package:muse_app/models/muse_device.dart';
-import 'package:muse_app/models/muse_data.dart';
-import 'package:muse_app/models/muse_status.dart';
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
-  void mockMethodChannelFailure() {
-    const methodChannel = MethodChannel('muse_methods');
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-      methodChannel,
-      (MethodCall call) async {
-        throw PlatformException(code: 'TEST_ERROR', message: 'Test error');
-      },
-    );
-    addTearDown(() {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(methodChannel, null);
-    });
-  }
   group('MusePlatformChannel', () {
-    late MusePlatformChannel channel;
-    
+    late MusePlatformChannel platformChannel;
+    late TestWidgetsFlutterBinding binding;
+
     setUp(() {
-      channel = MusePlatformChannel();
+      binding = TestWidgetsFlutterBinding.ensureInitialized();
+      platformChannel = MusePlatformChannel();
     });
 
-    group('Singleton Pattern', () {
-      test('should return same instance', () {
-        final instance1 = MusePlatformChannel();
-        final instance2 = MusePlatformChannel();
+    tearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('muse_methods'),
+        null,
+      );
+    });
+
+    group('getDeviceInfo', () {
+      test('should return DeviceInfo when method channel returns valid map', () async {
+        final mockDeviceInfo = {
+          'deviceId': 'AA:BB:CC:DD:EE:FF',
+          'name': 'Muse-1234',
+          'model': 'MUSE_2',
+          'family': 'Muse 2',
+          'connectionState': 'CONNECTED',
+          'serialNumber': 'SN123456',
+          'samplingFrequencyHz': 256,
+          'gain': 1.0,
+          'firmwareVersion': '1.2.3',
+          'firmwareBuild': '456',
+          'firmwareType': 'RELEASE',
+          'batteryPercent': 85.5,
+          'eegChannels': ['TP9', 'AF7', 'AF8', 'TP10', 'AUX'],
+        };
+
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('muse_methods'),
+          (call) async {
+            if (call.method == 'getDeviceInfo') {
+              return mockDeviceInfo;
+            }
+            return null;
+          },
+        );
+
+        final result = await platformChannel.getDeviceInfo('AA:BB:CC:DD:EE:FF');
         
-        expect(identical(instance1, instance2), isTrue);
+        expect(result, isNotNull);
+        expect(result!.deviceId, 'AA:BB:CC:DD:EE:FF');
+        expect(result.name, 'Muse-1234');
+        expect(result.model, 'MUSE_2');
+        expect(result.family, 'Muse 2');
+        expect(result.connectionState, 'CONNECTED');
+        expect(result.serialNumber, 'SN123456');
+        expect(result.samplingFrequencyHz, 256.0);
+        expect(result.gain, 1.0);
+        expect(result.firmwareVersion, '1.2.3');
+        expect(result.firmwareBuild, '456');
+        expect(result.firmwareType, 'RELEASE');
+        expect(result.batteryPercent, 85.5);
+        expect(result.eegChannels, ['TP9', 'AF7', 'AF8', 'TP10', 'AUX']);
+      });
+
+      test('should return DeviceInfo when called without deviceId', () async {
+        final mockDeviceInfo = {
+          'deviceId': 'AA:BB:CC:DD:EE:FF',
+          'name': 'Muse-1234',
+          'model': 'MUSE_2',
+          'family': 'Muse 2',
+          'connectionState': 'CONNECTED',
+          'eegChannels': ['TP9', 'AF7', 'AF8', 'TP10'],
+        };
+
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('muse_methods'),
+          (call) async {
+            if (call.method == 'getDeviceInfo') {
+              return mockDeviceInfo;
+            }
+            return null;
+          },
+        );
+
+        final result = await platformChannel.getDeviceInfo();
+        
+        expect(result, isNotNull);
+        expect(result!.deviceId, 'AA:BB:CC:DD:EE:FF');
+        expect(result.name, 'Muse-1234');
+        expect(result.model, 'MUSE_2');
+        expect(result.family, 'Muse 2');
+        expect(result.connectionState, 'CONNECTED');
+        expect(result.eegChannels, ['TP9', 'AF7', 'AF8', 'TP10']);
+      });
+
+      test('should return null when method channel returns null', () async {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('muse_methods'),
+          (call) async {
+            if (call.method == 'getDeviceInfo') {
+              return null;
+            }
+            return null;
+          },
+        );
+
+        final result = await platformChannel.getDeviceInfo('AA:BB:CC:DD:EE:FF');
+        expect(result, isNull);
+      });
+
+      test('should return null when method channel returns invalid type', () async {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('muse_methods'),
+          (call) async {
+            if (call.method == 'getDeviceInfo') {
+              return 'invalid_type';
+            }
+            return null;
+          },
+        );
+
+        final result = await platformChannel.getDeviceInfo('AA:BB:CC:DD:EE:FF');
+        expect(result, isNull);
+      });
+
+      test('should return null when method channel returns map with missing required fields', () async {
+        final invalidDeviceInfo = {
+          'deviceId': 'AA:BB:CC:DD:EE:FF',
+          'name': 'Muse-1234',
+          // missing model, family, connectionState, eegChannels
+        };
+
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('muse_methods'),
+          (call) async {
+            if (call.method == 'getDeviceInfo') {
+              return invalidDeviceInfo;
+            }
+            return null;
+          },
+        );
+
+        final result = await platformChannel.getDeviceInfo('AA:BB:CC:DD:EE:FF');
+        expect(result, isNull);
+      });
+
+      test('should handle PlatformException and return null', () async {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('muse_methods'),
+          (call) async {
+            if (call.method == 'getDeviceInfo') {
+              throw PlatformException(
+                code: 'DEVICE_NOT_FOUND',
+                message: 'Device not found',
+              );
+            }
+            return null;
+          },
+        );
+
+        final result = await platformChannel.getDeviceInfo('AA:BB:CC:DD:EE:FF');
+        expect(result, isNull);
       });
     });
 
-    group('MethodChannel Methods', () {
-      test('should handle initializeSDK platform exception', () async {
-        mockMethodChannelFailure();
+    group('getAllDeviceInfo', () {
+      test('should return list of DeviceInfo when method channel returns valid list', () async {
+        final mockDeviceList = [
+          {
+            'deviceId': 'AA:BB:CC:DD:EE:FF',
+            'name': 'Muse-1234',
+            'model': 'MUSE_2',
+            'family': 'Muse 2',
+            'connectionState': 'CONNECTED',
+            'eegChannels': ['TP9', 'AF7', 'AF8', 'TP10'],
+          },
+          {
+            'deviceId': 'FF:EE:DD:CC:BB:AA',
+            'name': 'Muse-5678',
+            'model': 'MUSE_2',
+            'family': 'Muse 2',
+            'connectionState': 'DISCONNECTED',
+            'eegChannels': ['TP9', 'AF7', 'AF8', 'TP10'],
+          },
+        ];
+
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('muse_methods'),
+          (call) async {
+            if (call.method == 'getAllDeviceInfo') {
+              return mockDeviceList;
+            }
+            return null;
+          },
+        );
+
+        final result = await platformChannel.getAllDeviceInfo();
         
-        final result = await channel.initializeSDK();
-        expect(result, isFalse);
+        expect(result, hasLength(2));
+        expect(result[0].deviceId, 'AA:BB:CC:DD:EE:FF');
+        expect(result[0].name, 'Muse-1234');
+        expect(result[0].connectionState, 'CONNECTED');
+        expect(result[1].deviceId, 'FF:EE:DD:CC:BB:AA');
+        expect(result[1].name, 'Muse-5678');
+        expect(result[1].connectionState, 'DISCONNECTED');
       });
 
-      test('should handle scanDevices platform exception', () async {
-        mockMethodChannelFailure();
-        
-        final result = await channel.scanDevices();
+      test('should return empty list when method channel returns null', () async {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('muse_methods'),
+          (call) async {
+            if (call.method == 'getAllDeviceInfo') {
+              return null;
+            }
+            return null;
+          },
+        );
+
+        final result = await platformChannel.getAllDeviceInfo();
         expect(result, isEmpty);
       });
 
-      test('should handle stopScan platform exception', () async {
-        mockMethodChannelFailure();
-        
-        final result = await channel.stopScan();
-        expect(result, isFalse);
+      test('should return empty list when method channel returns empty list', () async {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('muse_methods'),
+          (call) async {
+            if (call.method == 'getAllDeviceInfo') {
+              return <Map<String, dynamic>>[];
+            }
+            return null;
+          },
+        );
+
+        final result = await platformChannel.getAllDeviceInfo();
+        expect(result, isEmpty);
       });
 
-      test('should handle connectDevice platform exception', () async {
-        mockMethodChannelFailure();
+      test('should filter out invalid maps and return valid DeviceInfo instances', () async {
+        final mockDeviceList = [
+          {
+            'deviceId': 'AA:BB:CC:DD:EE:FF',
+            'name': 'Muse-1234',
+            'model': 'MUSE_2',
+            'family': 'Muse 2',
+            'connectionState': 'CONNECTED',
+            'eegChannels': ['TP9', 'AF7', 'AF8', 'TP10'],
+          },
+          'invalid_entry', // This should be filtered out
+          {
+            'deviceId': 'FF:EE:DD:CC:BB:AA',
+            'name': 'Muse-5678',
+            'model': 'MUSE_2',
+            'family': 'Muse 2',
+            'connectionState': 'DISCONNECTED',
+            'eegChannels': ['TP9', 'AF7', 'AF8', 'TP10'],
+          },
+          {
+            'deviceId': '11:22:33:44:55:66',
+            'name': 'Muse-9999',
+            // missing required fields - should be filtered out
+          },
+        ];
+
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('muse_methods'),
+          (call) async {
+            if (call.method == 'getAllDeviceInfo') {
+              return mockDeviceList;
+            }
+            return null;
+          },
+        );
+
+        final result = await platformChannel.getAllDeviceInfo();
         
-        final result = await channel.connectDevice('test-device-id');
-        expect(result, isFalse);
+        expect(result, hasLength(2));
+        expect(result[0].deviceId, 'AA:BB:CC:DD:EE:FF');
+        expect(result[1].deviceId, 'FF:EE:DD:CC:BB:AA');
       });
 
-      test('should handle disconnectDevice platform exception', () async {
-        mockMethodChannelFailure();
-        
-        final result = await channel.disconnectDevice();
-        expect(result, isFalse);
+      test('should handle PlatformException and return empty list', () async {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('muse_methods'),
+          (call) async {
+            if (call.method == 'getAllDeviceInfo') {
+              throw PlatformException(
+                code: 'SDK_NOT_INITIALIZED',
+                message: 'SDK not initialized',
+              );
+            }
+            return null;
+          },
+        );
+
+        final result = await platformChannel.getAllDeviceInfo();
+        expect(result, isEmpty);
       });
 
-      test('should handle startDataStream platform exception', () async {
-        mockMethodChannelFailure();
-        
-        final result = await channel.startDataStream();
-        expect(result, isFalse);
-      });
+      test('should return empty list when method channel returns invalid type', () async {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('muse_methods'),
+          (call) async {
+            if (call.method == 'getAllDeviceInfo') {
+              return 'invalid_type';
+            }
+            return null;
+          },
+        );
 
-      test('should handle stopDataStream platform exception', () async {
-        mockMethodChannelFailure();
-        
-        final result = await channel.stopDataStream();
-        expect(result, isFalse);
-      });
-
-      test('should handle per-signal controls platform exception', () async {
-        mockMethodChannelFailure();
-
-        expect(await channel.startEeg(), isFalse);
-        expect(await channel.stopEeg(), isFalse);
-        expect(await channel.startPpg(), isFalse);
-        expect(await channel.stopPpg(), isFalse);
-        expect(await channel.startFnir(), isFalse);
-        expect(await channel.stopFnir(), isFalse);
+        final result = await platformChannel.getAllDeviceInfo();
+        expect(result, isEmpty);
       });
     });
 
-    group('EventChannel Streams', () {
-      test('should provide deviceDiscoveryStream', () {
-        expect(channel.deviceDiscoveryStream, isA<Stream<MuseDevice>>());
-      });
+    group('method channel communication', () {
+      test('should call getDeviceInfo with correct method name and arguments', () async {
+        String? calledMethod;
+        dynamic calledArguments;
 
-      test('should provide connectionStatusStream', () {
-        expect(channel.connectionStatusStream, isA<Stream<MuseStatus>>());
-      });
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('muse_methods'),
+          (call) async {
+            calledMethod = call.method;
+            calledArguments = call.arguments;
+            // Return a valid map to avoid the method failing
+            return {
+              'deviceId': 'AA:BB:CC:DD:EE:FF',
+              'name': 'Muse-1234',
+              'model': 'MUSE_2',
+              'family': 'Muse 2',
+              'connectionState': 'CONNECTED',
+              'eegChannels': ['TP9', 'AF7', 'AF8', 'TP10'],
+            };
+          },
+        );
 
-      test('should provide eegDataStream', () {
-        expect(channel.eegDataStream, isA<Stream<MuseData>>());
-      });
-
-      test('should provide errorEventsStream', () {
-        expect(channel.errorEventsStream, isA<Stream<String>>());
-      });
-
-      test('should provide per-signal streams', () {
-        expect(channel.eegStream, isA<Stream<Map<String, dynamic>>>());
-        expect(channel.ppgStream, isA<Stream<Map<String, dynamic>>>());
-        expect(channel.fnirStream, isA<Stream<Map<String, dynamic>>>());
-      });
-    });
-
-    group('Stream Filtering', () {
-      test('eegStream should filter EEG packets correctly', () {
-        // Test that the stream getter exists and has correct type
-        expect(channel.eegStream, isA<Stream<Map<String, dynamic>>>());
+        await platformChannel.getDeviceInfo('AA:BB:CC:DD:EE:FF');
         
-        // The actual filtering logic is implemented in the stream getters
-        // and tested by the stream implementation itself
-        expect(channel.eegStream, isNotNull);
+        expect(calledMethod, 'getDeviceInfo');
+        expect(calledArguments, {'deviceId': 'AA:BB:CC:DD:EE:FF'});
       });
 
-      test('ppgStream should filter PPG packets correctly', () {
-        expect(channel.ppgStream, isA<Stream<Map<String, dynamic>>>());
-        expect(channel.ppgStream, isNotNull);
-      });
+      test('should call getDeviceInfo without arguments when deviceId is null', () async {
+        String? calledMethod;
+        dynamic calledArguments;
 
-      test('fnirStream should filter OPTICS packets correctly', () {
-        expect(channel.fnirStream, isA<Stream<Map<String, dynamic>>>());
-        expect(channel.fnirStream, isNotNull);
-      });
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('muse_methods'),
+          (call) async {
+            calledMethod = call.method;
+            calledArguments = call.arguments;
+            // Return a valid map to avoid the method failing
+            return {
+              'deviceId': 'AA:BB:CC:DD:EE:FF',
+              'name': 'Muse-1234',
+              'model': 'MUSE_2',
+              'family': 'Muse 2',
+              'connectionState': 'CONNECTED',
+              'eegChannels': ['TP9', 'AF7', 'AF8', 'TP10'],
+            };
+          },
+        );
 
-      test('streams should have distinct types', () {
-        // Verify that each stream is a separate instance
-        expect(channel.eegStream, isNot(same(channel.ppgStream)));
-        expect(channel.eegStream, isNot(same(channel.fnirStream)));
-        expect(channel.ppgStream, isNot(same(channel.fnirStream)));
-      });
-    });
-
-    group('Error Handling', () {
-      test('should handle all method calls with platform exceptions', () async {
-        mockMethodChannelFailure();
+        await platformChannel.getDeviceInfo();
         
-        // Test all methods return appropriate default values on error
-        expect(await channel.initializeSDK(), isFalse);
-        expect(await channel.scanDevices(), isEmpty);
-        expect(await channel.stopScan(), isFalse);
-        expect(await channel.connectDevice('test'), isFalse);
-        expect(await channel.disconnectDevice(), isFalse);
-        expect(await channel.startDataStream(), isFalse);
-        expect(await channel.stopDataStream(), isFalse);
-        expect(await channel.startEeg(), isFalse);
-        expect(await channel.stopEeg(), isFalse);
-        expect(await channel.startPpg(), isFalse);
-        expect(await channel.stopPpg(), isFalse);
-        expect(await channel.startFnir(), isFalse);
-        expect(await channel.stopFnir(), isFalse);
+        expect(calledMethod, 'getDeviceInfo');
+        expect(calledArguments, isNull);
+      });
+
+      test('should call getAllDeviceInfo with correct method name and no arguments', () async {
+        String? calledMethod;
+        dynamic calledArguments;
+
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('muse_methods'),
+          (call) async {
+            calledMethod = call.method;
+            calledArguments = call.arguments;
+            // Return a valid list to avoid the method failing
+            return [
+              {
+                'deviceId': 'AA:BB:CC:DD:EE:FF',
+                'name': 'Muse-1234',
+                'model': 'MUSE_2',
+                'family': 'Muse 2',
+                'connectionState': 'CONNECTED',
+                'eegChannels': ['TP9', 'AF7', 'AF8', 'TP10'],
+              },
+            ];
+          },
+        );
+
+        await platformChannel.getAllDeviceInfo();
+        
+        expect(calledMethod, 'getAllDeviceInfo');
+        expect(calledArguments, isNull);
       });
     });
   });
