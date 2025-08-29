@@ -38,6 +38,9 @@ class MuseService(
     private val connectionListeners = mutableMapOf<String, MuseConnectionListener>()
     private val errorListeners = mutableMapOf<String, MuseErrorListener>()
     private val dataListeners = mutableMapOf<String, MutableMap<com.choosemuse.libmuse.MuseDataPacketType, com.choosemuse.libmuse.MuseDataListener>>()
+    
+    // Battery snapshot tracking per device
+    private val batterySnapshots = mutableMapOf<String, Double>()
 
     fun initialize(): Boolean {
         return try {
@@ -259,6 +262,20 @@ class MuseService(
             errorListeners[deviceId] = errorListener
             muse.registerConnectionListener(connectionListener)
             muse.registerErrorListener(errorListener)
+            
+            // Register battery listener to track battery percentage
+            val batteryListener = DataListenerFactory.create(deviceId, com.choosemuse.libmuse.MuseDataPacketType.BATTERY) { _, _, payload ->
+                try {
+                    val batteryLevel = payload["battery_level"] as? Double
+                    if (batteryLevel != null) {
+                        batterySnapshots[deviceId] = batteryLevel
+                        MuseLogger.d("Updated battery snapshot for $deviceId: $batteryLevel%", TAG)
+                    }
+                } catch (e: Exception) {
+                    MuseLogger.e("Error processing battery data for $deviceId", TAG, e)
+                }
+            }
+            muse.registerDataListener(batteryListener, com.choosemuse.libmuse.MuseDataPacketType.BATTERY)
         } catch (e: Exception) {
             MuseLogger.e("Error registering listeners for $deviceId", TAG, e)
             unregisterDeviceListeners(deviceId)
@@ -371,12 +388,19 @@ class MuseService(
                 // Return first available device if no specific ID
                 val devices = deviceRegistry.keys()
                 if (devices.isNotEmpty()) {
-                    val firstDevice = deviceRegistry.get(devices.first())
-                    firstDevice?.let { DeviceInfoMapper.buildComprehensive(it) }
+                    val firstDeviceId = devices.first()
+                    val firstDevice = deviceRegistry.get(firstDeviceId)
+                    firstDevice?.let { 
+                        val batterySnapshot = batterySnapshots[firstDeviceId]
+                        DeviceInfoMapper.buildComprehensive(it, batterySnapshot)
+                    }
                 } else null
             } else {
                 val muse = deviceRegistry.get(deviceId)
-                muse?.let { DeviceInfoMapper.buildComprehensive(it) }
+                muse?.let { 
+                    val batterySnapshot = batterySnapshots[deviceId]
+                    DeviceInfoMapper.buildComprehensive(it, batterySnapshot)
+                }
             }
         } catch (e: Exception) {
             MuseLogger.e("Error getting device info for $deviceId", TAG, e)
@@ -391,7 +415,10 @@ class MuseService(
         return try {
             deviceRegistry.keys().mapNotNull { deviceId ->
                 val muse = deviceRegistry.get(deviceId)
-                muse?.let { DeviceInfoMapper.buildComprehensive(it) }
+                muse?.let { 
+                    val batterySnapshot = batterySnapshots[deviceId]
+                    DeviceInfoMapper.buildComprehensive(it, batterySnapshot)
+                }
             }
         } catch (e: Exception) {
             MuseLogger.e("Error getting all device info", TAG, e)

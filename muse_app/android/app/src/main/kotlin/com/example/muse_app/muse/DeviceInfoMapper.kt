@@ -29,7 +29,7 @@ object DeviceInfoMapper {
     /**
      * Build comprehensive device information with all required fields for the Device Info API
      */
-    fun buildComprehensive(muse: Muse): Map<String, Any> {
+    fun buildComprehensive(muse: Muse, batterySnapshot: Double? = null): Map<String, Any> {
         val model = muse.getModel()
         val family = when (model) {
             com.choosemuse.libmuse.MuseModel.MU_02 -> "Muse 2"
@@ -72,10 +72,19 @@ object DeviceInfoMapper {
             if (config != null) {
                 config.getSerialNumber()?.let { configInfo["serialNumber"] = it }
                 config.getAfeGain()?.let { configInfo["gain"] = it.toDouble() }
-                config.getBatteryPercentRemaining()?.let { configInfo["batteryPercent"] = it }
+                // Try to get battery percent from configuration first, fallback to snapshot
+                val configBattery = config.getBatteryPercentRemaining()
+                if (configBattery != null) {
+                    configInfo["batteryPercent"] = configBattery
+                } else if (batterySnapshot != null) {
+                    configInfo["batteryPercent"] = batterySnapshot
+                }
             }
         } catch (e: Exception) {
-            // Configuration not available
+            // Configuration not available, try snapshot
+            if (batterySnapshot != null) {
+                configInfo["batteryPercent"] = batterySnapshot
+            }
         }
 
         return baseInfo + firmwareInfo + configInfo
