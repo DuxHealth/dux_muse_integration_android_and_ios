@@ -9,6 +9,7 @@ import 'dart:async';
 import 'services/muse_platform_channel.dart';
 import 'services/logging_service.dart';
 import 'models/muse_device.dart';
+import 'models/device_info.dart';
 
 // Removed: direct EventChannel usage here; handled inside MusePlatformChannel
 
@@ -87,6 +88,9 @@ class _MyHomePageState extends State<MyHomePage> {
   // Per-device signal state
   final Map<String, _DeviceSignalState> _deviceSignals = {};
 
+  // Device expansion state for showing comprehensive details
+  final Map<String, bool> _expandedDevices = {};
+
   void _ensureDeviceSignalState(String deviceId) {
     _deviceSignals.putIfAbsent(deviceId, () => _DeviceSignalState(deviceId: deviceId));
   }
@@ -109,6 +113,13 @@ class _MyHomePageState extends State<MyHomePage> {
     });
   }
 
+  /// Toggle the expansion state of a device to show/hide comprehensive details
+  void _toggleDeviceExpansion(String deviceId) {
+    setState(() {
+      _expandedDevices[deviceId] = !(_expandedDevices[deviceId] ?? false);
+    });
+  }
+
   void _teardownDeviceSubscriptions(String deviceId) {
     final state = _deviceSignals[deviceId];
     if (state == null) return;
@@ -118,6 +129,195 @@ class _MyHomePageState extends State<MyHomePage> {
     state.eegSub = null;
     state.ppgSub = null;
     state.fnirSub = null;
+  }
+
+  /// Build the comprehensive device details widget
+  Widget _buildDeviceDetails(MuseDevice device) {
+    return FutureBuilder<DeviceInfo?>(
+      future: _museChannel.getDeviceInfo(device.id),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.all(16.0),
+              child: CircularProgressIndicator(),
+            ),
+          );
+        }
+        
+        if (snapshot.hasData && snapshot.data != null) {
+          final deviceInfo = snapshot.data!;
+          return _buildComprehensiveDeviceInfo(deviceInfo);
+        }
+        
+        return const Padding(
+          padding: EdgeInsets.all(16.0),
+          child: Text('Unable to load device details'),
+        );
+      },
+    );
+  }
+
+  /// Build the comprehensive device information display
+  Widget _buildComprehensiveDeviceInfo(DeviceInfo deviceInfo) {
+    return Padding(
+      padding: const EdgeInsets.all(16.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildInfoSection('Identity', [
+            _buildInfoRow('Device ID', deviceInfo.deviceId),
+            _buildInfoRow('Family', deviceInfo.family),
+          ]),
+          _buildInfoSection('Firmware', [
+            _buildInfoRow('Version', deviceInfo.firmwareVersion ?? 'Unknown'),
+            _buildInfoRow('Build', deviceInfo.firmwareBuild ?? 'Unknown'),
+            _buildInfoRow('Type', deviceInfo.firmwareType ?? 'Unknown'),
+          ]),
+          _buildInfoSection('Configuration', [
+            _buildInfoRow('Serial Number', deviceInfo.serialNumber ?? 'Unknown'),
+            _buildInfoRow('Sampling Rate', '${deviceInfo.samplingFrequencyHz?.toStringAsFixed(0)} Hz'),
+            _buildInfoRow('Gain', deviceInfo.gain?.toStringAsFixed(2) ?? 'Unknown'),
+          ]),
+          _buildInfoSection('Battery', [
+            _buildBatteryIndicator(deviceInfo.batteryPercent),
+          ]),
+          _buildInfoSection('EEG Channels', [
+            _buildChannelGrid(deviceInfo.eegChannels),
+          ]),
+        ],
+      ),
+    );
+  }
+
+  /// Build an information section with title and content
+  Widget _buildInfoSection(String title, List<Widget> children) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 16.0, bottom: 8.0),
+          child: Text(
+            title,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+          ),
+        ),
+        ...children,
+        const Divider(),
+      ],
+    );
+  }
+
+  /// Build an information row with label and value
+  Widget _buildInfoRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4.0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 120,
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Build a battery indicator widget
+  Widget _buildBatteryIndicator(double? batteryPercent) {
+    if (batteryPercent == null) {
+      return _buildInfoRow('Level', 'Unknown');
+    }
+    
+    final color = batteryPercent > 50 ? Colors.green : 
+                  batteryPercent > 20 ? Colors.orange : Colors.red;
+    
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4.0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 120,
+            child: Text(
+              'Level',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Row(
+              children: [
+                Icon(
+                  Icons.battery_full,
+                  color: color,
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '${batteryPercent.toStringAsFixed(1)}%',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: color,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Build a channel grid widget
+  Widget _buildChannelGrid(List<String> channels) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4.0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 120,
+            child: Text(
+              'Channels',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Wrap(
+              spacing: 8.0,
+              runSpacing: 4.0,
+              children: channels.map((channel) => Chip(
+                label: Text(channel),
+                backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+                labelStyle: TextStyle(
+                  color: Theme.of(context).colorScheme.onSecondaryContainer,
+                  fontSize: 12,
+                ),
+              )).toList(),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -845,79 +1045,86 @@ class _MyHomePageState extends State<MyHomePage> {
               final device = _devices[index];
               return Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
-                child: Row(
-                  children: [
-                    // Leading icon
-                    Icon(
-                      _getDeviceIcon(device.connectionState),
-                      color: _getDeviceColor(device.connectionState),
-                      size: 32,
-                    ),
-                    const SizedBox(width: 12),
-                    
-                    // Device info (expanded to take available space)
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            device.name,
-                            style: Theme.of(context).textTheme.titleMedium,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${device.model} • ${device.address}',
-                            style: Theme.of(context).textTheme.bodyMedium,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 4),
-                          Row(
-                            children: [
-                              Icon(
-                                _getConnectionStatusIcon(device.connectionState),
-                                size: 16,
-                                color: _getDeviceColor(device.connectionState),
-                              ),
-                              const SizedBox(width: 4),
-                              Expanded(
-                                child: Text(
-                                  'Status: ${device.connectionState}',
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
-                          if (device.connectionState == 'CONNECTED' && device.connectionStartTime != null) ...[
-                            const SizedBox(height: 4),
+                child: ExpansionTile(
+                  initiallyExpanded: _expandedDevices[device.id] ?? false,
+                  onExpansionChanged: (expanded) => _toggleDeviceExpansion(device.id),
+                  title: Row(
+                    children: [
+                      // Leading icon
+                      Icon(
+                        _getDeviceIcon(device.connectionState),
+                        color: _getDeviceColor(device.connectionState),
+                        size: 32,
+                      ),
+                      const SizedBox(width: 12),
+                      
+                      // Device info (expanded to take available space)
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                             Text(
-                              'Connected since: ${_formatDuration(DateTime.now().difference(device.connectionStartTime!))}',
-                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: Colors.grey[600],
-                              ),
+                              device.name,
+                              style: Theme.of(context).textTheme.titleMedium,
                               overflow: TextOverflow.ellipsis,
                             ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '${device.model} • ${device.address}',
+                              style: Theme.of(context).textTheme.bodyMedium,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 4),
+                            Row(
+                              children: [
+                                Icon(
+                                  _getConnectionStatusIcon(device.connectionState),
+                                  size: 16,
+                                  color: _getDeviceColor(device.connectionState),
+                                ),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    'Status: ${device.connectionState}',
+                                    style: Theme.of(context).textTheme.bodySmall,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (device.connectionState == 'CONNECTED' && device.connectionStartTime != null) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                'Connected since: ${_formatDuration(DateTime.now().difference(device.connectionStartTime!))}',
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                  color: Colors.grey[600],
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
                           ],
-                        ],
-                      ),
-                    ),
-                    
-                    const SizedBox(width: 12),
-                    
-                    // Action button
-                    SizedBox(
-                      width: 120, // Fixed width to prevent overflow
-                      child: ElevatedButton(
-                        onPressed: _getButtonOnPressed(device),
-                        style: _getButtonStyle(device),
-                        child: Text(
-                          _getButtonText(device),
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12),
                         ),
                       ),
-                    ),
+                      
+                      const SizedBox(width: 12),
+                      
+                      // Action button
+                      SizedBox(
+                        width: 120, // Fixed width to prevent overflow
+                        child: ElevatedButton(
+                          onPressed: _getButtonOnPressed(device),
+                          style: _getButtonStyle(device),
+                          child: Text(
+                            _getButtonText(device),
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  children: [
+                    _buildDeviceDetails(device),
                   ],
                 ),
               );
