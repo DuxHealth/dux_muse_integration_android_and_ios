@@ -361,6 +361,43 @@ class MuseService(
     }
 
     // DeviceInfoMapper now provides the mapping
+
+    /**
+     * Get comprehensive device information for a specific device
+     */
+    fun getDeviceInfo(deviceId: String?): Map<String, Any>? {
+        return try {
+            if (deviceId == null) {
+                // Return first available device if no specific ID
+                val devices = deviceRegistry.keys()
+                if (devices.isNotEmpty()) {
+                    val firstDevice = deviceRegistry.get(devices.first())
+                    firstDevice?.let { DeviceInfoMapper.buildComprehensive(it) }
+                } else null
+            } else {
+                val muse = deviceRegistry.get(deviceId)
+                muse?.let { DeviceInfoMapper.buildComprehensive(it) }
+            }
+        } catch (e: Exception) {
+            MuseLogger.e("Error getting device info for $deviceId", TAG, e)
+            null
+        }
+    }
+
+    /**
+     * Get comprehensive device information for all available devices
+     */
+    fun getAllDeviceInfo(): List<Map<String, Any>> {
+        return try {
+            deviceRegistry.keys().mapNotNull { deviceId ->
+                val muse = deviceRegistry.get(deviceId)
+                muse?.let { DeviceInfoMapper.buildComprehensive(it) }
+            }
+        } catch (e: Exception) {
+            MuseLogger.e("Error getting all device info", TAG, e)
+            emptyList()
+        }
+    }
 }
 
 

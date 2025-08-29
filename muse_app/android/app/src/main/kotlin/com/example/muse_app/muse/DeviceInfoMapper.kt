@@ -25,6 +25,61 @@ object DeviceInfoMapper {
             baseInfo
         }
     }
+
+    /**
+     * Build comprehensive device information with all required fields for the Device Info API
+     */
+    fun buildComprehensive(muse: Muse): Map<String, Any> {
+        val model = muse.getModel()
+        val family = when (model) {
+            com.choosemuse.libmuse.MuseModel.MU_02 -> "Muse 2"
+            com.choosemuse.libmuse.MuseModel.MU_06 -> "Muse 2 Gen 3"
+            else -> "Unknown"
+        }
+        
+        val eegChannels = when (model) {
+            com.choosemuse.libmuse.MuseModel.MU_02 -> listOf("TP9", "AF7", "AF8", "TP10", "AUX")
+            com.choosemuse.libmuse.MuseModel.MU_06 -> listOf("TP9", "AF7", "AF8", "TP10", "AUX")
+            else -> emptyList()
+        }
+
+        val baseInfo = mapOf(
+            "deviceId" to muse.macAddress,
+            "name" to (muse.getName() ?: Constants.Defaults.UNKNOWN),
+            "model" to (model?.toString() ?: Constants.Defaults.UNKNOWN),
+            "family" to family,
+            "connectionState" to muse.getConnectionState().toString(),
+            "eegChannels" to eegChannels
+        )
+
+        // Add firmware information if available
+        val firmwareInfo = mutableMapOf<String, Any>()
+        try {
+            val version = muse.museVersion
+            if (version != null) {
+                firmwareInfo["firmwareVersion"] = version.getFirmwareVersion() ?: Constants.Defaults.UNKNOWN
+                firmwareInfo["firmwareBuild"] = version.getFirmwareBuildNumber() ?: Constants.Defaults.UNKNOWN
+                firmwareInfo["firmwareType"] = version.getFirmwareType() ?: Constants.Defaults.UNKNOWN
+            }
+        } catch (e: Exception) {
+            // Firmware info not available
+        }
+
+        // Add configuration information if available
+        val configInfo = mutableMapOf<String, Any>()
+        try {
+            val config = muse.museConfiguration
+            if (config != null) {
+                config.getSerialNumber()?.let { configInfo["serialNumber"] = it }
+                config.getAfeGain()?.let { configInfo["gain"] = it.toDouble() }
+                config.getBatteryPercentRemaining()?.let { configInfo["batteryPercent"] = it }
+            }
+        } catch (e: Exception) {
+            // Configuration not available
+        }
+
+        return baseInfo + firmwareInfo + configInfo
+    }
 }
 
 
