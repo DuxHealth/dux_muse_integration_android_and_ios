@@ -238,12 +238,36 @@ class MainActivity : FlutterActivity() {
                     if (ok) result.success(true) else result.error(Constants.ErrorCodes.STREAMING_ERROR, "Failed to stop FNIR listener", null)
                 }
                 override fun getDeviceInfo(deviceId: String?, result: MethodChannel.Result) {
-                    // Temporary stub - return null for now
-                    result.success(null)
+                    try {
+                        if (!isSdkInitialized) {
+                            result.error(Constants.ErrorCodes.SDK_NOT_INITIALIZED, "Muse SDK not initialized", null)
+                            return
+                        }
+                        
+                        val deviceInfo = museService.getDeviceInfo(deviceId)
+                        if (deviceInfo != null) {
+                            result.success(deviceInfo)
+                        } else {
+                            result.error(Constants.ErrorCodes.DEVICE_NOT_FOUND, "Device not found", null)
+                        }
+                    } catch (e: Exception) {
+                        MuseLogger.e("Error getting device info for $deviceId", TAG, e)
+                        result.error(Constants.ErrorCodes.DEVICE_INFO_ERROR, "Failed to get device info", e.message)
+                    }
                 }
                 override fun getAllDeviceInfo(result: MethodChannel.Result) {
-                    // Temporary stub - return empty list for now
-                    result.success(listOf<Map<String, Any>>())
+                    try {
+                        if (!isSdkInitialized) {
+                            result.error(Constants.ErrorCodes.SDK_NOT_INITIALIZED, "Muse SDK not initialized", null)
+                            return
+                        }
+                        
+                        val allDeviceInfo = museService.getAllDeviceInfo()
+                        result.success(allDeviceInfo)
+                    } catch (e: Exception) {
+                        MuseLogger.e("Error getting all device info", TAG, e)
+                        result.error(Constants.ErrorCodes.DEVICE_INFO_ERROR, "Failed to get all device info", e.message)
+                    }
                 }
             }
         )

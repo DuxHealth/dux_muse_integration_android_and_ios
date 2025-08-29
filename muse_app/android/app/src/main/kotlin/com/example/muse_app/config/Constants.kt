@@ -83,6 +83,7 @@ object Constants {
         const val SDK_INIT_ERROR = "SDK_INIT_ERROR"
         const val SCAN_START_ERROR = "SCAN_START_ERROR"
         const val SCAN_STOP_ERROR = "SCAN_STOP_ERROR"
+        const val DEVICE_INFO_ERROR = "DEVICE_INFO_ERROR"
     }
 
     object Defaults {
