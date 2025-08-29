@@ -33,6 +33,12 @@ object Constants {
         const val STOP_DATA_STREAMING = "stopDataStreaming"
         const val CONNECT_TO_DEVICE = "connectToDevice"
         const val DISCONNECT_FROM_DEVICE = "disconnectFromDevice"
+        // Error operation constants
+        const val SCAN_OPERATION = "scan"
+        const val CONNECT_OPERATION = "connect"
+        const val DISCOVERY_OPERATION = "discovery"
+        const val DEVICE_OPERATION = "device"
+        const val UNKNOWN_OPERATION = "unknown"
     }
 
     object EventTypes {
