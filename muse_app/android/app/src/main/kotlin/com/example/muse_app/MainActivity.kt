@@ -237,6 +237,14 @@ class MainActivity : FlutterActivity() {
                     val ok = museService.stopFnir(deviceId)
                     if (ok) result.success(true) else result.error(Constants.ErrorCodes.STREAMING_ERROR, "Failed to stop FNIR listener", null)
                 }
+                override fun getDeviceInfo(deviceId: String?, result: MethodChannel.Result) {
+                    // Temporary stub - return null for now
+                    result.success(null)
+                }
+                override fun getAllDeviceInfo(result: MethodChannel.Result) {
+                    // Temporary stub - return empty list for now
+                    result.success(listOf<Map<String, Any>>())
+                }
             }
         )
         bridge.bind()
