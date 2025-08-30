@@ -53,9 +53,20 @@ class MainActivity : FlutterActivity() {
     }
     
     private fun sendErrorEvent(type: String, error: String, details: String? = null, deviceId: String? = null) {
-        val errorData = mutableMapOf("error" to error)
-        details?.let { errorData["details"] = it }
-        deviceId?.let { errorData["deviceId"] = it }
+        val errorData = mutableMapOf<String, Any>(
+            Constants.ErrorPayload.CODE to error,
+            Constants.ErrorPayload.MESSAGE to error,
+            Constants.ErrorPayload.OPERATION to when (type) {
+                Constants.EventTypes.SCAN_ERROR -> Constants.Operations.SCAN_OPERATION
+                Constants.EventTypes.CONNECTION_ERROR -> Constants.Operations.CONNECT_OPERATION
+                Constants.EventTypes.DISCOVERY_ERROR -> Constants.Operations.DISCOVERY_OPERATION
+                Constants.EventTypes.DEVICE_ERROR -> Constants.Operations.DEVICE_OPERATION
+                else -> Constants.Operations.UNKNOWN_OPERATION
+            },
+            Constants.ErrorPayload.TIMESTAMP to System.currentTimeMillis()
+        )
+        details?.let { errorData[Constants.ErrorPayload.DETAILS] = it }
+        deviceId?.let { errorData[Constants.ErrorPayload.DEVICE_ID] = it }
         sendEvent(type, errorData)
     }
     

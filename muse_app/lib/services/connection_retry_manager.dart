@@ -4,6 +4,8 @@ import 'dart:async';
 import 'dart:math';
 import '../models/connection_state.dart';
 import 'logging_service.dart';
+import 'package:muse_app/models/muse_error_event.dart';
+import 'package:muse_app/models/muse_status.dart';
 
 /// Represents a connection retry attempt
 class ConnectionRetryAttempt {
@@ -48,15 +50,38 @@ class RetryConfig {
 
 /// Manages connection retry logic with exponential backoff
 class ConnectionRetryManager {
-  static const String _prefsKey = 'connection_retry_data';
+  // static const String _prefsKey = 'connection_retry_data'; // reserved for future persistence
   
   final LoggingService _log = LoggingService();
   final Map<String, List<ConnectionRetryAttempt>> _retryHistory = {};
   final Map<String, Timer> _activeRetries = {};
   final Map<String, RetryConfig> _deviceConfigs = {};
+  final Set<String> _autoReconnectDevices = {};
+  final StreamController<ConnectionRetryAttempt> _attemptsController = StreamController<ConnectionRetryAttempt>.broadcast();
+  StreamSubscription<MuseErrorEvent>? _errorSubscription;
+  StreamSubscription<MuseStatus>? _statusSubscription;
+  Future<bool> Function(String deviceId)? _reconnect;
   
   /// Default retry configuration
   static const RetryConfig defaultConfig = RetryConfig();
+
+  /// Stream of retry attempts for UI consumption
+  Stream<ConnectionRetryAttempt> get attemptsStream => _attemptsController.stream;
+
+  /// Attach typed streams and reconnect callback for auto-reconnect orchestration
+  void attachStreams({
+    required Stream<MuseErrorEvent> errorStream,
+    required Stream<MuseStatus> connectionStatusStream,
+    required Future<bool> Function(String deviceId) reconnect,
+  }) {
+    _errorSubscription?.cancel();
+    _statusSubscription?.cancel();
+    _reconnect = reconnect;
+
+    _errorSubscription = errorStream.listen(_handleErrorEvent, onError: (_) {});
+    _statusSubscription = connectionStatusStream.listen(_handleConnectionStatus, onError: (_) {});
+    _log.debug('Auto-reconnect streams initialized');
+  }
 
   /// Get retry configuration for a device
   RetryConfig getRetryConfig(String deviceId) {
@@ -67,6 +92,32 @@ class ConnectionRetryManager {
   void setRetryConfig(String deviceId, RetryConfig config) {
     _deviceConfigs[deviceId] = config;
     _log.info('Set retry config for $deviceId: ${config.maxAttempts} attempts, ${config.initialDelay} initial delay');
+  }
+
+  /// Begin auto-reconnect management for a device
+  void startAutoReconnect(String deviceId, {RetryConfig? config}) {
+    if (config != null) {
+      setRetryConfig(deviceId, config);
+    }
+    _autoReconnectDevices.add(deviceId);
+    _log.info('Started auto-reconnect for device $deviceId: ${getRetryConfig(deviceId).maxAttempts} attempts, ${getRetryConfig(deviceId).initialDelay} base delay');
+  }
+
+  /// Stop auto-reconnect for a device and clear timers/history
+  void stopAutoReconnect(String deviceId) {
+    _autoReconnectDevices.remove(deviceId);
+    _activeRetries[deviceId]?.cancel();
+    _activeRetries.remove(deviceId);
+    _log.info('Stopped auto-reconnect for device $deviceId');
+  }
+
+  /// Stop all auto-reconnect sessions
+  void stopAllAutoReconnect() {
+    final devices = List<String>.from(_autoReconnectDevices);
+    for (final id in devices) {
+      stopAutoReconnect(id);
+    }
+    _log.info('Stopped all auto-reconnect sessions');
   }
 
   /// Check if device can attempt retry
@@ -127,6 +178,10 @@ class ConnectionRetryManager {
     
     _retryHistory.putIfAbsent(deviceId, () => []).add(attempt);
     _log.info('Recorded retry attempt $attemptNumber for $deviceId: $attempt');
+    // Notify listeners (e.g., UI) about the new attempt
+    try {
+      _attemptsController.add(attempt);
+    } catch (_) {}
   }
 
   /// Get retry statistics for a device
@@ -200,5 +255,70 @@ class ConnectionRetryManager {
       'totalDevicesWithRetries': _retryHistory.length,
       'devices': summary,
     };
+  }
+
+  void _handleErrorEvent(MuseErrorEvent event) {
+    final deviceId = event.deviceId;
+    if (deviceId == null || !_autoReconnectDevices.contains(deviceId)) {
+      return;
+    }
+    if (event.code != 'CONNECT_TIMEOUT' && event.code != 'CONNECT_FAILURE') {
+      return;
+    }
+    if (!canRetry(deviceId)) {
+      return;
+    }
+    _scheduleRetry(deviceId);
+    _log.info('Auto-reconnect triggered for device $deviceId due to ${event.code}');
+  }
+
+  void _handleConnectionStatus(MuseStatus status) {
+    final String? deviceId = status.deviceId;
+    if (!_autoReconnectDevices.contains(deviceId)) {
+      return;
+    }
+    if (status.connectionState == MuseConnectionState.connected && deviceId != null) {
+      stopAutoReconnect(deviceId);
+      resetRetries(deviceId);
+      _log.info('Auto-reconnect cancelled for device $deviceId: connection successful');
+    }
+  }
+
+  void _scheduleRetry(String deviceId) {
+    final config = getRetryConfig(deviceId);
+    final attempts = _getRetryAttempts(deviceId);
+    final nextAttemptNumber = attempts.length + 1;
+    final delay = _calculateDelay(nextAttemptNumber, config);
+
+    _activeRetries[deviceId]?.cancel();
+    _activeRetries[deviceId] = Timer(delay, () async {
+      if (!_autoReconnectDevices.contains(deviceId)) {
+        return;
+      }
+      if (_reconnect == null) {
+        return;
+      }
+      _log.info('Auto-reconnect attempt initiated for device $deviceId');
+      try {
+        await _reconnect!(deviceId);
+      } finally {
+        // Record the attempt regardless of result; next scheduling is event-driven
+        recordRetryAttempt(deviceId, ConnectionState.connecting, reason: 'auto-reconnect');
+      }
+    });
+  }
+
+  /// Dispose stream subscriptions and timers
+  void dispose() {
+    stopAllAutoReconnect();
+    _errorSubscription?.cancel();
+    _statusSubscription?.cancel();
+    _errorSubscription = null;
+    _statusSubscription = null;
+    _reconnect = null;
+    _log.info('ConnectionRetryManager disposed');
+    try {
+      _attemptsController.close();
+    } catch (_) {}
   }
 }

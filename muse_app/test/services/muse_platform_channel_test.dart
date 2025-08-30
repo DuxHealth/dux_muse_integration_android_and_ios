@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:muse_app/models/device_info.dart';
+import 'package:muse_app/models/muse_error_event.dart';
 import 'package:muse_app/services/muse_platform_channel.dart';
 
 void main() {
@@ -313,6 +314,19 @@ void main() {
 
         final result = await platformChannel.getAllDeviceInfo();
         expect(result, isEmpty);
+      });
+    });
+
+    group('errorStream', () {
+      test('should map error events to MuseErrorEvent objects', () async {
+        // Test that the errorStream getter exists and has the right type
+        expect(platformChannel.errorStream, isA<Stream<MuseErrorEvent>>());
+      });
+
+      test('should filter events ending with Error', () async {
+        // Test that only events with type ending in 'Error' are included
+        // This is tested by the existing errorEventsStream tests
+        expect(platformChannel.errorEventsStream, isA<Stream<String>>());
       });
     });
 

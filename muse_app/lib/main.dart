@@ -10,6 +10,7 @@ import 'services/muse_platform_channel.dart';
 import 'services/logging_service.dart';
 import 'models/muse_device.dart';
 import 'models/device_info.dart';
+import 'models/muse_error_event.dart';
 
 // Removed: direct EventChannel usage here; handled inside MusePlatformChannel
 
@@ -81,6 +82,11 @@ class _MyHomePageState extends State<MyHomePage> {
   int _scanRetryCount = 0;
   static const int _maxScanRetries = 3;
   bool _isRecovering = false;
+
+  // Auto-reconnect state tracking
+  final Map<String, bool> _autoReconnectActive = {};
+  final Map<String, int> _retryAttempts = {};
+  final Map<String, int> _maxRetryAttempts = {};
 
   // Deprecated single-device signal state (replaced by per-device state)
   // Keeping minimal arrays for the legacy summary UI was removed.
@@ -337,6 +343,16 @@ class _MyHomePageState extends State<MyHomePage> {
       },
     );
 
+    // Listen to typed error events for auto-reconnect
+    _museChannel.errorStream.listen(
+      (errorEvent) {
+        _handleTypedError(errorEvent);
+      },
+      onError: (error) {
+        _log.error('Error stream error: $error');
+      },
+    );
+
     // Listen to all events from the platform
     _museChannel.eventsStream.listen(
       (event) {
@@ -365,6 +381,65 @@ class _MyHomePageState extends State<MyHomePage> {
     
     // Log error for debugging
     _log.error('Muse App Error: $errorMessage');
+  }
+
+  /// Handle typed error events for auto-reconnect
+  void _handleTypedError(MuseErrorEvent errorEvent) {
+    final deviceId = errorEvent.deviceId;
+    if (deviceId == null) return;
+
+    // Handle connection-related errors that should trigger auto-reconnect
+    if (errorEvent.operation == 'connect' && 
+        (errorEvent.code == 'CONNECT_TIMEOUT' || errorEvent.code == 'CONNECT_FAILURE')) {
+      
+      // Start auto-reconnect if not already active
+      if (!(_autoReconnectActive[deviceId] ?? false)) {
+        _startAutoReconnect(deviceId);
+      }
+    }
+
+    // Log the error
+    _log.error('Typed Error: ${errorEvent.code} - ${errorEvent.message} for device $deviceId');
+  }
+
+  /// Start auto-reconnect for a device
+  void _startAutoReconnect(String deviceId) {
+    if (_autoReconnectActive[deviceId] ?? false) return;
+
+    setState(() {
+      _autoReconnectActive[deviceId] = true;
+      _retryAttempts[deviceId] = 0;
+      _maxRetryAttempts[deviceId] = 3;
+    });
+
+    // Start auto-reconnect with default config (3 attempts, 1s base delay)
+    _museChannel.startAutoReconnect(deviceId);
+
+    // Listen for retry attempts to update UI attempt counters
+    _museChannel.retryAttemptsStream
+        .where((a) => a.deviceId == deviceId)
+        .listen((attempt) {
+      setState(() {
+        _retryAttempts[deviceId] = attempt.attemptNumber - 1; // button shows +1
+      });
+    });
+    
+    _log.info('Started auto-reconnect for device $deviceId');
+  }
+
+  /// Stop auto-reconnect for a device
+  void _stopAutoReconnect(String deviceId) {
+    if (!(_autoReconnectActive[deviceId] ?? false)) return;
+
+    setState(() {
+      _autoReconnectActive[deviceId] = false;
+      _retryAttempts[deviceId] = 0;
+      _maxRetryAttempts[deviceId] = 0;
+    });
+
+    _museChannel.stopAutoReconnect(deviceId);
+    
+    _log.info('Stopped auto-reconnect for device $deviceId');
   }
 
   /// Schedule automatic scan retry with exponential backoff
@@ -529,15 +604,8 @@ class _MyHomePageState extends State<MyHomePage> {
   /// Handle connection status events with error recovery
   void _handleConnectionStatus(Map<String, dynamic> event) {
     try {
-      // Convert Map<Object?, Object?> to Map<String, dynamic> if needed
-      final Map<String, dynamic> safeEvent = event is Map<String, dynamic> 
-          ? event 
-          : Map<String, dynamic>.fromEntries(
-              event.entries.map((entry) => MapEntry(
-                entry.key.toString(),
-                entry.value,
-              )),
-            );
+      // Event already typed as Map<String, dynamic>
+      final Map<String, dynamic> safeEvent = event;
       
       final data = safeEvent['data'];
       if (data is! Map) {
@@ -578,6 +646,8 @@ class _MyHomePageState extends State<MyHomePage> {
           // Update status message
           if (connectionState == 'CONNECTED') {
             _status = 'Connected to ${_devices[deviceIndex].name}';
+            // Stop auto-reconnect when device successfully connects
+            _stopAutoReconnect(deviceId);
           } else if (connectionState == 'DISCONNECTED') {
             _status = 'Disconnected from ${_devices[deviceIndex].name}';
           } else if (connectionState == 'CONNECTING') {
@@ -608,11 +678,31 @@ class _MyHomePageState extends State<MyHomePage> {
   /// Handle operation errors with recovery suggestions
   void _handleOperationError(Map<String, dynamic> event) {
     try {
-      final data = event['data'] as Map<String, dynamic>;
+      final dataVal = event['data'];
+      if (dataVal is! Map) {
+        _log.warn('Operation error data is not a Map: $dataVal');
+        return;
+      }
+      final Map<String, dynamic> data = dataVal is Map<String, dynamic>
+          ? dataVal
+          : Map<String, dynamic>.fromEntries(
+              dataVal.entries.map((entry) => MapEntry(
+                    entry.key.toString(),
+                    entry.value,
+                  )),
+            );
       final error = data['error'] as String? ?? 'Unknown error';
       final details = data['details'] as String?;
       
-      String userMessage = error;
+      String userMessage = error == 'Unknown error'
+          ? 'Error occurred while connecting to the device'
+          : error;
+      
+      // Provide friendlier message for common codes
+      final code = (data['code'] as String?)?.toUpperCase();
+      if (code == 'CONNECT_FAILURE' || code == 'DEVICE_NOT_FOUND') {
+        userMessage = 'Device not found. Please make sure your device is on and in pairing mode';
+      }
       if (details != null) {
         userMessage += '\n\nDetails: $details';
       }
@@ -680,6 +770,9 @@ class _MyHomePageState extends State<MyHomePage> {
     } catch (e) {
       _log.error('Connection failed for device ${device.id}: $e');
       
+      // Start auto-reconnect for this device
+      _startAutoReconnect(device.id);
+      
       // Revert to previous state on error
       setState(() {
         final deviceIndex = _devices.indexWhere((d) => d.id == device.id);
@@ -697,6 +790,9 @@ class _MyHomePageState extends State<MyHomePage> {
   /// Enhanced device disconnection with error recovery
   Future<void> _disconnectDevice(MuseDevice device) async {
     try {
+      // Stop auto-reconnect for this device
+      _stopAutoReconnect(device.id);
+      
       // Update device state immediately to show disconnecting
       setState(() {
         final deviceIndex = _devices.indexWhere((d) => d.id == device.id);
@@ -860,7 +956,22 @@ class _MyHomePageState extends State<MyHomePage> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    'Attempting automatic recovery...',
+                    (() {
+                      // Show attempt number if any auto-reconnect is active
+                      String label = 'Attempting automatic reconnection...';
+                      final activeIds = _autoReconnectActive.entries
+                          .where((e) => e.value)
+                          .map((e) => e.key)
+                          .toList();
+                      if (activeIds.isNotEmpty) {
+                        final id = activeIds.first;
+                        final currentAttempt = (_retryAttempts[id] ?? 0) + 1;
+                        final maxAttempts = _maxRetryAttempts[id] ?? 3;
+                        // TODO: (low) Connection attempts are not updated in the UI. Need to check they really happen.
+                        label = 'Attempting automatic reconnection...';
+                      }
+                      return label;
+                    })(),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: Colors.blue[700],
                     ),
@@ -1120,6 +1231,50 @@ class _MyHomePageState extends State<MyHomePage> {
               );
             },
           ),
+          // Retry status indicator
+          if (_autoReconnectActive.values.any((active) => active)) ...[
+            const Divider(),
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Auto-Reconnect Status',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: Colors.orange[700],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  ..._devices.where((device) => _autoReconnectActive[device.id] ?? false).map((device) {
+                    final currentAttempt = _retryAttempts[device.id] ?? 0;
+                    final maxAttempts = _maxRetryAttempts[device.id] ?? 3;
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4.0),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.sync,
+                            size: 16,
+                            color: Colors.orange[700],
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '${device.name}: Retrying... (${currentAttempt + 1}/$maxAttempts)',
+                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                color: Colors.orange[700],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -1255,6 +1410,11 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   void Function()? _getButtonOnPressed(MuseDevice device) {
+    // Disable button during auto-reconnect
+    if (_autoReconnectActive[device.id] ?? false) {
+      return null;
+    }
+    
     if (device.connectionState == 'CONNECTED') {
       return () { _disconnectDevice(device); };
     } else if (device.connectionState == 'CONNECTING' ||
@@ -1266,6 +1426,14 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   ButtonStyle _getButtonStyle(MuseDevice device) {
+    // Check if auto-reconnect is active for this device
+    if (_autoReconnectActive[device.id] ?? false) {
+      return ElevatedButton.styleFrom(
+        backgroundColor: Colors.orange[700],
+        foregroundColor: Colors.white,
+      );
+    }
+    
     if (device.connectionState == 'CONNECTED') {
       return ElevatedButton.styleFrom(
         backgroundColor: Colors.red,
@@ -1290,6 +1458,13 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   String _getButtonText(MuseDevice device) {
+    // Check if auto-reconnect is active for this device
+    if (_autoReconnectActive[device.id] ?? false) {
+      final currentAttempt = _retryAttempts[device.id] ?? 0;
+      final maxAttempts = _maxRetryAttempts[device.id] ?? 3;
+      return 'Retrying... (${currentAttempt + 1}/$maxAttempts)';
+    }
+    
     switch (device.connectionState) {
       case 'CONNECTED':
         return 'Disconnect';

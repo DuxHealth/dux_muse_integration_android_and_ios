@@ -7,7 +7,9 @@ import '../models/muse_device.dart';
 import '../models/muse_data.dart';
 import '../models/muse_status.dart';
 import '../models/device_info.dart';
+import '../models/muse_error_event.dart';
 import '../services/logging_service.dart';
+import '../services/connection_retry_manager.dart';
 
 class MusePlatformChannel {
   // Channel names - must match native side
@@ -16,6 +18,11 @@ class MusePlatformChannel {
   
   // Logging service
   static final LoggingService _log = LoggingService();
+
+  // Connection retry manager for auto-reconnect
+  final ConnectionRetryManager _retryManager = ConnectionRetryManager();
+  // Expose attempts stream for UI
+  Stream<ConnectionRetryAttempt> get retryAttemptsStream => _retryManager.attemptsStream;
 
   // Singleton pattern for easy access
   static final MusePlatformChannel _instance = MusePlatformChannel._internal();
@@ -27,16 +34,33 @@ class MusePlatformChannel {
         .receiveBroadcastStream()
         .map((event) {
           if (event is Map) {
-            return Map<String, dynamic>.fromEntries(
+            final safe = Map<String, dynamic>.fromEntries(
               event.entries.map((entry) => MapEntry(
                 entry.key.toString(),
                 entry.value,
               )),
             );
+            final data = safe['data'];
+            if (data is Map) {
+              safe['data'] = Map<String, dynamic>.fromEntries(
+                data.entries.map((entry) => MapEntry(
+                  entry.key.toString(),
+                  entry.value,
+                )),
+              );
+            }
+            return safe;
           }
           return <String, dynamic>{};
         })
         .asBroadcastStream();
+    
+    // Wire retry manager to platform streams
+    _retryManager.attachStreams(
+      errorStream: errorStream,
+      connectionStatusStream: connectionStatusStream,
+      reconnect: connectDevice,
+    );
   }
 
   // Shared broadcast stream of events from native side
@@ -292,7 +316,39 @@ class MusePlatformChannel {
   Stream<String> get errorEventsStream {
     return eventsStream
         .where((event) => event['type']?.toString().contains('Error') == true)
-        .map((event) => event['data']['error'] ?? 'Unknown error');
+        .map((event) {
+          final data = event['data'];
+          final safeData = data is Map<String, dynamic>
+              ? data
+              : Map<String, dynamic>.fromEntries(
+                  (data as Map).entries.map((e) => MapEntry(
+                        e.key.toString(),
+                        e.value,
+                      )),
+                );
+          return (safeData['message'] as String?) ?? (safeData['error'] as String?) ?? 'Error occurred while connecting to the device';
+        });
+  }
+
+  /// Stream of typed error events from the platform
+  /// Maps any event with type ending in 'Error' to MuseErrorEvent using the standardized payload shape
+  Stream<MuseErrorEvent> get errorStream {
+    return eventsStream
+        .where((event) => event['type']?.toString().contains('Error') == true)
+        .map((event) {
+          final data = event['data'];
+          final safeData = data is Map<String, dynamic>
+              ? data
+              : Map<String, dynamic>.fromEntries(
+                  (data as Map).entries.map((e) => MapEntry(
+                        e.key.toString(),
+                        e.value,
+                      )),
+                );
+          return MuseErrorEvent.fromMap(safeData);
+        })
+        .where((event) => event != null)
+        .cast<MuseErrorEvent>();
   }
 
   // --- DataPacket-based streams (EEG / PPG / FNIR) ---
@@ -338,4 +394,20 @@ class MusePlatformChannel {
     return _dataPacketEvents.where((data) =>
       data['deviceId'] == deviceId && data['type'] == 'OPTICS');
   }
+
+  // Auto-reconnect management
+  void startAutoReconnect(String deviceId, {RetryConfig? config}) {
+    _retryManager.startAutoReconnect(deviceId, config: config);
+  }
+
+  void stopAutoReconnect(String deviceId) {
+    _retryManager.stopAutoReconnect(deviceId);
+  }
+
+  void stopAllAutoReconnect() {
+    _retryManager.stopAllAutoReconnect();
+  }
+
+  /// Get the retry manager for external access to retry statistics
+  ConnectionRetryManager get retryManager => _retryManager;
 }

@@ -41,6 +41,12 @@ class MuseService(
     
     // Battery snapshot tracking per device
     private val batterySnapshots = mutableMapOf<String, Double>()
+    
+    // Connection timeout tracking per device
+    private val connectionTimeouts = mutableMapOf<String, java.util.Timer>()
+    
+    // Track app-initiated disconnections to distinguish from unexpected disconnections
+    private val appInitiatedDisconnections = mutableSetOf<String>()
 
     fun initialize(): Boolean {
         return try {
@@ -115,6 +121,9 @@ class MuseService(
             if (muse.connectionState == com.choosemuse.libmuse.ConnectionState.CONNECTED) return true
             registerDeviceListeners(deviceId, muse)
             muse.runAsynchronously()
+            
+            // Start timeout watchdog
+            startConnectionTimeout(deviceId)
             true
         } catch (e: Exception) {
             MuseLogger.e("Failed to connect to device $deviceId", TAG, e)
@@ -127,12 +136,47 @@ class MuseService(
         return try {
             val ids = if (deviceId == null) deviceRegistry.keys().toList() else listOf(deviceId)
             if (ids.isEmpty()) return false
-            ids.forEach { id -> cleanupDevice(id) }
+            ids.forEach { id -> 
+                // Mark as app-initiated disconnection
+                appInitiatedDisconnections.add(id)
+                cleanupDevice(id) 
+            }
             true
         } catch (e: Exception) {
             MuseLogger.e("Failed to disconnect device(s)", TAG, e)
             false
         }
+    }
+    
+    private fun startConnectionTimeout(deviceId: String) {
+        val timer = java.util.Timer()
+        connectionTimeouts[deviceId] = timer
+        
+        timer.schedule(object : java.util.TimerTask() {
+            override fun run() {
+                try {
+                    MuseLogger.w("Connection timeout for device $deviceId", TAG)
+                    unregisterDeviceListeners(deviceId)
+                    cleanupDevice(deviceId)
+                    
+                    // Emit CONNECTION_ERROR with timeout details
+                    emitter.emit(Constants.EventTypes.CONNECTION_ERROR, mapOf(
+                        Constants.ErrorPayload.CODE to Constants.ErrorCodes.CONNECT_TIMEOUT,
+                        Constants.ErrorPayload.MESSAGE to "Connection timeout for device $deviceId",
+                        Constants.ErrorPayload.OPERATION to Constants.Operations.CONNECT_OPERATION,
+                        Constants.ErrorPayload.DEVICE_ID to deviceId,
+                        Constants.ErrorPayload.TIMESTAMP to System.currentTimeMillis()
+                    ))
+                } catch (e: Exception) {
+                    MuseLogger.e("Error handling connection timeout for $deviceId", TAG, e)
+                }
+            }
+        }, Constants.Connection.TIMEOUT_MS.toLong())
+    }
+    
+    private fun cancelConnectionTimeout(deviceId: String) {
+        connectionTimeouts[deviceId]?.cancel()
+        connectionTimeouts.remove(deviceId)
     }
 
     // --- Streaming helpers (registration only; enable/disable handled by caller for now) ---
@@ -238,20 +282,61 @@ class MuseService(
                             val info = DeviceInfoMapper.build(m)
                             emitter.emit(Constants.EventTypes.CONNECTION_STATUS, info)
                             MuseLogger.d("Connection status event sent: ${m.connectionState} for ${m.macAddress}", TAG)
+                            
+                            // Cancel timeout if connection is established
+                            if (m.connectionState == com.choosemuse.libmuse.ConnectionState.CONNECTED) {
+                                cancelConnectionTimeout(deviceId)
+                            }
+                            
+                            // Detect unexpected disconnections
+                            if (m.connectionState == com.choosemuse.libmuse.ConnectionState.DISCONNECTED && 
+                                !appInitiatedDisconnections.contains(deviceId)) {
+                                
+                                // Emit CONNECTION_ERROR for unexpected disconnection
+                                emitter.emit(Constants.EventTypes.CONNECTION_ERROR, mapOf(
+                                    Constants.ErrorPayload.CODE to Constants.ErrorCodes.CONNECT_FAILURE,
+                                    Constants.ErrorPayload.MESSAGE to "Unexpected disconnection from device $deviceId",
+                                    Constants.ErrorPayload.OPERATION to Constants.Operations.CONNECT_OPERATION,
+                                    Constants.ErrorPayload.DEVICE_ID to deviceId,
+                                    Constants.ErrorPayload.DETAILS to "Device disconnected unexpectedly",
+                                    Constants.ErrorPayload.TIMESTAMP to System.currentTimeMillis()
+                                ))
+                                
+                                MuseLogger.w("Unexpected disconnection detected for device $deviceId", TAG)
+                            }
                         }
                     } catch (e: Exception) {
                         MuseLogger.e("Error processing connection packet for $deviceId", TAG, e)
-                        emitter.emit(Constants.EventTypes.CONNECTION_ERROR, mapOf("error" to (e.message ?: "unknown")))
+                        emitter.emit(Constants.EventTypes.CONNECTION_ERROR, mapOf(
+                            Constants.ErrorPayload.CODE to Constants.ErrorCodes.CONNECT_FAILURE,
+                            Constants.ErrorPayload.MESSAGE to (e.message ?: "unknown"),
+                            Constants.ErrorPayload.OPERATION to Constants.Operations.CONNECT_OPERATION,
+                            Constants.ErrorPayload.DEVICE_ID to deviceId,
+                            Constants.ErrorPayload.TIMESTAMP to System.currentTimeMillis()
+                        ))
                     }
                 }
             }
             val errorListener = object : MuseErrorListener() {
                 override fun receiveError(error: com.choosemuse.libmuse.Error, m: Muse) {
                     try {
+                        // Map SDK Error to meaningful code, fallback to DEVICE_ERROR_GENERIC
+                        val errorCode = when (error.type.toString()) {
+                            "INVALID_ARGUMENT" -> "INVALID_ARGUMENT"
+                            "PERMISSION_DENIED" -> "PERMISSION_DENIED"
+                            "CONNECTION_ERROR" -> "CONNECTION_ERROR"
+                            "STREAMING_ERROR" -> "STREAMING_ERROR"
+                            else -> "DEVICE_ERROR_GENERIC"
+                        }
+                        
+                        // Emit DEVICE_ERROR with canonical payload shape
                         emitter.emit(Constants.EventTypes.DEVICE_ERROR, mapOf(
-                            "error" to "Device error",
-                            "details" to error.info,
-                            "deviceId" to deviceId
+                            Constants.ErrorPayload.CODE to errorCode,
+                            Constants.ErrorPayload.MESSAGE to "Device error: ${error.info}",
+                            Constants.ErrorPayload.OPERATION to Constants.Operations.DEVICE_OPERATION,
+                            Constants.ErrorPayload.DEVICE_ID to deviceId,
+                            Constants.ErrorPayload.DETAILS to error.info,
+                            Constants.ErrorPayload.TIMESTAMP to System.currentTimeMillis()
                         ))
                     } catch (e: Exception) {
                         MuseLogger.e("Error processing device error for $deviceId", TAG, e)
@@ -296,6 +381,9 @@ class MuseService(
 
     private fun cleanupDevice(deviceId: String) {
         try {
+            // Cancel any pending connection timeout
+            cancelConnectionTimeout(deviceId)
+            
             val muse = deviceRegistry.get(deviceId)
             if (muse != null) {
                 // Emit DISCONNECTED state
@@ -320,6 +408,9 @@ class MuseService(
                     "firmwareVersion" to Constants.Defaults.UNKNOWN
                 ))
             }
+            
+            // Clean up tracking sets
+            appInitiatedDisconnections.remove(deviceId)
         } catch (e: Exception) {
             MuseLogger.e("Error cleaning up device $deviceId", TAG, e)
         }
@@ -348,8 +439,19 @@ class MuseService(
     }
 
     private fun emitError(type: String, error: String, details: String?) {
-        val errorData = mutableMapOf<String, Any>("error" to error)
-        details?.let { errorData["details"] = it }
+        val errorData = mutableMapOf<String, Any>(
+            Constants.ErrorPayload.CODE to error,
+            Constants.ErrorPayload.MESSAGE to error,
+            Constants.ErrorPayload.OPERATION to when (type) {
+                Constants.EventTypes.SCAN_ERROR -> Constants.Operations.SCAN_OPERATION
+                Constants.EventTypes.CONNECTION_ERROR -> Constants.Operations.CONNECT_OPERATION
+                Constants.EventTypes.DISCOVERY_ERROR -> Constants.Operations.DISCOVERY_OPERATION
+                Constants.EventTypes.DEVICE_ERROR -> Constants.Operations.DEVICE_OPERATION
+                else -> Constants.Operations.UNKNOWN_OPERATION
+            },
+            Constants.ErrorPayload.TIMESTAMP to System.currentTimeMillis()
+        )
+        details?.let { errorData[Constants.ErrorPayload.DETAILS] = it }
         emitter.emit(type, errorData)
     }
 
