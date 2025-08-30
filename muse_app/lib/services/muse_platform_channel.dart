@@ -9,6 +9,7 @@ import '../models/muse_status.dart';
 import '../models/device_info.dart';
 import '../models/muse_error_event.dart';
 import '../services/logging_service.dart';
+import '../services/connection_retry_manager.dart';
 
 class MusePlatformChannel {
   // Channel names - must match native side
@@ -17,6 +18,9 @@ class MusePlatformChannel {
   
   // Logging service
   static final LoggingService _log = LoggingService();
+
+  // Connection retry manager for auto-reconnect
+  final ConnectionRetryManager _retryManager = ConnectionRetryManager();
 
   // Singleton pattern for easy access
   static final MusePlatformChannel _instance = MusePlatformChannel._internal();
@@ -38,6 +42,13 @@ class MusePlatformChannel {
           return <String, dynamic>{};
         })
         .asBroadcastStream();
+    
+    // Wire retry manager to platform streams
+    _retryManager.attachStreams(
+      errorStream: errorStream,
+      connectionStatusStream: connectionStatusStream,
+      reconnect: connectDevice,
+    );
   }
 
   // Shared broadcast stream of events from native side
@@ -349,4 +360,20 @@ class MusePlatformChannel {
     return _dataPacketEvents.where((data) =>
       data['deviceId'] == deviceId && data['type'] == 'OPTICS');
   }
+
+  // Auto-reconnect management
+  void startAutoReconnect(String deviceId, {RetryConfig? config}) {
+    _retryManager.startAutoReconnect(deviceId, config: config);
+  }
+
+  void stopAutoReconnect(String deviceId) {
+    _retryManager.stopAutoReconnect(deviceId);
+  }
+
+  void stopAllAutoReconnect() {
+    _retryManager.stopAllAutoReconnect();
+  }
+
+  /// Get the retry manager for external access to retry statistics
+  ConnectionRetryManager get retryManager => _retryManager;
 }
