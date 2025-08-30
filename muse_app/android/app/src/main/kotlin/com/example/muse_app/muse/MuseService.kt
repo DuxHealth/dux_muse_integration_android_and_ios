@@ -218,16 +218,81 @@ class MuseService(
     fun stopFnir(deviceId: String? = null): Boolean = unregisterTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.OPTICS)
 
     // --- Quality measurement controls ---
+    /**
+     * Start EEG quality measurement for specified device(s).
+     * Registers IS_GOOD packet type to monitor electrode contact quality per channel.
+     * @param deviceId Specific device ID or null for all connected devices
+     * @return true if registration successful for all target devices
+     */
     fun startEegQuality(deviceId: String? = null): Boolean = registerTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.IS_GOOD)
+    
+    /**
+     * Stop EEG quality measurement for specified device(s).
+     * Unregisters IS_GOOD packet type.
+     * @param deviceId Specific device ID or null for all connected devices
+     * @return true if unregistration successful for all target devices
+     */
     fun stopEegQuality(deviceId: String? = null): Boolean = unregisterTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.IS_GOOD)
 
-    fun startPpgQuality(deviceId: String? = null): Boolean = registerTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.IS_PPG_GOOD)
-    fun stopPpgQuality(deviceId: String? = null): Boolean = unregisterTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.IS_PPG_GOOD)
+    /**
+     * Start PPG quality measurement for specified device(s).
+     * Registers both IS_PPG_GOOD and IS_HEART_GOOD packet types for comprehensive PPG monitoring.
+     * @param deviceId Specific device ID or null for all connected devices
+     * @return true if registration successful for all target devices
+     */
+    fun startPpgQuality(deviceId: String? = null): Boolean {
+        // Register both PPG quality and heart quality for comprehensive PPG monitoring
+        val ppgGood = registerTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.IS_PPG_GOOD)
+        val heartGood = registerTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.IS_HEART_GOOD)
+        return ppgGood && heartGood
+    }
+    
+    /**
+     * Stop PPG quality measurement for specified device(s).
+     * Unregisters both IS_PPG_GOOD and IS_HEART_GOOD packet types.
+     * @param deviceId Specific device ID or null for all connected devices
+     * @return true if unregistration successful for all target devices
+     */
+    fun stopPpgQuality(deviceId: String? = null): Boolean {
+        // Unregister both PPG quality and heart quality
+        val ppgGood = unregisterTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.IS_PPG_GOOD)
+        val heartGood = unregisterTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.IS_HEART_GOOD)
+        return ppgGood && heartGood
+    }
 
+    /**
+     * Start fNIRS quality measurement for specified device(s).
+     * Note: Currently registers ARTIFACTS packet type (headbandOn status) as the primary quality indicator.
+     * The LibMuse SDK does not provide explicit "optics quality" packets for fNIRS.
+     * Future enhancement: May derive quality metrics from signal characteristics.
+     * @param deviceId Specific device ID or null for all connected devices
+     * @return true if registration successful for all target devices
+     */
     fun startFnirQuality(deviceId: String? = null): Boolean = registerTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.ARTIFACTS)
+    
+    /**
+     * Stop fNIRS quality measurement for specified device(s).
+     * Unregisters ARTIFACTS packet type.
+     * @param deviceId Specific device ID or null for all connected devices
+     * @return true if unregistration successful for all target devices
+     */
     fun stopFnirQuality(deviceId: String? = null): Boolean = unregisterTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.ARTIFACTS)
 
+    /**
+     * Start artifacts detection for specified device(s).
+     * Registers ARTIFACTS packet type to monitor headbandOn, blink, and jawClench events.
+     * Can be used independently of fNIRS quality measurement.
+     * @param deviceId Specific device ID or null for all connected devices
+     * @return true if registration successful for all target devices
+     */
     fun startArtifacts(deviceId: String? = null): Boolean = registerTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.ARTIFACTS)
+    
+    /**
+     * Stop artifacts detection for specified device(s).
+     * Unregisters ARTIFACTS packet type.
+     * @param deviceId Specific device ID or null for all connected devices
+     * @return true if unregistration successful for all target devices
+     */
     fun stopArtifacts(deviceId: String? = null): Boolean = unregisterTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.ARTIFACTS)
 
     private fun registerTypeForDevices(deviceId: String?, type: com.choosemuse.libmuse.MuseDataPacketType): Boolean {
