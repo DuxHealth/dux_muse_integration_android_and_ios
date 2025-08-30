@@ -62,6 +62,10 @@ object Constants {
         const val DISCONNECTED = "DISCONNECTED"
     }
 
+    object Connection {
+        const val TIMEOUT_MS = 10000
+    }
+
     object ListenerTypes {
         const val CONNECTION = "connection"
         const val ERROR = "error"
