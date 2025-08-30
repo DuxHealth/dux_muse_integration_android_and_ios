@@ -99,6 +99,94 @@ class _MyHomePageState extends State<MyHomePage> {
 
   void _ensureDeviceSignalState(String deviceId) {
     _deviceSignals.putIfAbsent(deviceId, () => _DeviceSignalState(deviceId: deviceId));
+    
+    // Fetch preset information for connected devices
+    final device = _devices.firstWhere((d) => d.id == deviceId, orElse: () => throw StateError('Device not found'));
+    if (device.connectionState == 'CONNECTED') {
+      _fetchPresetInfo(deviceId);
+    }
+  }
+  
+  /// Fetch preset information for a device
+  Future<void> _fetchPresetInfo(String deviceId) async {
+    final state = _deviceSignals[deviceId];
+    if (state == null) return;
+    
+    try {
+      // Fetch available presets and current preset in parallel
+      final results = await Future.wait([
+        _museChannel.getSupportedPresets(deviceId),
+        _museChannel.getCurrentPreset(deviceId),
+      ]);
+      
+      if (mounted) {
+        setState(() {
+          state.availablePresets = results[0] as List<PresetOption>;
+          state.currentPreset = results[1] as String?;
+        });
+      }
+    } catch (e) {
+      _log.error('Failed to fetch preset info for device $deviceId: $e');
+    }
+  }
+  
+  /// Set preset for a device
+  Future<void> _setPreset(String deviceId, String presetName) async {
+    final state = _deviceSignals[deviceId];
+    if (state == null) return;
+    
+    final previousPreset = state.currentPreset;
+    
+    // Optimistically update UI
+    setState(() {
+      state.isApplyingPreset = true;
+    });
+    
+    try {
+      final success = await _museChannel.setPreset(deviceId, presetName);
+      
+      if (mounted) {
+        if (success) {
+          setState(() {
+            state.currentPreset = presetName;
+            state.isApplyingPreset = false;
+          });
+          
+          // Optionally refresh current preset from device
+          _fetchPresetInfo(deviceId);
+        } else {
+          // Revert on failure
+          setState(() {
+            state.currentPreset = previousPreset;
+            state.isApplyingPreset = false;
+          });
+          
+          // Show error message
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Failed to set preset: $presetName'),
+                backgroundColor: Colors.red,
+              ),
+            );
+          }
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          state.currentPreset = previousPreset;
+          state.isApplyingPreset = false;
+        });
+        
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error setting preset: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
   }
 
   void _ensureDeviceSubscriptions(String deviceId) {
@@ -124,6 +212,11 @@ class _MyHomePageState extends State<MyHomePage> {
     setState(() {
       _expandedDevices[deviceId] = !(_expandedDevices[deviceId] ?? false);
     });
+    
+    // Fetch preset info when expanding device details
+    if (_expandedDevices[deviceId] ?? false) {
+      _fetchPresetInfo(deviceId);
+    }
   }
 
   void _teardownDeviceSubscriptions(String deviceId) {
@@ -153,7 +246,7 @@ class _MyHomePageState extends State<MyHomePage> {
         
         if (snapshot.hasData && snapshot.data != null) {
           final deviceInfo = snapshot.data!;
-          return _buildComprehensiveDeviceInfo(deviceInfo);
+          return _buildComprehensiveDeviceInfo(deviceInfo, device.id);
         }
         
         return const Padding(
@@ -165,7 +258,7 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   /// Build the comprehensive device information display
-  Widget _buildComprehensiveDeviceInfo(DeviceInfo deviceInfo) {
+  Widget _buildComprehensiveDeviceInfo(DeviceInfo deviceInfo, String deviceId) {
     return Padding(
       padding: const EdgeInsets.all(16.0),
       child: Column(
@@ -185,6 +278,7 @@ class _MyHomePageState extends State<MyHomePage> {
             _buildInfoRow('Sampling Rate', '${deviceInfo.samplingFrequencyHz?.toStringAsFixed(0)} Hz'),
             _buildInfoRow('Gain', deviceInfo.gain?.toStringAsFixed(2) ?? 'Unknown'),
           ]),
+          _buildPresetSection(deviceId),
           _buildInfoSection('Battery', [
             _buildBatteryIndicator(deviceInfo.batteryPercent),
           ]),
@@ -297,10 +391,10 @@ class _MyHomePageState extends State<MyHomePage> {
       padding: const EdgeInsets.symmetric(vertical: 4.0),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 120,
-            child: Text(
+                  children: [
+            SizedBox(
+              width: 120,
+              child: Text(
               'Channels',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 fontWeight: FontWeight.w500,
@@ -323,6 +417,158 @@ class _MyHomePageState extends State<MyHomePage> {
           ),
         ],
       ),
+    );
+  }
+
+  /// Build a preset selection section
+  Widget _buildPresetSection(String deviceId) {
+    final state = _deviceSignals[deviceId];
+    if (state == null) return const SizedBox.shrink();
+    
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 16.0, bottom: 8.0),
+          child: Text(
+            'Preset Configuration',
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4.0),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 120,
+                child: Text(
+                  'Preset',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (state.availablePresets.isNotEmpty) ...[
+                      DropdownButtonFormField<PresetOption>(
+                        value: state.availablePresets.firstWhere(
+                          (preset) => preset.name == state.currentPreset,
+                          orElse: () => state.availablePresets.first,
+                        ),
+                        decoration: const InputDecoration(
+                          border: OutlineInputBorder(),
+                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        ),
+                        items: state.availablePresets.map((preset) {
+                          return DropdownMenuItem<PresetOption>(
+                            value: preset,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  preset.name,
+                                  style: const TextStyle(fontWeight: FontWeight.w500),
+                                ),
+                                Text(
+                                  preset.description,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.grey[600],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }).toList(),
+                        onChanged: state.isApplyingPreset ? null : (PresetOption? newPreset) {
+                          if (newPreset != null && newPreset.name != state.currentPreset) {
+                            _setPreset(deviceId, newPreset.name);
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 8),
+                      // Signal support badges
+                      Wrap(
+                        spacing: 8.0,
+                        runSpacing: 4.0,
+                        children: [
+                          if (state.currentPreset != null) ...[
+                            _buildSignalBadge('EEG', state.availablePresets
+                                .firstWhere((p) => p.name == state.currentPreset, orElse: () => PresetOption.fromMap({}))
+                                .supportsEeg),
+                            _buildSignalBadge('PPG', state.availablePresets
+                                .firstWhere((p) => p.name == state.currentPreset, orElse: () => PresetOption.fromMap({}))
+                                .supportsPpg),
+                            _buildSignalBadge('OPT', state.availablePresets
+                                .firstWhere((p) => p.name == state.currentPreset, orElse: () => PresetOption.fromMap({}))
+                                .supportsOptics),
+                            _buildSignalBadge('THERM', state.availablePresets
+                                .firstWhere((p) => p.name == state.currentPreset, orElse: () => PresetOption.fromMap({}))
+                                .supportsThermistor),
+                          ],
+                        ],
+                      ),
+                    ] else ...[
+                      Text(
+                        'Loading presets...',
+                        style: TextStyle(
+                          color: Colors.grey[600],
+                          fontStyle: FontStyle.italic,
+                        ),
+                      ),
+                    ],
+                    if (state.isApplyingPreset) ...[
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Applying preset...',
+                            style: TextStyle(
+                              color: Colors.grey[600],
+                              fontStyle: FontStyle.italic,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const Divider(),
+      ],
+    );
+  }
+
+  /// Build a signal support badge
+  Widget _buildSignalBadge(String label, bool isSupported) {
+    return Chip(
+      label: Text(
+        label,
+        style: TextStyle(
+          fontSize: 10,
+          color: isSupported ? Colors.white : Colors.grey[400],
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+      backgroundColor: isSupported ? Colors.green : Colors.grey[300],
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
     );
   }
 
@@ -1515,4 +1761,9 @@ class _DeviceSignalState {
   StreamSubscription<Map<String, dynamic>>? eegSub;
   StreamSubscription<Map<String, dynamic>>? ppgSub;
   StreamSubscription<Map<String, dynamic>>? fnirSub;
+  
+  // Preset management state
+  List<PresetOption> availablePresets = [];
+  String? currentPreset;
+  bool isApplyingPreset = false;
 }
