@@ -2,6 +2,7 @@ package com.example.muse_app.muse
 
 import com.choosemuse.libmuse.Muse
 import com.example.muse_app.config.Constants
+import com.example.muse_app.config.PresetsConfig
 
 object DeviceInfoMapper {
     fun build(muse: Muse, includeExtendedInfo: Boolean = false): Map<String, Any> {
@@ -72,6 +73,14 @@ object DeviceInfoMapper {
             if (config != null) {
                 config.getSerialNumber()?.let { configInfo["serialNumber"] = it }
                 config.getAfeGain()?.let { configInfo["gain"] = it.toDouble() }
+                
+                // Extract sampling frequency from current preset
+                val currentPreset = config.preset?.name
+                if (currentPreset != null) {
+                    val samplingFreq = PresetsConfig.getSamplingFrequency(currentPreset)
+                    samplingFreq?.let { configInfo["samplingFrequencyHz"] = it }
+                }
+                
                 // Try to get battery percent from configuration first, fallback to snapshot
                 val configBattery = config.getBatteryPercentRemaining()
                 if (configBattery != null) {
@@ -85,6 +94,11 @@ object DeviceInfoMapper {
             if (batterySnapshot != null) {
                 configInfo["batteryPercent"] = batterySnapshot
             }
+        }
+
+        // Add fallback sampling frequency if not found in preset
+        if (!configInfo.containsKey("samplingFrequencyHz")) {
+            configInfo["samplingFrequencyHz"] = Constants.Defaults.DEFAULT_SAMPLING_FREQUENCY
         }
 
         return baseInfo + firmwareInfo + configInfo

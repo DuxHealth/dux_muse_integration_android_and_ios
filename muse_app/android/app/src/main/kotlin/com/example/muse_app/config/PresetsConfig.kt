@@ -402,4 +402,34 @@ object PresetsConfig {
     private val allPresets: List<PresetInfo> by lazy {
         getMu05Presets() + getMs03Presets() + getDefaultPresets()
     }
+
+    /**
+     * Extract sampling frequency from preset description
+     * @param presetName The preset name to extract frequency from
+     * @return Sampling frequency in Hz or null if not found
+     */
+    fun getSamplingFrequency(presetName: String?): Double? {
+        if (presetName == null) return null
+        
+        val presetInfo = getPresetInfoByName(presetName)
+        return presetInfo?.let { preset ->
+            extractFrequencyFromDescription(preset.description)
+        }
+    }
+
+    /**
+     * Extract sampling frequency from preset description string
+     * @param description Preset description (e.g., "4 EEG @ 256 Hz")
+     * @return Sampling frequency in Hz or null if not found
+     */
+    private fun extractFrequencyFromDescription(description: String): Double? {
+        return try {
+            // Pattern: "4 EEG @ 256 Hz" -> extract "256"
+            val frequencyPattern = Regex("""@\s*(\d+)\s*Hz""")
+            val matchResult = frequencyPattern.find(description)
+            matchResult?.groupValues?.get(1)?.toDouble()
+        } catch (e: Exception) {
+            null
+        }
+    }
 }

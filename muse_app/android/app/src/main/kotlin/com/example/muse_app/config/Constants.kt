@@ -135,6 +135,7 @@ object Constants {
     object Defaults {
         const val UNKNOWN = "Unknown"
         const val DEFAULT_RSSI = -50
+        const val DEFAULT_SAMPLING_FREQUENCY = 256.0
     }
 
     object Permissions {
