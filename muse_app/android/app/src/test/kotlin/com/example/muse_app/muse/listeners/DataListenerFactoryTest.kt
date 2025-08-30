@@ -79,10 +79,8 @@ class DataListenerFactoryTest {
         val type = MuseDataPacketType.IS_PPG_GOOD
         val listener = DataListenerFactory.create(deviceId, type, dataHandler)
         
-        // Mock PPG quality values
-        `when`(mockDataPacket.getPpgChannelValue(Ppg.IR)).thenReturn(0.7)      // Good
-        `when`(mockDataPacket.getPpgChannelValue(Ppg.RED)).thenReturn(0.2)     // Bad
-        `when`(mockDataPacket.getPpgChannelValue(Ppg.AMBIENT)).thenReturn(0.8) // Good
+        // Mock PPG quality values via values(): [IR, RED, AMBIENT]
+        `when`(mockDataPacket.values()).thenReturn(arrayListOf(0.7, 0.2, 0.8))
         `when`(mockDataPacket.timestamp()).thenReturn(123456789L)
         
         // When
@@ -108,8 +106,8 @@ class DataListenerFactoryTest {
         val type = MuseDataPacketType.IS_HEART_GOOD
         val listener = DataListenerFactory.create(deviceId, type, dataHandler)
         
-        // Mock heart quality value
-        `when`(mockDataPacket.getPpgChannelValue(Ppg.IR)).thenReturn(0.6) // Good
+        // Mock heart quality via values(): [quality]
+        `when`(mockDataPacket.values()).thenReturn(arrayListOf(0.6)) // Good
         `when`(mockDataPacket.timestamp()).thenReturn(123456789L)
         
         // When

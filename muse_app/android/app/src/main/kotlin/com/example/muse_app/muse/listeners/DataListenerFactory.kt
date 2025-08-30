@@ -125,11 +125,16 @@ object DataListenerFactory {
      * Provides per-channel PPG signal quality (treat >0.5 as true).
      */
     private fun buildPpgQualityPayload(packet: MuseDataPacket): Map<String, Any> {
-        val channels = linkedMapOf<String, Boolean>()
-        // PPG quality channels - treat values >0.5 as good signal
-        channels["IR"] = packet.getPpgChannelValue(Ppg.IR) > 0.5
-        channels["RED"] = packet.getPpgChannelValue(Ppg.RED) > 0.5
-        channels["AMBIENT"] = packet.getPpgChannelValue(Ppg.AMBIENT) > 0.5
+        // For IS_PPG_GOOD packets, use generic values() list (index order: IR, RED, AMBIENT)
+        val vals = try { packet.values() } catch (_: Throwable) { arrayListOf<Double>() }
+        val ir = if (vals.size > 0) vals[0] else 0.0
+        val red = if (vals.size > 1) vals[1] else 0.0
+        val ambient = if (vals.size > 2) vals[2] else 0.0
+        val channels = linkedMapOf<String, Boolean>(
+            "IR" to (ir > 0.5),
+            "RED" to (red > 0.5),
+            "AMBIENT" to (ambient > 0.5)
+        )
         return mapOf(
             "timestamp" to packet.timestamp(),
             "channels" to channels
@@ -141,14 +146,9 @@ object DataListenerFactory {
      * Provides single boolean for heart rate signal quality.
      */
     private fun buildHeartQualityPayload(packet: MuseDataPacket): Map<String, Any> {
-        // Heart quality is typically a single value - use the first available channel
-        // or derive from PPG channels if needed
-        val isHeartSignalGood = try {
-            packet.getPpgChannelValue(Ppg.IR) > 0.5
-        } catch (_: Throwable) {
-            // Fallback: if we can't get PPG value, assume good
-            true
-        }
+        // For IS_HEART_GOOD packets, use first value in values() as boolean-like quality
+        val vals = try { packet.values() } catch (_: Throwable) { arrayListOf<Double>() }
+        val isHeartSignalGood = if (vals.isNotEmpty()) vals[0] > 0.5 else true
         return mapOf(
             "timestamp" to packet.timestamp(),
             "isHeartSignalGood" to isHeartSignalGood

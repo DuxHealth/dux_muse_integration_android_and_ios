@@ -901,6 +901,10 @@ class _MyHomePageState extends State<MyHomePage> {
             _handleOperationError(safeEvent);
             break;
             
+          case 'dataPacket':
+            // Signal/quality data is handled by stream APIs; ignore here to avoid log spam
+            break;
+            
           default:
             _log.warn('Unknown event type: $eventType');
         }
