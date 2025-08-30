@@ -44,6 +44,9 @@ class MuseService(
     
     // Connection timeout tracking per device
     private val connectionTimeouts = mutableMapOf<String, java.util.Timer>()
+    
+    // Track app-initiated disconnections to distinguish from unexpected disconnections
+    private val appInitiatedDisconnections = mutableSetOf<String>()
 
     fun initialize(): Boolean {
         return try {
@@ -133,7 +136,11 @@ class MuseService(
         return try {
             val ids = if (deviceId == null) deviceRegistry.keys().toList() else listOf(deviceId)
             if (ids.isEmpty()) return false
-            ids.forEach { id -> cleanupDevice(id) }
+            ids.forEach { id -> 
+                // Mark as app-initiated disconnection
+                appInitiatedDisconnections.add(id)
+                cleanupDevice(id) 
+            }
             true
         } catch (e: Exception) {
             MuseLogger.e("Failed to disconnect device(s)", TAG, e)
@@ -280,6 +287,23 @@ class MuseService(
                             if (m.connectionState == com.choosemuse.libmuse.ConnectionState.CONNECTED) {
                                 cancelConnectionTimeout(deviceId)
                             }
+                            
+                            // Detect unexpected disconnections
+                            if (m.connectionState == com.choosemuse.libmuse.ConnectionState.DISCONNECTED && 
+                                !appInitiatedDisconnections.contains(deviceId)) {
+                                
+                                // Emit CONNECTION_ERROR for unexpected disconnection
+                                emitter.emit(Constants.EventTypes.CONNECTION_ERROR, mapOf(
+                                    Constants.ErrorPayload.CODE to Constants.ErrorCodes.CONNECT_FAILURE,
+                                    Constants.ErrorPayload.MESSAGE to "Unexpected disconnection from device $deviceId",
+                                    Constants.ErrorPayload.OPERATION to Constants.Operations.CONNECT_OPERATION,
+                                    Constants.ErrorPayload.DEVICE_ID to deviceId,
+                                    Constants.ErrorPayload.DETAILS to "Device disconnected unexpectedly",
+                                    Constants.ErrorPayload.TIMESTAMP to System.currentTimeMillis()
+                                ))
+                                
+                                MuseLogger.w("Unexpected disconnection detected for device $deviceId", TAG)
+                            }
                         }
                     } catch (e: Exception) {
                         MuseLogger.e("Error processing connection packet for $deviceId", TAG, e)
@@ -378,6 +402,9 @@ class MuseService(
                     "firmwareVersion" to Constants.Defaults.UNKNOWN
                 ))
             }
+            
+            // Clean up tracking sets
+            appInitiatedDisconnections.remove(deviceId)
         } catch (e: Exception) {
             MuseLogger.e("Error cleaning up device $deviceId", TAG, e)
         }
