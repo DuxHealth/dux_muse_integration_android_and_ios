@@ -527,6 +527,112 @@ class MuseService(
             emptyList()
         }
     }
+
+    /**
+     * Get device model from Muse configuration
+     */
+    fun getModel(deviceId: String?): String? {
+        return try {
+            // Step 1: Early null check
+            if (deviceId == null) {
+                MuseLogger.w("Device ID is null in getModel", TAG)
+                return null
+            }            
+            // Step 2: At this point, Kotlin knows deviceId is NOT null
+            val muse = deviceRegistry.get(deviceId)  // deviceId is now treated as String, not String?
+            muse?.museConfiguration?.model?.toString()
+        } catch (e: Exception) {
+            MuseLogger.e("Error getting model for device $deviceId", TAG, e)
+            null
+        }
+    }
+
+    /**
+     * Get current preset for a device
+     */
+    fun getCurrentPreset(deviceId: String?): String? {
+        return try {
+            if (deviceId == null) {
+                MuseLogger.w("Device ID is null in getCurrentPreset", TAG)
+                return null
+            }
+            
+            val muse = deviceRegistry.get(deviceId)
+            muse?.museConfiguration?.preset?.name
+        } catch (e: Exception) {
+            MuseLogger.e("Error getting current preset for device $deviceId", TAG, e)
+            null
+        }
+    }
+
+    /**
+     * Get supported presets for a device based on its model
+     */
+    fun getSupportedPresets(deviceId: String?): List<Map<String, Any>> {
+        return try {
+            if (deviceId == null) {
+                MuseLogger.w("Device ID is null in getSupportedPresets", TAG)
+                return emptyList()
+            }
+            
+            val model = getModel(deviceId)
+            if (model == null) {
+                MuseLogger.w("Could not determine model for device $deviceId", TAG)
+                return emptyList()
+            }
+            
+            val presets = com.example.muse_app.config.PresetsConfig.getPresetsForModel(model)
+            presets.map { preset ->
+                mapOf(
+                    "name" to preset.name,
+                    "description" to preset.description,
+                    "supportsEeg" to preset.supportsEeg,
+                    "supportsPpg" to preset.supportsPpg,
+                    "supportsOptics" to preset.supportsOptics,
+                    "supportsThermistor" to preset.supportsThermistor
+                )
+            }
+        } catch (e: Exception) {
+            MuseLogger.e("Error getting supported presets for device $deviceId", TAG, e)
+            emptyList()
+        }
+    }
+
+    /**
+     * Set preset for a device
+     */
+    fun setPreset(deviceId: String?, presetName: String?): Boolean {
+        return try {     
+            if (deviceId == null) {
+                MuseLogger.w("Device ID is null in setPreset", TAG)
+                return false
+            }
+
+            if (presetName == null) {
+                MuseLogger.w("Preset name is null for device $deviceId", TAG)
+                return false
+            }
+            
+            val muse = deviceRegistry.get(deviceId)
+            if (muse == null) {
+                MuseLogger.w("Device not found: $deviceId", TAG)
+                return false
+            }
+            
+            val presetInfo = com.example.muse_app.config.PresetsConfig.getPresetInfoByName(presetName)
+            if (presetInfo == null) {
+                MuseLogger.w("Preset not found: $presetName", TAG)
+                return false
+            }
+            
+            muse.setPreset(presetInfo.preset)
+            MuseLogger.d("Successfully set preset $presetName for device $deviceId", TAG)
+            true
+        } catch (e: Exception) {
+            MuseLogger.e("Error setting preset $presetName for device $deviceId", TAG, e)
+            false
+        }
+    }
 }
 
 

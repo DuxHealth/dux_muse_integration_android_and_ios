@@ -34,6 +34,10 @@ class FlutterBridge(
         fun stopFnir(deviceId: String?, result: MethodChannel.Result)
         fun getDeviceInfo(deviceId: String?, result: MethodChannel.Result)
         fun getAllDeviceInfo(result: MethodChannel.Result)
+        // Preset management
+        fun getSupportedPresets(deviceId: String?, result: MethodChannel.Result)
+        fun getCurrentPreset(deviceId: String?, result: MethodChannel.Result)
+        fun setPreset(deviceId: String?, presetName: String?, result: MethodChannel.Result)
     }
 
     private var methodChannel: MethodChannel? = null
@@ -118,6 +122,22 @@ class FlutterBridge(
                         Constants.Methods.GET_ALL_DEVICE_INFO -> {
                             MuseLogger.d("Calling getAllDeviceInfo", TAG)
                             callbacks.getAllDeviceInfo(result)
+                        }
+                        Constants.Methods.GET_SUPPORTED_PRESETS -> {
+                            val deviceId = call.argument<String>("deviceId")
+                            MuseLogger.d("Calling getSupportedPresets with ID: $deviceId", TAG)
+                            callbacks.getSupportedPresets(deviceId, result)
+                        }
+                        Constants.Methods.GET_CURRENT_PRESET -> {
+                            val deviceId = call.argument<String>("deviceId")
+                            MuseLogger.d("Calling getCurrentPreset with ID: $deviceId", TAG)
+                            callbacks.getCurrentPreset(deviceId, result)
+                        }
+                        Constants.Methods.SET_PRESET -> {
+                            val deviceId = call.argument<String>("deviceId")
+                            val presetName = call.argument<String>("presetName")
+                            MuseLogger.d("Calling setPreset with ID: $deviceId, preset: $presetName", TAG)
+                            callbacks.setPreset(deviceId, presetName, result)
                         }
                         else -> {
                             MuseLogger.w("Method not implemented: ${call.method}", TAG)

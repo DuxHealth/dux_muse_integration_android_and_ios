@@ -280,6 +280,65 @@ class MainActivity : FlutterActivity() {
                         result.error(Constants.ErrorCodes.DEVICE_INFO_ERROR, "Failed to get all device info", e.message)
                     }
                 }
+                
+                // Preset management callbacks
+                override fun getSupportedPresets(deviceId: String?, result: MethodChannel.Result) {
+                    try {
+                        if (!isSdkInitialized) {
+                            result.error(Constants.ErrorCodes.SDK_NOT_INITIALIZED, "Muse SDK not initialized", null)
+                            return
+                        }
+                        
+                        val supportedPresets = museService.getSupportedPresets(deviceId)
+                        result.success(supportedPresets)
+                    } catch (e: Exception) {
+                        MuseLogger.e("Error getting supported presets for device $deviceId", TAG, e)
+                        result.error(Constants.ErrorCodes.DEVICE_INFO_ERROR, "Failed to get supported presets", e.message)
+                    }
+                }
+                
+                override fun getCurrentPreset(deviceId: String?, result: MethodChannel.Result) {
+                    try {
+                        if (!isSdkInitialized) {
+                            result.error(Constants.ErrorCodes.SDK_NOT_INITIALIZED, "Muse SDK not initialized", null)
+                            return
+                        }
+                        
+                        val currentPreset = museService.getCurrentPreset(deviceId)
+                        if (currentPreset != null) {
+                            result.success(currentPreset)
+                        } else {
+                            result.error(Constants.ErrorCodes.DEVICE_NOT_FOUND, "Device not found or no preset set", null)
+                        }
+                    } catch (e: Exception) {
+                        MuseLogger.e("Error getting current preset for device $deviceId", TAG, e)
+                        result.error(Constants.ErrorCodes.DEVICE_INFO_ERROR, "Failed to get current preset", e.message)
+                    }
+                }
+                
+                override fun setPreset(deviceId: String?, presetName: String?, result: MethodChannel.Result) {
+                    try {
+                        if (!isSdkInitialized) {
+                            result.error(Constants.ErrorCodes.SDK_NOT_INITIALIZED, "Muse SDK not initialized", null)
+                            return
+                        }
+                        
+                        if (presetName == null) {
+                            result.error(Constants.ErrorCodes.INVALID_ARGUMENT, "Preset name is required", null)
+                            return
+                        }
+                        
+                        val success = museService.setPreset(deviceId, presetName)
+                        if (success) {
+                            result.success(true)
+                        } else {
+                            result.error(Constants.ErrorCodes.DEVICE_ERROR_GENERIC, "Failed to set preset $presetName", null)
+                        }
+                    } catch (e: Exception) {
+                        MuseLogger.e("Error setting preset $presetName for device $deviceId", TAG, e)
+                        result.error(Constants.ErrorCodes.DEVICE_ERROR_GENERIC, "Failed to set preset", e.message)
+                    }
+                }
             }
         )
         bridge.bind()

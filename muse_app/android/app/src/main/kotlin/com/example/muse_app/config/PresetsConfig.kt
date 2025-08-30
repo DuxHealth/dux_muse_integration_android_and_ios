@@ -24,9 +24,14 @@ object PresetsConfig {
     /**
      * Get all available presets for a specific device model.
      * @param model The device model (e.g., "MU_05", "MS_03")
-     * @return List of PresetInfo objects for the model
+     * @return List of PresetInfo objects for the model, empty list if model is null
      */
-    fun getPresetsForModel(model: String): List<PresetInfo> {
+    fun getPresetsForModel(model: String?): List<PresetInfo> {
+        if (model == null) {
+            android.util.Log.e("PresetsConfig", "getPresetsForModel called with null model parameter")
+            return emptyList()
+        }
+        
         return when (model.uppercase()) {
             "MU_05" -> getMu05Presets()
             "MS_03" -> getMs03Presets()
@@ -37,9 +42,14 @@ object PresetsConfig {
     /**
      * Get preset information by preset name.
      * @param name The preset name
-     * @return PresetInfo object or null if not found
+     * @return PresetInfo object or null if not found or if name is null
      */
-    fun getPresetInfoByName(name: String): PresetInfo? {
+    fun getPresetInfoByName(name: String?): PresetInfo? {
+        if (name == null) {
+            android.util.Log.e("PresetsConfig", "getPresetInfoByName called with null name parameter")
+            return null
+        }
+        
         return allPresets.find { it.name == name }
     }
     
