@@ -10,6 +10,43 @@ import '../models/device_info.dart';
 import '../models/muse_error_event.dart';
 import '../services/logging_service.dart';
 import '../services/connection_retry_manager.dart';
+import 'optics_quality.dart';
+
+/// Information about a Muse preset including its signal capabilities.
+class PresetOption {
+  final String name;
+  final String description;
+  final bool supportsEeg;
+  final bool supportsPpg;
+  final bool supportsOptics;
+  final bool supportsThermistor;
+
+  const PresetOption({
+    required this.name,
+    required this.description,
+    required this.supportsEeg,
+    required this.supportsPpg,
+    required this.supportsOptics,
+    required this.supportsThermistor,
+  });
+
+  /// Create PresetOption from a map returned by the native side.
+  factory PresetOption.fromMap(Map<String, dynamic> map) {
+    return PresetOption(
+      name: map['name'] as String? ?? '',
+      description: map['description'] as String? ?? '',
+      supportsEeg: map['supportsEeg'] as bool? ?? false,
+      supportsPpg: map['supportsPpg'] as bool? ?? false,
+      supportsOptics: map['supportsOptics'] as bool? ?? false,
+      supportsThermistor: map['supportsThermistor'] as bool? ?? false,
+    );
+  }
+
+  @override
+  String toString() {
+    return 'PresetOption(name: $name, description: $description, supportsEeg: $supportsEeg, supportsPpg: $supportsPpg, supportsOptics: $supportsOptics, supportsThermistor: $supportsThermistor)';
+  }
+}
 
 class MusePlatformChannel {
   // Channel names - must match native side
@@ -23,6 +60,9 @@ class MusePlatformChannel {
   final ConnectionRetryManager _retryManager = ConnectionRetryManager();
   // Expose attempts stream for UI
   Stream<ConnectionRetryAttempt> get retryAttemptsStream => _retryManager.attemptsStream;
+
+  // Derived optics quality service for fNIRS quality metrics
+  final OpticsQualityService _opticsQualityService = OpticsQualityService();
 
   // Singleton pattern for easy access
   static final MusePlatformChannel _instance = MusePlatformChannel._internal();
@@ -171,6 +211,141 @@ class MusePlatformChannel {
   Future<bool> stopPpg([String? deviceId]) => _invokeSignalControl('stopPpg', deviceId);
   Future<bool> startFnir([String? deviceId]) => _invokeSignalControl('startFnir', deviceId);
   Future<bool> stopFnir([String? deviceId]) => _invokeSignalControl('stopFnir', deviceId);
+
+  // --- Quality measurement controls ---
+  /// Start EEG quality measurement for specified device.
+  /// @param deviceId Optional device ID. If null, applies to all connected devices.
+  /// @return true if successful, false otherwise
+  Future<bool> startEegQuality([String? deviceId]) => _invokeSignalControl('startEegQuality', deviceId);
+  
+  /// Stop EEG quality measurement for specified device.
+  /// @param deviceId Optional device ID. If null, applies to all connected devices.
+  /// @return true if successful, false otherwise
+  Future<bool> stopEegQuality([String? deviceId]) => _invokeSignalControl('stopEegQuality', deviceId);
+  
+  /// Start PPG quality measurement for specified device.
+  /// @param deviceId Optional device ID. If null, applies to all connected devices.
+  /// @return true if successful, false otherwise
+  Future<bool> startPpgQuality([String? deviceId]) => _invokeSignalControl('startPpgQuality', deviceId);
+  
+  /// Stop PPG quality measurement for specified device.
+  /// @param deviceId Optional device ID. If null, applies to all connected devices.
+  /// @return true if successful, false otherwise
+  Future<bool> stopPpgQuality([String? deviceId]) => _invokeSignalControl('stopPpgQuality', deviceId);
+  
+  /// Start fNIRS quality measurement for specified device.
+  /// Note: Currently backed by artifacts detection (headband fit, blink, jaw clench).
+  /// @param deviceId Optional device ID. If null, applies to all connected devices.
+  /// @return true if successful, false otherwise
+  Future<bool> startFnirQuality([String? deviceId]) => _invokeSignalControl('startFnirQuality', deviceId);
+  
+  /// Stop fNIRS quality measurement for specified device.
+  /// @param deviceId Optional device ID. If null, applies to all connected devices.
+  /// @return true if successful, false otherwise
+  Future<bool> stopFnirQuality([String? deviceId]) => _invokeSignalControl('stopFnirQuality', deviceId);
+  
+  /// Start artifacts detection for specified device.
+  /// @param deviceId Optional device ID. If null, applies to all connected devices.
+  /// @return true if successful, false otherwise
+  Future<bool> startArtifacts([String? deviceId]) => _invokeSignalControl('startArtifacts', deviceId);
+  
+  /// Stop artifacts detection for specified device.
+  /// @param deviceId Optional device ID. If null, applies to all connected devices.
+  /// @return true if successful, false otherwise
+  Future<bool> stopArtifacts([String? deviceId]) => _invokeSignalControl('stopArtifacts', deviceId);
+
+  // --- Derived optics quality controls ---
+  /// Enable derived fNIRS quality metrics based on OPTICS signal analysis.
+  /// This is an optional enhancement that provides quality scores based on signal characteristics.
+  /// @param deviceId Optional device ID. If null, applies to all connected devices.
+  /// @return true if successful, false otherwise
+  Future<bool> enableDerivedOpticsQuality([String? deviceId]) async {
+    if (deviceId != null) {
+      // Enable for specific device
+      _opticsQualityService.enableDerivedQuality = true;
+      return true;
+    } else {
+      // Enable for all devices
+      _opticsQualityService.enableDerivedQuality = true;
+      return true;
+    }
+  }
+
+  /// Disable derived fNIRS quality metrics.
+  /// @param deviceId Optional device ID. If null, applies to all connected devices.
+  /// @return true if successful, false otherwise
+  Future<bool> disableDerivedOpticsQuality([String? deviceId]) async {
+    if (deviceId != null) {
+      // Clear data for specific device
+      _opticsQualityService.clearDeviceData(deviceId);
+      return true;
+    } else {
+      // Disable completely
+      _opticsQualityService.enableDerivedQuality = false;
+      return true;
+    }
+  }
+
+  // --- Preset management ---
+  /// Get supported presets for a device based on its model.
+  /// @param deviceId The device ID to get presets for
+  /// @return List of PresetOption objects or empty list if error occurred
+  Future<List<PresetOption>> getSupportedPresets(String deviceId) async {
+    try {
+      final List<dynamic> result = await _methodChannel.invokeMethod('getSupportedPresets', {'deviceId': deviceId});
+      
+      if (result is List) {
+        return result.map((item) {
+          if (item is Map) {
+            return PresetOption.fromMap(Map<String, dynamic>.from(item));
+          }
+          return null;
+        }).whereType<PresetOption>().toList();
+      }
+      
+      _log.error('getSupportedPresets returned unexpected type: ${result.runtimeType}');
+      return [];
+    } on PlatformException catch (e) {
+      _log.error('Error getting supported presets for device $deviceId: ${e.message}');
+      return [];
+    }
+  }
+
+  /// Get current preset for a device.
+  /// @param deviceId The device ID to get current preset for
+  /// @return Current preset name or null if error occurred
+  Future<String?> getCurrentPreset(String deviceId) async {
+    try {
+      final dynamic result = await _methodChannel.invokeMethod('getCurrentPreset', {'deviceId': deviceId});
+      
+      if (result is String) {
+        return result;
+      }
+      
+      _log.error('getCurrentPreset returned unexpected type: ${result.runtimeType}');
+      return null;
+    } on PlatformException catch (e) {
+      _log.error('Error getting current preset for device $deviceId: ${e.message}');
+      return null;
+    }
+  }
+
+  /// Set preset for a device.
+  /// @param deviceId The device ID to set preset for
+  /// @param presetName The name of the preset to set
+  /// @return true if successful, false otherwise
+  Future<bool> setPreset(String deviceId, String presetName) async {
+    try {
+      final bool result = await _methodChannel.invokeMethod('setPreset', {
+        'deviceId': deviceId,
+        'presetName': presetName,
+      });
+      return result;
+    } on PlatformException catch (e) {
+      _log.error('Error setting preset $presetName for device $deviceId: ${e.message}');
+      return false;
+    }
+  }
 
   Future<bool> _invokeSignalControl(String method, [String? deviceId]) async {
     try {
@@ -379,6 +554,45 @@ class MusePlatformChannel {
   /// { deviceId, type: 'OPTICS', payload: { timestamp, channels: {...} }, timestamp }
   Stream<Map<String, dynamic>> get fnirStream => _signalEventsOf('OPTICS');
 
+  /// Internal method to feed OPTICS data to derived quality service
+  /// This is called when the fnirStream is actually subscribed to
+  void _setupOpticsQualityProcessing() {
+    _signalEventsOf('OPTICS').listen((opticsData) {
+      _opticsQualityService.processOpticsData(opticsData);
+    });
+  }
+
+  // --- Quality measurement streams ---
+  /// Emits EEG quality data packets. Shape:
+  /// { deviceId, type: 'IS_GOOD', payload: { timestamp, channels: { EEG1: bool, EEG2: bool, EEG3: bool, EEG4: bool } }, timestamp }
+  /// Boolean values indicate good electrode contact (>0.5 threshold)
+  Stream<Map<String, dynamic>> get eegQualityStream => _signalEventsOf('IS_GOOD');
+  
+  /// Emits PPG quality data packets. Shape:
+  /// { deviceId, type: 'IS_PPG_GOOD', payload: { timestamp, channels: { IR: bool, RED: bool, AMBIENT: bool } }, timestamp }
+  /// Boolean values indicate good PPG signal quality (>0.5 threshold)
+  Stream<Map<String, dynamic>> get ppgQualityStream => _signalEventsOf('IS_PPG_GOOD');
+  
+  /// Emits heart rate quality data packets. Shape:
+  /// { deviceId, type: 'IS_HEART_GOOD', payload: { timestamp, isHeartSignalGood: bool }, timestamp }
+  /// Boolean value indicates good heart rate signal quality
+  Stream<Map<String, dynamic>> get heartQualityStream => _signalEventsOf('IS_HEART_GOOD');
+  
+  /// Emits artifacts detection data packets. Shape:
+  /// { deviceId, type: 'ARTIFACTS', payload: { timestamp, headbandOn: bool, blink: bool, jawClench: bool }, timestamp }
+  /// Boolean values indicate detection of various artifacts
+  Stream<Map<String, dynamic>> get artifactsStream => _signalEventsOf('ARTIFACTS');
+  
+  /// Emits fNIRS quality data packets. Currently aliased to artifacts stream.
+  /// Shape: Same as artifactsStream
+  /// Note: Future enhancement may provide separate fNIRS-specific quality metrics
+  Stream<Map<String, dynamic>> get fnirQualityStream => artifactsStream;
+
+  /// Emits derived fNIRS quality metrics based on OPTICS signal analysis.
+  /// Shape: { deviceId, channels: { OPTICS1: {qualityScore: 0..1, reason: 'saturation|noise|ok'} ... }, overallQualityScore, timestamp }
+  /// Note: This is an optional enhancement that requires enableDerivedOpticsQuality() to be called
+  Stream<OpticsQualityAssessment> get derivedOpticsQualityStream => _opticsQualityService.derivedQualityStream;
+
   // Per-device filtered streams
   Stream<Map<String, dynamic>> eegStreamFor(String deviceId) {
     return _dataPacketEvents.where((data) =>
@@ -394,6 +608,45 @@ class MusePlatformChannel {
     return _dataPacketEvents.where((data) =>
       data['deviceId'] == deviceId && data['type'] == 'OPTICS');
   }
+
+  // Per-device filtered quality streams
+  /// Emits EEG quality data packets for a specific device. Shape:
+  /// { deviceId, type: 'IS_GOOD', payload: { timestamp, channels: { EEG1: bool, EEG2: bool, EEG3: bool, EEG4: bool } }, timestamp }
+  Stream<Map<String, dynamic>> eegQualityStreamFor(String deviceId) {
+    return _dataPacketEvents.where((data) =>
+      data['deviceId'] == deviceId && data['type'] == 'IS_GOOD');
+  }
+
+  /// Emits PPG quality data packets for a specific device. Shape:
+  /// { deviceId, type: 'IS_PPG_GOOD', payload: { timestamp, channels: { IR: bool, RED: bool, AMBIENT: bool } }, timestamp }
+  Stream<Map<String, dynamic>> ppgQualityStreamFor(String deviceId) {
+    return _dataPacketEvents.where((data) =>
+      data['deviceId'] == deviceId && data['type'] == 'IS_PPG_GOOD');
+  }
+
+  /// Emits heart rate quality data packets for a specific device. Shape:
+  /// { deviceId, type: 'IS_HEART_GOOD', payload: { timestamp, isHeartSignalGood: bool }, timestamp }
+  Stream<Map<String, dynamic>> heartQualityStreamFor(String deviceId) {
+    return _dataPacketEvents.where((data) =>
+      data['deviceId'] == deviceId && data['type'] == 'IS_HEART_GOOD');
+  }
+
+  /// Emits artifacts detection data packets for a specific device. Shape:
+  /// { deviceId, type: 'ARTIFACTS', payload: { timestamp, headbandOn: bool, blink: bool, jawClench: bool }, timestamp }
+  Stream<Map<String, dynamic>> artifactsStreamFor(String deviceId) {
+    return _dataPacketEvents.where((data) =>
+      data['deviceId'] == deviceId && data['type'] == 'ARTIFACTS');
+  }
+
+  /// Emits fNIRS quality data packets for a specific device. Currently aliased to artifacts stream.
+  /// Shape: Same as artifactsStreamFor
+  Stream<Map<String, dynamic>> fnirQualityStreamFor(String deviceId) => artifactsStreamFor(deviceId);
+
+  /// Emits derived fNIRS quality metrics for a specific device based on OPTICS signal analysis.
+  /// Shape: { deviceId, channels: { OPTICS1: {qualityScore: 0..1, reason: 'saturation|noise|ok'} ... }, overallQualityScore, timestamp }
+  /// Note: This is an optional enhancement that requires enableDerivedOpticsQuality() to be called
+  Stream<OpticsQualityAssessment> derivedOpticsQualityStreamFor(String deviceId) => 
+      _opticsQualityService.derivedQualityStreamFor(deviceId);
 
   // Auto-reconnect management
   void startAutoReconnect(String deviceId, {RetryConfig? config}) {

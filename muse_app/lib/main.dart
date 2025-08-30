@@ -4,7 +4,6 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart'; // Add this import
 import 'dart:async';
 import 'services/muse_platform_channel.dart';
 import 'services/logging_service.dart';
@@ -99,6 +98,109 @@ class _MyHomePageState extends State<MyHomePage> {
 
   void _ensureDeviceSignalState(String deviceId) {
     _deviceSignals.putIfAbsent(deviceId, () => _DeviceSignalState(deviceId: deviceId));
+    
+    // Fetch preset information for connected devices
+    final device = _devices.firstWhere((d) => d.id == deviceId, orElse: () => throw StateError('Device not found'));
+    if (device.connectionState == 'CONNECTED') {
+      _fetchPresetInfo(deviceId);
+    }
+  }
+  
+  /// Fetch preset information for a device
+  Future<void> _fetchPresetInfo(String deviceId) async {
+    final state = _deviceSignals[deviceId];
+    if (state == null) return;
+    
+    try {
+      // Fetch available presets and current preset in parallel
+      final results = await Future.wait([
+        _museChannel.getSupportedPresets(deviceId),
+        _museChannel.getCurrentPreset(deviceId),
+      ]);
+      
+      if (mounted) {
+        setState(() {
+          state.availablePresets = results[0] as List<PresetOption>;
+          state.currentPreset = results[1] as String?;
+          state.updateSignalSupport(state.availablePresets.firstWhere(
+            (preset) => preset.name == state.currentPreset,
+            orElse: () => PresetOption.fromMap({}),
+          ));
+        });
+      }
+    } catch (e) {
+      _log.error('Failed to fetch preset info for device $deviceId: $e');
+    }
+  }
+  
+  /// Set preset for a device
+  Future<void> _setPreset(String deviceId, String presetName) async {
+    final state = _deviceSignals[deviceId];
+    if (state == null) return;
+    
+    final previousPreset = state.currentPreset;
+    
+    // Optimistically update UI
+    setState(() {
+      state.isApplyingPreset = true;
+    });
+    
+    try {
+      final success = await _museChannel.setPreset(deviceId, presetName);
+      
+      if (mounted) {
+        if (success) {
+          setState(() {
+            state.currentPreset = presetName;
+            state.isApplyingPreset = false;
+            state.updateSignalSupport(state.availablePresets.firstWhere(
+              (preset) => preset.name == state.currentPreset,
+              orElse: () => PresetOption.fromMap({}),
+            ));
+          });
+          
+          // Automatically stop signals that are no longer supported
+          final newPreset = state.availablePresets.firstWhere(
+            (preset) => preset.name == presetName,
+            orElse: () => PresetOption.fromMap({}),
+          );
+          await _stopUnsupportedSignals(deviceId, newPreset);
+          
+          // Optionally refresh current preset from device
+          _fetchPresetInfo(deviceId);
+        } else {
+          // Revert on failure
+          setState(() {
+            state.currentPreset = previousPreset;
+            state.isApplyingPreset = false;
+          });
+          
+          // Show error message
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Failed to set preset: $presetName'),
+                backgroundColor: Colors.red,
+              ),
+            );
+          }
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          state.currentPreset = previousPreset;
+          state.isApplyingPreset = false;
+        });
+        
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error setting preset: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
   }
 
   void _ensureDeviceSubscriptions(String deviceId) {
@@ -117,6 +219,24 @@ class _MyHomePageState extends State<MyHomePage> {
       state.fnirCount++;
       setState(() {});
     });
+    
+    // Quality measurement stream subscriptions
+    state.eegQualitySub ??= _museChannel.eegQualityStreamFor(deviceId).listen((data) {
+      state.eegQualityCount++;
+      setState(() {});
+    });
+    state.ppgQualitySub ??= _museChannel.ppgQualityStreamFor(deviceId).listen((data) {
+      state.ppgQualityCount++;
+      setState(() {});
+    });
+    state.heartQualitySub ??= _museChannel.heartQualityStreamFor(deviceId).listen((data) {
+      state.heartQualityCount++;
+      setState(() {});
+    });
+    state.artifactsSub ??= _museChannel.artifactsStreamFor(deviceId).listen((data) {
+      state.artifactsCount++;
+      setState(() {});
+    });
   }
 
   /// Toggle the expansion state of a device to show/hide comprehensive details
@@ -124,6 +244,11 @@ class _MyHomePageState extends State<MyHomePage> {
     setState(() {
       _expandedDevices[deviceId] = !(_expandedDevices[deviceId] ?? false);
     });
+    
+    // Fetch preset info when expanding device details
+    if (_expandedDevices[deviceId] ?? false) {
+      _fetchPresetInfo(deviceId);
+    }
   }
 
   void _teardownDeviceSubscriptions(String deviceId) {
@@ -135,6 +260,16 @@ class _MyHomePageState extends State<MyHomePage> {
     state.eegSub = null;
     state.ppgSub = null;
     state.fnirSub = null;
+    
+    // Cancel quality measurement stream subscriptions
+    state.eegQualitySub?.cancel();
+    state.ppgQualitySub?.cancel();
+    state.heartQualitySub?.cancel();
+    state.artifactsSub?.cancel();
+    state.eegQualitySub = null;
+    state.ppgQualitySub = null;
+    state.heartQualitySub = null;
+    state.artifactsSub = null;
   }
 
   /// Build the comprehensive device details widget
@@ -153,7 +288,7 @@ class _MyHomePageState extends State<MyHomePage> {
         
         if (snapshot.hasData && snapshot.data != null) {
           final deviceInfo = snapshot.data!;
-          return _buildComprehensiveDeviceInfo(deviceInfo);
+          return _buildComprehensiveDeviceInfo(deviceInfo, device.id);
         }
         
         return const Padding(
@@ -165,7 +300,7 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   /// Build the comprehensive device information display
-  Widget _buildComprehensiveDeviceInfo(DeviceInfo deviceInfo) {
+  Widget _buildComprehensiveDeviceInfo(DeviceInfo deviceInfo, String deviceId) {
     return Padding(
       padding: const EdgeInsets.all(16.0),
       child: Column(
@@ -185,6 +320,7 @@ class _MyHomePageState extends State<MyHomePage> {
             _buildInfoRow('Sampling Rate', '${deviceInfo.samplingFrequencyHz?.toStringAsFixed(0)} Hz'),
             _buildInfoRow('Gain', deviceInfo.gain?.toStringAsFixed(2) ?? 'Unknown'),
           ]),
+          _buildPresetSection(deviceId),
           _buildInfoSection('Battery', [
             _buildBatteryIndicator(deviceInfo.batteryPercent),
           ]),
@@ -297,10 +433,10 @@ class _MyHomePageState extends State<MyHomePage> {
       padding: const EdgeInsets.symmetric(vertical: 4.0),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 120,
-            child: Text(
+                  children: [
+            SizedBox(
+              width: 120,
+              child: Text(
               'Channels',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 fontWeight: FontWeight.w500,
@@ -324,6 +460,266 @@ class _MyHomePageState extends State<MyHomePage> {
         ],
       ),
     );
+  }
+
+  /// Build a preset selection section
+  Widget _buildPresetSection(String deviceId) {
+    final state = _deviceSignals[deviceId];
+    if (state == null) return const SizedBox.shrink();
+    
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 16.0, bottom: 8.0),
+          child: Text(
+            'Preset Configuration',
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (state.availablePresets.isNotEmpty) ...[
+                DropdownButtonFormField<PresetOption>(
+                  initialValue: state.availablePresets.firstWhere(
+                    (preset) => preset.name == state.currentPreset,
+                    orElse: () => state.availablePresets.first,
+                  ),
+                  decoration: const InputDecoration(
+                    border: OutlineInputBorder(),
+                    contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  ),
+                  menuMaxHeight: 440,
+                  isExpanded: true,
+                  selectedItemBuilder: (context) {
+                    return state.availablePresets.map((preset) {
+                      return Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          preset.name,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      );
+                    }).toList();
+                  },
+                  items: state.availablePresets.map((preset) {
+                    return DropdownMenuItem<PresetOption>(
+                      value: preset,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10.0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              preset.name,
+                              style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              preset.description,
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: Colors.grey[600],
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                  onChanged: state.isApplyingPreset ? null : (PresetOption? newPreset) {
+                    if (newPreset != null && newPreset.name != state.currentPreset) {
+                      _setPreset(deviceId, newPreset.name);
+                    }
+                  },
+                ),
+                const SizedBox(height: 8),
+                // Signal support badges
+                Wrap(
+                  spacing: 8.0,
+                  runSpacing: 4.0,
+                  children: [
+                    if (state.currentPreset != null) ...[
+                      _buildSignalBadge('EEG', state.isSignalSupported('eeg')),
+                      _buildSignalBadge('PPG', state.isSignalSupported('ppg')),
+                      _buildSignalBadge('OPT', state.isSignalSupported('optics')),
+                      _buildSignalBadge('THERM', state.isSignalSupported('thermistor')),
+                    ],
+                  ],
+                ),
+              ] else ...[
+                Text(
+                  'Loading presets...',
+                  style: TextStyle(
+                    color: Colors.grey[600],
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+              ],
+              if (state.isApplyingPreset) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Applying preset...',
+                      style: TextStyle(
+                        color: Colors.grey[600],
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+        const Divider(),
+      ],
+    );
+  }
+
+  /// Build a signal support badge
+  Widget _buildSignalBadge(String label, bool isSupported) {
+    return Chip(
+      label: Text(
+        label,
+        style: TextStyle(
+          fontSize: 10,
+          color: isSupported ? Colors.white : Colors.grey[400],
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+      backgroundColor: isSupported ? Colors.green : Colors.grey[300],
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    );
+  }
+
+  /// Show a tooltip message for disabled signal buttons
+  void _showDisabledSignalTooltip(BuildContext context, String signalType, String? currentPreset) {
+    final presetName = currentPreset ?? "None";
+    final message = '$signalType not supported by current preset: $presetName';
+    
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        duration: const Duration(seconds: 3),
+        backgroundColor: Colors.orange[700],
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+    );
+  }
+
+  /// Validate if a signal can be started for a device based on current preset
+  bool _canStartSignal(String deviceId, String signalType) {
+    final state = _deviceSignals[deviceId];
+    if (state == null) return false;
+    
+    return state.isSignalSupported(signalType);
+  }
+
+  /// Show error message when trying to start an unsupported signal
+  void _showUnsupportedSignalError(BuildContext context, String signalType, String? currentPreset) {
+    final presetName = currentPreset ?? "None";
+    final message = 'Cannot start $signalType: not supported by current preset ($presetName)';
+    
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        duration: const Duration(seconds: 3),
+        backgroundColor: Colors.red[700],
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+    );
+  }
+
+  /// Automatically stop signals that are no longer supported by the current preset
+  Future<void> _stopUnsupportedSignals(String deviceId, PresetOption newPreset) async {
+    final state = _deviceSignals[deviceId];
+    if (state == null) return;
+
+    try {
+      _log.info('Checking for unsupported signals after preset change to ${newPreset.name} for device $deviceId');
+      
+      // Stop EEG if no longer supported
+      if (state.isEegActive && !newPreset.supportsEeg) {
+        _log.info('Stopping EEG for $deviceId: no longer supported by preset ${newPreset.name}');
+        await _museChannel.stopEeg(deviceId);
+        setState(() {
+          state.isEegActive = false;
+        });
+        
+        // Show notification to user
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('EEG stopped: not supported by preset ${newPreset.name}'),
+              backgroundColor: Colors.orange[700],
+              duration: const Duration(seconds: 3),
+            ),
+          );
+        }
+      }
+
+      // Stop PPG if no longer supported
+      if (state.isPpgActive && !newPreset.supportsPpg) {
+        _log.info('Stopping PPG for $deviceId: no longer supported by preset ${newPreset.name}');
+        await _museChannel.stopPpg(deviceId);
+        setState(() {
+          state.isPpgActive = false;
+        });
+        
+        // Show notification to user
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('PPG stopped: not supported by preset ${newPreset.name}'),
+              backgroundColor: Colors.orange[700],
+              duration: const Duration(seconds: 3),
+            ),
+          );
+        }
+      }
+
+      // Stop FNIR if no longer supported
+      if (state.isFnirActive && !newPreset.supportsOptics) {
+        _log.info('Stopping FNIR for $deviceId: no longer supported by preset ${newPreset.name}');
+        await _museChannel.stopFnir(deviceId);
+        setState(() {
+          state.isFnirActive = false;
+        });
+        
+        // Show notification to user
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('FNIR stopped: not supported by preset ${newPreset.name}'),
+              backgroundColor: Colors.orange[700],
+              duration: const Duration(seconds: 3),
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      _log.error('Failed to stop unsupported signals for device $deviceId: $e');
+    }
   }
 
   @override
@@ -503,6 +899,10 @@ class _MyHomePageState extends State<MyHomePage> {
           case 'scanError':
           case 'discoveryError':
             _handleOperationError(safeEvent);
+            break;
+            
+          case 'dataPacket':
+            // Signal/quality data is handled by stream APIs; ignore here to avoid log spam
             break;
             
           default:
@@ -844,10 +1244,29 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   Future<void> _startEegFor(String deviceId) async {
-    _log.info('Starting EEG for $deviceId');
-    if (!await _ensureTxOn(deviceId)) return;
-    final ok = await _museChannel.startEeg(deviceId);
-    if (ok) setState(() { _deviceSignals[deviceId]?.isEegActive = true; });
+    try {
+      // Validate signal support before starting
+      if (!_canStartSignal(deviceId, 'eeg')) {
+        final state = _deviceSignals[deviceId];
+        _showUnsupportedSignalError(context, 'EEG', state?.currentPreset);
+        return;
+      }
+      
+      _log.info('Starting EEG for $deviceId');
+      if (!await _ensureTxOn(deviceId)) return;
+      final ok = await _museChannel.startEeg(deviceId);
+      if (ok) {
+        setState(() {
+          final state = _deviceSignals[deviceId];
+          if (state != null) {
+            state.isEegActive = true;
+            state.eegCount = 0;
+          }
+        });
+      }
+    } catch (e) {
+      _log.error('Failed to start EEG for device $deviceId: $e');
+    }
   }
 
   Future<void> _stopEegFor(String deviceId) async {
@@ -860,10 +1279,29 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   Future<void> _startPpgFor(String deviceId) async {
-    _log.info('Starting PPG for $deviceId');
-    if (!await _ensureTxOn(deviceId)) return;
-    final ok = await _museChannel.startPpg(deviceId);
-    if (ok) setState(() { _deviceSignals[deviceId]?.isPpgActive = true; });
+    try {
+      // Validate signal support before starting
+      if (!_canStartSignal(deviceId, 'ppg')) {
+        final state = _deviceSignals[deviceId];
+        _showUnsupportedSignalError(context, 'PPG', state?.currentPreset);
+        return;
+      }
+      
+      _log.info('Starting PPG for $deviceId');
+      if (!await _ensureTxOn(deviceId)) return;
+      final ok = await _museChannel.startPpg(deviceId);
+      if (ok) {
+        setState(() {
+          final state = _deviceSignals[deviceId];
+          if (state != null) {
+            state.isPpgActive = true;
+            state.ppgCount = 0;
+          }
+        });
+      }
+    } catch (e) {
+      _log.error('Failed to start PPG for device $deviceId: $e');
+    }
   }
 
   Future<void> _stopPpgFor(String deviceId) async {
@@ -876,10 +1314,29 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   Future<void> _startFnirFor(String deviceId) async {
-    _log.info('Starting FNIR for $deviceId');
-    if (!await _ensureTxOn(deviceId)) return;
-    final ok = await _museChannel.startFnir(deviceId);
-    if (ok) setState(() { _deviceSignals[deviceId]?.isFnirActive = true; });
+    try {
+      // Validate signal support before starting
+      if (!_canStartSignal(deviceId, 'optics')) {
+        final state = _deviceSignals[deviceId];
+        _showUnsupportedSignalError(context, 'FNIR (Optics)', state?.currentPreset);
+        return;
+      }
+      
+      _log.info('Starting FNIR for $deviceId');
+      if (!await _ensureTxOn(deviceId)) return;
+      final ok = await _museChannel.startFnir(deviceId);
+      if (ok) {
+        setState(() {
+          final state = _deviceSignals[deviceId];
+          if (state != null) {
+            state.isFnirActive = true;
+            state.fnirCount = 0;
+          }
+        });
+      }
+    } catch (e) {
+      _log.error('Failed to start FNIR for device $deviceId: $e');
+    }
   }
 
   Future<void> _stopFnirFor(String deviceId) async {
@@ -888,6 +1345,111 @@ class _MyHomePageState extends State<MyHomePage> {
     if (ok) {
       setState(() { _deviceSignals[deviceId]?.isFnirActive = false; });
       await _maybeTxOff(deviceId);
+    }
+  }
+
+  // --- Quality measurement controls ---
+  Future<void> _startEegQualityFor(String deviceId) async {
+    try {
+      _log.info('Starting EEG quality measurement for $deviceId');
+      final ok = await _museChannel.startEegQuality(deviceId);
+      if (ok) {
+        setState(() {
+          final state = _deviceSignals[deviceId];
+          if (state != null) {
+            state.isEegQualityActive = true;
+            state.eegQualityCount = 0;
+          }
+        });
+      }
+    } catch (e) {
+      _log.error('Failed to start EEG quality measurement for device $deviceId: $e');
+    }
+  }
+
+  Future<void> _stopEegQualityFor(String deviceId) async {
+    _log.info('Stopping EEG quality measurement for $deviceId');
+    final ok = await _museChannel.stopEegQuality(deviceId);
+    if (ok) {
+      setState(() { _deviceSignals[deviceId]?.isEegQualityActive = false; });
+    }
+  }
+
+  Future<void> _startPpgQualityFor(String deviceId) async {
+    try {
+      _log.info('Starting PPG quality measurement for $deviceId');
+      final ok = await _museChannel.startPpgQuality(deviceId);
+      if (ok) {
+        setState(() {
+          final state = _deviceSignals[deviceId];
+          if (state != null) {
+            state.isPpgQualityActive = true;
+            state.ppgQualityCount = 0;
+          }
+        });
+      }
+    } catch (e) {
+      _log.error('Failed to start PPG quality measurement for device $deviceId: $e');
+    }
+  }
+
+  Future<void> _stopPpgQualityFor(String deviceId) async {
+    _log.info('Stopping PPG quality measurement for $deviceId');
+    final ok = await _museChannel.stopPpgQuality(deviceId);
+    if (ok) {
+      setState(() { _deviceSignals[deviceId]?.isPpgQualityActive = false; });
+    }
+  }
+
+  Future<void> _startFnirQualityFor(String deviceId) async {
+    try {
+      _log.info('Starting fNIRS quality measurement for $deviceId');
+      final ok = await _museChannel.startFnirQuality(deviceId);
+      if (ok) {
+        setState(() {
+          final state = _deviceSignals[deviceId];
+          if (state != null) {
+            state.isFnirQualityActive = true;
+            // Note: fNIRS quality is backed by artifacts, so we don't reset artifactsCount
+          }
+        });
+      }
+    } catch (e) {
+      _log.error('Failed to start fNIRS quality measurement for device $deviceId: $e');
+    }
+  }
+
+  Future<void> _stopFnirQualityFor(String deviceId) async {
+    _log.info('Stopping fNIRS quality measurement for $deviceId');
+    final ok = await _museChannel.stopFnirQuality(deviceId);
+    if (ok) {
+      setState(() { _deviceSignals[deviceId]?.isFnirQualityActive = false; });
+    }
+  }
+
+  Future<void> _startArtifactsFor(String deviceId) async {
+    try {
+      _log.info('Starting artifacts detection for $deviceId');
+      final ok = await _museChannel.startArtifacts(deviceId);
+      if (ok) {
+        setState(() {
+          final state = _deviceSignals[deviceId];
+          if (state != null) {
+            state.isArtifactsActive = true;
+            state.artifactsCount = 0;
+          }
+        });
+      }
+    } catch (e) {
+      _log.error('Failed to start artifacts detection for device $deviceId: $e');
+    }
+  }
+
+  Future<void> _stopArtifactsFor(String deviceId) async {
+    _log.info('Stopping artifacts detection for $deviceId');
+    final ok = await _museChannel.stopArtifacts(deviceId);
+    if (ok) {
+      setState(() { _deviceSignals[deviceId]?.isArtifactsActive = false; });
     }
   }
   
@@ -1309,13 +1871,22 @@ class _MyHomePageState extends State<MyHomePage> {
                 Row(
                   children: [
                     Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: state.isEegActive ? () => _stopEegFor(device.id) : () => _startEegFor(device.id),
-                        icon: Icon(state.isEegActive ? Icons.stop : Icons.play_arrow),
-                        label: Text(state.isEegActive ? 'Stop EEG' : 'Start EEG'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: state.isEegActive ? Colors.red : Colors.green,
-                          foregroundColor: Colors.white,
+                      child: Tooltip(
+                        message: state.isSignalSupported('eeg') 
+                          ? 'Start/Stop EEG signal acquisition'
+                          : 'EEG not supported by current preset: ${state.currentPreset ?? "None"}',
+                        child: ElevatedButton.icon(
+                          onPressed: state.isSignalSupported('eeg') 
+                            ? (state.isEegActive ? () => _stopEegFor(device.id) : () => _startEegFor(device.id))
+                            : () => _showDisabledSignalTooltip(context, 'EEG', state.currentPreset), // Show tooltip when disabled
+                          icon: Icon(state.isEegActive ? Icons.stop : Icons.play_arrow),
+                          label: Text(state.isEegActive ? 'Stop EEG' : 'Start EEG'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: state.isEegActive 
+                              ? Colors.red 
+                              : (state.isSignalSupported('eeg') ? Colors.green : Colors.grey),
+                            foregroundColor: Colors.white,
+                          ),
                         ),
                       ),
                     ),
@@ -1330,13 +1901,22 @@ class _MyHomePageState extends State<MyHomePage> {
                 Row(
                   children: [
                     Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: state.isPpgActive ? () => _stopPpgFor(device.id) : () => _startPpgFor(device.id),
-                        icon: Icon(state.isPpgActive ? Icons.stop : Icons.play_arrow),
-                        label: Text(state.isPpgActive ? 'Stop PPG' : 'Start PPG'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: state.isPpgActive ? Colors.red : Colors.blue,
-                          foregroundColor: Colors.white,
+                      child: Tooltip(
+                        message: state.isSignalSupported('ppg') 
+                          ? 'Start/Stop PPG signal acquisition'
+                          : 'PPG not supported by current preset: ${state.currentPreset ?? "None"}',
+                        child: ElevatedButton.icon(
+                          onPressed: state.isSignalSupported('ppg') 
+                            ? (state.isPpgActive ? () => _stopPpgFor(device.id) : () => _startPpgFor(device.id))
+                            : null, // Disable button when not supported
+                          icon: Icon(state.isPpgActive ? Icons.stop : Icons.play_arrow),
+                          label: Text(state.isPpgActive ? 'Stop PPG' : 'Start PPG'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: state.isPpgActive 
+                              ? Colors.red 
+                              : (state.isSignalSupported('ppg') ? Colors.blue : Colors.grey),
+                            foregroundColor: Colors.white,
+                          ),
                         ),
                       ),
                     ),
@@ -1351,18 +1931,193 @@ class _MyHomePageState extends State<MyHomePage> {
                 Row(
                   children: [
                     Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: state.isFnirActive ? () => _stopFnirFor(device.id) : () => _startFnirFor(device.id),
-                        icon: Icon(state.isFnirActive ? Icons.stop : Icons.play_arrow),
-                        label: Text(state.isFnirActive ? 'Stop FNIR' : 'Start FNIR'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: state.isFnirActive ? Colors.red : Colors.purple,
-                          foregroundColor: Colors.white,
+                      child: Tooltip(
+                        message: state.isSignalSupported('optics') 
+                          ? 'Start/Stop FNIR (Optics) signal acquisition'
+                          : 'FNIR (Optics) not supported by current preset: ${state.currentPreset ?? "None"}',
+                        child: ElevatedButton.icon(
+                          onPressed: state.isSignalSupported('optics') 
+                            ? (state.isFnirActive ? () => _stopFnirFor(device.id) : () => _startFnirFor(device.id))
+                            : () => _showDisabledSignalTooltip(context, 'FNIR (Optics)', state.currentPreset), // Show tooltip when disabled
+                          icon: Icon(state.isFnirActive ? Icons.stop : Icons.play_arrow),
+                          label: Text(state.isFnirActive ? 'Stop FNIR' : 'Start FNIR'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: state.isFnirActive 
+                              ? Colors.red 
+                              : (state.isSignalSupported('optics') ? Colors.purple : Colors.grey),
+                            foregroundColor: Colors.white,
+                          ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
                     _counterChip('FNIR', state.fnirCount, state.isFnirActive ? Colors.purple : Colors.grey),
+                  ],
+                ),
+
+                const SizedBox(height: 16),
+                
+                // Quality Measurement Section Header
+                Text(
+                  'Quality Measurement',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.grey[700],
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                // EEG Quality row
+                Row(
+                  children: [
+                    Expanded(
+                      child: Tooltip(
+                        message: state.isEegActive 
+                          ? 'Start/Stop EEG quality measurement'
+                          : 'EEG quality measurement requires EEG signal to be active',
+                        child: ElevatedButton.icon(
+                          onPressed: state.isEegActive 
+                            ? (state.isEegQualityActive 
+                                ? () => _stopEegQualityFor(device.id) 
+                                : () => _startEegQualityFor(device.id))
+                            : null, // Disable when EEG signal is not active
+                          icon: Icon(state.isEegQualityActive ? Icons.stop : Icons.analytics),
+                          label: Text(state.isEegQualityActive ? 'Stop EEG Quality' : 'Start EEG Quality'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: state.isEegQualityActive 
+                              ? Colors.red 
+                              : (state.isEegActive ? Colors.teal : Colors.grey),
+                            foregroundColor: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _counterChip('EEG Q', state.eegQualityCount, state.isEegQualityActive ? Colors.teal : Colors.grey),
+                  ],
+                ),
+
+                const SizedBox(height: 10),
+
+                // PPG Quality row
+                Row(
+                  children: [
+                    Expanded(
+                      child: Tooltip(
+                        message: state.isPpgActive 
+                          ? 'Start/Stop PPG quality measurement'
+                          : 'PPG quality measurement requires PPG signal to be active',
+                        child: ElevatedButton.icon(
+                          onPressed: state.isPpgActive 
+                            ? (state.isPpgQualityActive 
+                                ? () => _stopPpgQualityFor(device.id) 
+                                : () => _startPpgQualityFor(device.id))
+                            : null, // Disable when PPG signal is not active
+                          icon: Icon(state.isPpgQualityActive ? Icons.stop : Icons.analytics),
+                          label: Text(state.isPpgQualityActive ? 'Stop PPG Quality' : 'Start PPG Quality'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: state.isPpgQualityActive 
+                              ? Colors.red 
+                              : (state.isPpgActive ? Colors.indigo : Colors.grey),
+                            foregroundColor: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _counterChip('PPG Q', state.ppgQualityCount, state.isPpgQualityActive ? Colors.indigo : Colors.grey),
+                  ],
+                ),
+
+                const SizedBox(height: 10),
+
+                // Heart Quality row
+                Row(
+                  children: [
+                    Expanded(
+                      child: Tooltip(
+                        message: state.isPpgActive 
+                          ? 'Start/Stop heart rate quality measurement'
+                          : 'Heart quality measurement requires PPG signal to be active',
+                        child: ElevatedButton.icon(
+                          onPressed: state.isPpgActive 
+                            ? (state.isPpgQualityActive 
+                                ? () => _stopPpgQualityFor(device.id) 
+                                : () => _startPpgQualityFor(device.id))
+                            : null, // Disable when PPG signal is not active
+                          icon: Icon(state.isPpgQualityActive ? Icons.stop : Icons.favorite),
+                          label: Text(state.isPpgQualityActive ? 'Stop Heart Quality' : 'Start Heart Quality'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: state.isPpgQualityActive 
+                              ? Colors.red 
+                              : (state.isPpgActive ? Colors.pink : Colors.grey),
+                            foregroundColor: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _counterChip('Heart Q', state.heartQualityCount, state.isPpgQualityActive ? Colors.pink : Colors.grey),
+                  ],
+                ),
+
+                const SizedBox(height: 10),
+
+                // Artifacts row
+                Row(
+                  children: [
+                    Expanded(
+                      child: Tooltip(
+                        message: 'Start/Stop artifacts detection (headband, blink, jaw clench)',
+                        child: ElevatedButton.icon(
+                          onPressed: state.isArtifactsActive 
+                            ? () => _stopArtifactsFor(device.id) 
+                            : () => _startArtifactsFor(device.id),
+                          icon: Icon(state.isArtifactsActive ? Icons.stop : Icons.warning),
+                          label: Text(state.isArtifactsActive ? 'Stop Artifacts' : 'Start Artifacts'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: state.isArtifactsActive 
+                              ? Colors.red 
+                              : Colors.orange,
+                            foregroundColor: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _counterChip('Artifacts', state.artifactsCount, state.isArtifactsActive ? Colors.orange : Colors.grey),
+                  ],
+                ),
+
+                const SizedBox(height: 10),
+
+                // fNIRS Quality row (aliased to artifacts)
+                Row(
+                  children: [
+                    Expanded(
+                      child: Tooltip(
+                        message: state.isFnirActive 
+                          ? 'Start/Stop fNIRS quality measurement (backed by artifacts)'
+                          : 'fNIRS quality measurement requires fNIRS signal to be active',
+                        child: ElevatedButton.icon(
+                          onPressed: state.isFnirActive 
+                            ? (state.isFnirQualityActive 
+                                ? () => _stopFnirQualityFor(device.id) 
+                                : () => _startFnirQualityFor(device.id))
+                            : null, // Disable when fNIRS signal is not active
+                          icon: Icon(state.isFnirQualityActive ? Icons.stop : Icons.analytics),
+                          label: Text(state.isFnirQualityActive ? 'Stop fNIRS Quality' : 'Start fNIRS Quality'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: state.isFnirQualityActive 
+                              ? Colors.red 
+                              : (state.isFnirActive ? Colors.deepPurple : Colors.grey),
+                            foregroundColor: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _counterChip('fNIRS Q', state.artifactsCount, state.isFnirQualityActive ? Colors.deepPurple : Colors.grey),
                   ],
                 ),
               ],
@@ -1515,4 +2270,64 @@ class _DeviceSignalState {
   StreamSubscription<Map<String, dynamic>>? eegSub;
   StreamSubscription<Map<String, dynamic>>? ppgSub;
   StreamSubscription<Map<String, dynamic>>? fnirSub;
+  
+  // Quality measurement state
+  bool isEegQualityActive = false;
+  bool isPpgQualityActive = false;
+  bool isFnirQualityActive = false;
+  bool isArtifactsActive = false;
+  int eegQualityCount = 0;
+  int ppgQualityCount = 0;
+  int heartQualityCount = 0;
+  int artifactsCount = 0;
+  
+  // Quality measurement stream subscriptions
+  StreamSubscription<Map<String, dynamic>>? eegQualitySub;
+  StreamSubscription<Map<String, dynamic>>? ppgQualitySub;
+  StreamSubscription<Map<String, dynamic>>? heartQualitySub;
+  StreamSubscription<Map<String, dynamic>>? artifactsSub;
+  
+  // Preset management state
+  List<PresetOption> availablePresets = [];
+  String? currentPreset;
+  bool isApplyingPreset = false;
+  
+  // Signal support tracking based on current preset
+  bool supportsEeg = true;  // Default to true as most presets support EEG
+  bool supportsPpg = false;
+  bool supportsOptics = false;
+  bool supportsThermistor = false;
+  
+  /// Update signal support based on the current preset
+  void updateSignalSupport(PresetOption? preset) {
+    if (preset == null) {
+      // Default to basic EEG support if no preset is selected
+      supportsEeg = true;
+      supportsPpg = false;
+      supportsOptics = false;
+      supportsThermistor = false;
+    } else {
+      supportsEeg = preset.supportsEeg;
+      supportsPpg = preset.supportsPpg;
+      supportsOptics = preset.supportsOptics;
+      supportsThermistor = preset.supportsThermistor;
+    }
+  }
+  
+  /// Check if a specific signal type is supported by the current preset
+  bool isSignalSupported(String signalType) {
+    switch (signalType.toLowerCase()) {
+      case 'eeg':
+        return supportsEeg;
+      case 'ppg':
+        return supportsPpg;
+      case 'fnir':
+      case 'optics':
+        return supportsOptics;
+      case 'thermistor':
+        return supportsThermistor;
+      default:
+        return false;
+    }
+  }
 }

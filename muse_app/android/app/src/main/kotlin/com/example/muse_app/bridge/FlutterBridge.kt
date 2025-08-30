@@ -32,8 +32,21 @@ class FlutterBridge(
         fun stopPpg(deviceId: String?, result: MethodChannel.Result)
         fun startFnir(deviceId: String?, result: MethodChannel.Result)
         fun stopFnir(deviceId: String?, result: MethodChannel.Result)
+        // Quality measurement controls
+        fun startEegQuality(deviceId: String?, result: MethodChannel.Result)
+        fun stopEegQuality(deviceId: String?, result: MethodChannel.Result)
+        fun startPpgQuality(deviceId: String?, result: MethodChannel.Result)
+        fun stopPpgQuality(deviceId: String?, result: MethodChannel.Result)
+        fun startFnirQuality(deviceId: String?, result: MethodChannel.Result)
+        fun stopFnirQuality(deviceId: String?, result: MethodChannel.Result)
+        fun startArtifacts(deviceId: String?, result: MethodChannel.Result)
+        fun stopArtifacts(deviceId: String?, result: MethodChannel.Result)
         fun getDeviceInfo(deviceId: String?, result: MethodChannel.Result)
         fun getAllDeviceInfo(result: MethodChannel.Result)
+        // Preset management
+        fun getSupportedPresets(deviceId: String?, result: MethodChannel.Result)
+        fun getCurrentPreset(deviceId: String?, result: MethodChannel.Result)
+        fun setPreset(deviceId: String?, presetName: String?, result: MethodChannel.Result)
     }
 
     private var methodChannel: MethodChannel? = null
@@ -110,6 +123,47 @@ class FlutterBridge(
                             MuseLogger.d("Calling stopFnir with ID: $deviceId", TAG)
                             callbacks.stopFnir(deviceId, result)
                         }
+                        // Quality measurement controls
+                        Constants.Methods.START_EEG_QUALITY -> {
+                            val deviceId = call.argument<String>("deviceId")
+                            MuseLogger.d("Calling startEegQuality with ID: $deviceId", TAG)
+                            callbacks.startEegQuality(deviceId, result)
+                        }
+                        Constants.Methods.STOP_EEG_QUALITY -> {
+                            val deviceId = call.argument<String>("deviceId")
+                            MuseLogger.d("Calling stopEegQuality with ID: $deviceId", TAG)
+                            callbacks.stopEegQuality(deviceId, result)
+                        }
+                        Constants.Methods.START_PPG_QUALITY -> {
+                            val deviceId = call.argument<String>("deviceId")
+                            MuseLogger.d("Calling startPpgQuality with ID: $deviceId", TAG)
+                            callbacks.startPpgQuality(deviceId, result)
+                        }
+                        Constants.Methods.STOP_PPG_QUALITY -> {
+                            val deviceId = call.argument<String>("deviceId")
+                            MuseLogger.d("Calling stopPpgQuality with ID: $deviceId", TAG)
+                            callbacks.stopPpgQuality(deviceId, result)
+                        }
+                        Constants.Methods.START_FNIR_QUALITY -> {
+                            val deviceId = call.argument<String>("deviceId")
+                            MuseLogger.d("Calling startFnirQuality with ID: $deviceId", TAG)
+                            callbacks.startFnirQuality(deviceId, result)
+                        }
+                        Constants.Methods.STOP_FNIR_QUALITY -> {
+                            val deviceId = call.argument<String>("deviceId")
+                            MuseLogger.d("Calling stopFnirQuality with ID: $deviceId", TAG)
+                            callbacks.stopFnirQuality(deviceId, result)
+                        }
+                        Constants.Methods.START_ARTIFACTS -> {
+                            val deviceId = call.argument<String>("deviceId")
+                            MuseLogger.d("Calling startArtifacts with ID: $deviceId", TAG)
+                            callbacks.startArtifacts(deviceId, result)
+                        }
+                        Constants.Methods.STOP_ARTIFACTS -> {
+                            val deviceId = call.argument<String>("deviceId")
+                            MuseLogger.d("Calling stopArtifacts with ID: $deviceId", TAG)
+                            callbacks.stopArtifacts(deviceId, result)
+                        }
                         Constants.Methods.GET_DEVICE_INFO -> {
                             val deviceId = call.argument<String>("deviceId")
                             MuseLogger.d("Calling getDeviceInfo with ID: $deviceId", TAG)
@@ -118,6 +172,22 @@ class FlutterBridge(
                         Constants.Methods.GET_ALL_DEVICE_INFO -> {
                             MuseLogger.d("Calling getAllDeviceInfo", TAG)
                             callbacks.getAllDeviceInfo(result)
+                        }
+                        Constants.Methods.GET_SUPPORTED_PRESETS -> {
+                            val deviceId = call.argument<String>("deviceId")
+                            MuseLogger.d("Calling getSupportedPresets with ID: $deviceId", TAG)
+                            callbacks.getSupportedPresets(deviceId, result)
+                        }
+                        Constants.Methods.GET_CURRENT_PRESET -> {
+                            val deviceId = call.argument<String>("deviceId")
+                            MuseLogger.d("Calling getCurrentPreset with ID: $deviceId", TAG)
+                            callbacks.getCurrentPreset(deviceId, result)
+                        }
+                        Constants.Methods.SET_PRESET -> {
+                            val deviceId = call.argument<String>("deviceId")
+                            val presetName = call.argument<String>("presetName")
+                            MuseLogger.d("Calling setPreset with ID: $deviceId, preset: $presetName", TAG)
+                            callbacks.setPreset(deviceId, presetName, result)
                         }
                         else -> {
                             MuseLogger.w("Method not implemented: ${call.method}", TAG)

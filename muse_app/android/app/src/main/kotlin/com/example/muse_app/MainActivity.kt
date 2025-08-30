@@ -248,6 +248,39 @@ class MainActivity : FlutterActivity() {
                     val ok = museService.stopFnir(deviceId)
                     if (ok) result.success(true) else result.error(Constants.ErrorCodes.STREAMING_ERROR, "Failed to stop FNIR listener", null)
                 }
+                // Quality measurement controls
+                override fun startEegQuality(deviceId: String?, result: MethodChannel.Result) {
+                    val ok = museService.startEegQuality(deviceId)
+                    if (ok) result.success(true) else result.error(Constants.ErrorCodes.QUALITY_START_ERROR, "Failed to start EEG quality measurement", null)
+                }
+                override fun stopEegQuality(deviceId: String?, result: MethodChannel.Result) {
+                    val ok = museService.stopEegQuality(deviceId)
+                    if (ok) result.success(true) else result.error(Constants.ErrorCodes.QUALITY_STOP_ERROR, "Failed to stop EEG quality measurement", null)
+                }
+                override fun startPpgQuality(deviceId: String?, result: MethodChannel.Result) {
+                    val ok = museService.startPpgQuality(deviceId)
+                    if (ok) result.success(true) else result.error(Constants.ErrorCodes.QUALITY_START_ERROR, "Failed to start PPG quality measurement", null)
+                }
+                override fun stopPpgQuality(deviceId: String?, result: MethodChannel.Result) {
+                    val ok = museService.stopPpgQuality(deviceId)
+                    if (ok) result.success(true) else result.error(Constants.ErrorCodes.QUALITY_STOP_ERROR, "Failed to stop PPG quality measurement", null)
+                }
+                override fun startFnirQuality(deviceId: String?, result: MethodChannel.Result) {
+                    val ok = museService.startFnirQuality(deviceId)
+                    if (ok) result.success(true) else result.error(Constants.ErrorCodes.QUALITY_START_ERROR, "Failed to start FNIR quality measurement", null)
+                }
+                override fun stopFnirQuality(deviceId: String?, result: MethodChannel.Result) {
+                    val ok = museService.stopFnirQuality(deviceId)
+                    if (ok) result.success(true) else result.error(Constants.ErrorCodes.QUALITY_STOP_ERROR, "Failed to stop FNIR quality measurement", null)
+                }
+                override fun startArtifacts(deviceId: String?, result: MethodChannel.Result) {
+                    val ok = museService.startArtifacts(deviceId)
+                    if (ok) result.success(true) else result.error(Constants.ErrorCodes.QUALITY_START_ERROR, "Failed to start artifacts measurement", null)
+                }
+                override fun stopArtifacts(deviceId: String?, result: MethodChannel.Result) {
+                    val ok = museService.stopArtifacts(deviceId)
+                    if (ok) result.success(true) else result.error(Constants.ErrorCodes.QUALITY_STOP_ERROR, "Failed to stop artifacts measurement", null)
+                }
                 override fun getDeviceInfo(deviceId: String?, result: MethodChannel.Result) {
                     try {
                         if (!isSdkInitialized) {
@@ -278,6 +311,65 @@ class MainActivity : FlutterActivity() {
                     } catch (e: Exception) {
                         MuseLogger.e("Error getting all device info", TAG, e)
                         result.error(Constants.ErrorCodes.DEVICE_INFO_ERROR, "Failed to get all device info", e.message)
+                    }
+                }
+                
+                // Preset management callbacks
+                override fun getSupportedPresets(deviceId: String?, result: MethodChannel.Result) {
+                    try {
+                        if (!isSdkInitialized) {
+                            result.error(Constants.ErrorCodes.SDK_NOT_INITIALIZED, "Muse SDK not initialized", null)
+                            return
+                        }
+                        
+                        val supportedPresets = museService.getSupportedPresets(deviceId)
+                        result.success(supportedPresets)
+                    } catch (e: Exception) {
+                        MuseLogger.e("Error getting supported presets for device $deviceId", TAG, e)
+                        result.error(Constants.ErrorCodes.DEVICE_INFO_ERROR, "Failed to get supported presets", e.message)
+                    }
+                }
+                
+                override fun getCurrentPreset(deviceId: String?, result: MethodChannel.Result) {
+                    try {
+                        if (!isSdkInitialized) {
+                            result.error(Constants.ErrorCodes.SDK_NOT_INITIALIZED, "Muse SDK not initialized", null)
+                            return
+                        }
+                        
+                        val currentPreset = museService.getCurrentPreset(deviceId)
+                        if (currentPreset != null) {
+                            result.success(currentPreset)
+                        } else {
+                            result.error(Constants.ErrorCodes.DEVICE_NOT_FOUND, "Device not found or no preset set", null)
+                        }
+                    } catch (e: Exception) {
+                        MuseLogger.e("Error getting current preset for device $deviceId", TAG, e)
+                        result.error(Constants.ErrorCodes.DEVICE_INFO_ERROR, "Failed to get current preset", e.message)
+                    }
+                }
+                
+                override fun setPreset(deviceId: String?, presetName: String?, result: MethodChannel.Result) {
+                    try {
+                        if (!isSdkInitialized) {
+                            result.error(Constants.ErrorCodes.SDK_NOT_INITIALIZED, "Muse SDK not initialized", null)
+                            return
+                        }
+                        
+                        if (presetName == null) {
+                            result.error(Constants.ErrorCodes.INVALID_ARGUMENT, "Preset name is required", null)
+                            return
+                        }
+                        
+                        val success = museService.setPreset(deviceId, presetName)
+                        if (success) {
+                            result.success(true)
+                        } else {
+                            result.error(Constants.ErrorCodes.DEVICE_ERROR_GENERIC, "Failed to set preset $presetName", null)
+                        }
+                    } catch (e: Exception) {
+                        MuseLogger.e("Error setting preset $presetName for device $deviceId", TAG, e)
+                        result.error(Constants.ErrorCodes.DEVICE_ERROR_GENERIC, "Failed to set preset", e.message)
                     }
                 }
             }
