@@ -1967,17 +1967,24 @@ class _MyHomePageState extends State<MyHomePage> {
                 Row(
                   children: [
                     Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: state.isEegQualityActive 
-                          ? () => _stopEegQualityFor(device.id) 
-                          : () => _startEegQualityFor(device.id),
-                        icon: Icon(state.isEegQualityActive ? Icons.stop : Icons.analytics),
-                        label: Text(state.isEegQualityActive ? 'Stop EEG Quality' : 'Start EEG Quality'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: state.isEegQualityActive 
-                            ? Colors.red 
-                            : Colors.teal,
-                          foregroundColor: Colors.white,
+                      child: Tooltip(
+                        message: state.isEegActive 
+                          ? 'Start/Stop EEG quality measurement'
+                          : 'EEG quality measurement requires EEG signal to be active',
+                        child: ElevatedButton.icon(
+                          onPressed: state.isEegActive 
+                            ? (state.isEegQualityActive 
+                                ? () => _stopEegQualityFor(device.id) 
+                                : () => _startEegQualityFor(device.id))
+                            : null, // Disable when EEG signal is not active
+                          icon: Icon(state.isEegQualityActive ? Icons.stop : Icons.analytics),
+                          label: Text(state.isEegQualityActive ? 'Stop EEG Quality' : 'Start EEG Quality'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: state.isEegQualityActive 
+                              ? Colors.red 
+                              : (state.isEegActive ? Colors.teal : Colors.grey),
+                            foregroundColor: Colors.white,
+                          ),
                         ),
                       ),
                     ),
@@ -1992,17 +1999,24 @@ class _MyHomePageState extends State<MyHomePage> {
                 Row(
                   children: [
                     Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: state.isPpgQualityActive 
-                          ? () => _stopPpgQualityFor(device.id) 
-                          : () => _startPpgQualityFor(device.id),
-                        icon: Icon(state.isPpgQualityActive ? Icons.stop : Icons.analytics),
-                        label: Text(state.isPpgQualityActive ? 'Stop PPG Quality' : 'Start PPG Quality'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: state.isPpgQualityActive 
-                            ? Colors.red 
-                            : Colors.indigo,
-                          foregroundColor: Colors.white,
+                      child: Tooltip(
+                        message: state.isPpgActive 
+                          ? 'Start/Stop PPG quality measurement'
+                          : 'PPG quality measurement requires PPG signal to be active',
+                        child: ElevatedButton.icon(
+                          onPressed: state.isPpgActive 
+                            ? (state.isPpgQualityActive 
+                                ? () => _stopPpgQualityFor(device.id) 
+                                : () => _startPpgQualityFor(device.id))
+                            : null, // Disable when PPG signal is not active
+                          icon: Icon(state.isPpgQualityActive ? Icons.stop : Icons.analytics),
+                          label: Text(state.isPpgQualityActive ? 'Stop PPG Quality' : 'Start PPG Quality'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: state.isPpgQualityActive 
+                              ? Colors.red 
+                              : (state.isPpgActive ? Colors.indigo : Colors.grey),
+                            foregroundColor: Colors.white,
+                          ),
                         ),
                       ),
                     ),
@@ -2017,17 +2031,24 @@ class _MyHomePageState extends State<MyHomePage> {
                 Row(
                   children: [
                     Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: state.isPpgQualityActive 
-                          ? () => _stopPpgQualityFor(device.id) 
-                          : () => _startPpgQualityFor(device.id),
-                        icon: Icon(state.isPpgQualityActive ? Icons.stop : Icons.favorite),
-                        label: Text(state.isPpgQualityActive ? 'Stop Heart Quality' : 'Start Heart Quality'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: state.isPpgQualityActive 
-                            ? Colors.red 
-                            : Colors.pink,
-                          foregroundColor: Colors.white,
+                      child: Tooltip(
+                        message: state.isPpgActive 
+                          ? 'Start/Stop heart rate quality measurement'
+                          : 'Heart quality measurement requires PPG signal to be active',
+                        child: ElevatedButton.icon(
+                          onPressed: state.isPpgActive 
+                            ? (state.isPpgQualityActive 
+                                ? () => _stopPpgQualityFor(device.id) 
+                                : () => _startPpgQualityFor(device.id))
+                            : null, // Disable when PPG signal is not active
+                          icon: Icon(state.isPpgQualityActive ? Icons.stop : Icons.favorite),
+                          label: Text(state.isPpgQualityActive ? 'Stop Heart Quality' : 'Start Heart Quality'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: state.isPpgQualityActive 
+                              ? Colors.red 
+                              : (state.isPpgActive ? Colors.pink : Colors.grey),
+                            foregroundColor: Colors.white,
+                          ),
                         ),
                       ),
                     ),
@@ -2042,17 +2063,20 @@ class _MyHomePageState extends State<MyHomePage> {
                 Row(
                   children: [
                     Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: state.isArtifactsActive 
-                          ? () => _stopArtifactsFor(device.id) 
-                          : () => _startArtifactsFor(device.id),
-                        icon: Icon(state.isArtifactsActive ? Icons.stop : Icons.warning),
-                        label: Text(state.isArtifactsActive ? 'Stop Artifacts' : 'Start Artifacts'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: state.isArtifactsActive 
-                            ? Colors.red 
-                            : Colors.orange,
-                          foregroundColor: Colors.white,
+                      child: Tooltip(
+                        message: 'Start/Stop artifacts detection (headband, blink, jaw clench)',
+                        child: ElevatedButton.icon(
+                          onPressed: state.isArtifactsActive 
+                            ? () => _stopArtifactsFor(device.id) 
+                            : () => _startArtifactsFor(device.id),
+                          icon: Icon(state.isArtifactsActive ? Icons.stop : Icons.warning),
+                          label: Text(state.isArtifactsActive ? 'Stop Artifacts' : 'Start Artifacts'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: state.isArtifactsActive 
+                              ? Colors.red 
+                              : Colors.orange,
+                            foregroundColor: Colors.white,
+                          ),
                         ),
                       ),
                     ),
@@ -2067,17 +2091,24 @@ class _MyHomePageState extends State<MyHomePage> {
                 Row(
                   children: [
                     Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: state.isFnirQualityActive 
-                          ? () => _stopFnirQualityFor(device.id) 
-                          : () => _startFnirQualityFor(device.id),
-                        icon: Icon(state.isFnirQualityActive ? Icons.stop : Icons.analytics),
-                        label: Text(state.isFnirQualityActive ? 'Stop fNIRS Quality' : 'Start fNIRS Quality'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: state.isFnirQualityActive 
-                            ? Colors.red 
-                            : Colors.deepPurple,
-                          foregroundColor: Colors.white,
+                      child: Tooltip(
+                        message: state.isFnirActive 
+                          ? 'Start/Stop fNIRS quality measurement (backed by artifacts)'
+                          : 'fNIRS quality measurement requires fNIRS signal to be active',
+                        child: ElevatedButton.icon(
+                          onPressed: state.isFnirActive 
+                            ? (state.isFnirQualityActive 
+                                ? () => _stopFnirQualityFor(device.id) 
+                                : () => _startFnirQualityFor(device.id))
+                            : null, // Disable when fNIRS signal is not active
+                          icon: Icon(state.isFnirQualityActive ? Icons.stop : Icons.analytics),
+                          label: Text(state.isFnirQualityActive ? 'Stop fNIRS Quality' : 'Start fNIRS Quality'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: state.isFnirQualityActive 
+                              ? Colors.red 
+                              : (state.isFnirActive ? Colors.deepPurple : Colors.grey),
+                            foregroundColor: Colors.white,
+                          ),
                         ),
                       ),
                     ),
