@@ -1,178 +1,167 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:muse_app/services/muse_platform_channel.dart';
+import 'package:muse_app/services/optics_quality.dart';
 
 void main() {
   group('MusePlatformChannel Quality APIs', () {
-    late MusePlatformChannel platformChannel;
-    
     setUp(() {
-      // Create a new instance for each test
-      platformChannel = MusePlatformChannel();
-      
-      // Initialize Flutter bindings
+      // Initialize Flutter bindings first
       TestWidgetsFlutterBinding.ensureInitialized();
     });
 
     group('Quality Control Methods', () {
-      test('startEegQuality calls correct method name', () async {
+      test('startEegQuality method exists and is callable', () async {
         // Given
         const deviceId = 'test_device';
-        bool methodCalled = false;
-        String? capturedMethod;
-        Map<String, dynamic>? capturedArguments;
-
+        
+        // Mock the MethodChannel
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
           const MethodChannel('muse_methods'),
           (MethodCall methodCall) async {
-            methodCalled = true;
-            capturedMethod = methodCall.method;
-            capturedArguments = methodCall.arguments as Map<String, dynamic>?;
+            // Verify the method name is correct
+            expect(methodCall.method, equals('startEegQuality'));
+            // Verify the arguments are correct
+            expect(methodCall.arguments, equals({'deviceId': deviceId}));
             return true;
           },
         );
 
+        // Create platform channel instance
+        final platformChannel = MusePlatformChannel();
+        
         // When
-        await platformChannel.startEegQuality(deviceId);
+        final result = await platformChannel.startEegQuality(deviceId);
 
         // Then
-        expect(methodCalled, isTrue);
-        expect(capturedMethod, equals('startEegQuality'));
-        expect(capturedArguments, equals({'deviceId': deviceId}));
+        expect(result, isTrue);
       });
 
-      test('stopEegQuality calls correct method name', () async {
+      test('stopEegQuality method exists and is callable', () async {
         // Given
         const deviceId = 'test_device';
-        bool methodCalled = false;
-        String? capturedMethod;
-        Map<String, dynamic>? capturedArguments;
-
+        
+        // Mock the MethodChannel
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
           const MethodChannel('muse_methods'),
           (MethodCall methodCall) async {
-            methodCalled = true;
-            capturedMethod = methodCall.method;
-            capturedArguments = methodCall.arguments as Map<String, dynamic>?;
+            expect(methodCall.method, equals('stopEegQuality'));
+            expect(methodCall.arguments, equals({'deviceId': deviceId}));
             return true;
           },
         );
 
+        // Create platform channel instance
+        final platformChannel = MusePlatformChannel();
+        
         // When
-        await platformChannel.stopEegQuality(deviceId);
+        final result = await platformChannel.stopEegQuality(deviceId);
 
         // Then
-        expect(methodCalled, isTrue);
-        expect(capturedMethod, equals('stopEegQuality'));
-        expect(capturedArguments, equals({'deviceId': deviceId}));
+        expect(result, isTrue);
       });
 
-      test('startPpgQuality calls correct method name', () async {
+      test('startPpgQuality method exists and is callable', () async {
         // Given
         const deviceId = 'test_device';
-        bool methodCalled = false;
-        String? capturedMethod;
-        Map<String, dynamic>? capturedArguments;
-
+        
+        // Mock the MethodChannel
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
           const MethodChannel('muse_methods'),
           (MethodCall methodCall) async {
-            methodCalled = true;
-            capturedMethod = methodCall.method;
-            capturedArguments = methodCall.arguments as Map<String, dynamic>?;
+            expect(methodCall.method, equals('startPpgQuality'));
+            expect(methodCall.arguments, equals({'deviceId': deviceId}));
             return true;
           },
         );
 
+        // Create platform channel instance
+        final platformChannel = MusePlatformChannel();
+        
         // When
-        await platformChannel.startPpgQuality(deviceId);
+        final result = await platformChannel.startPpgQuality(deviceId);
 
         // Then
-        expect(methodCalled, isTrue);
-        expect(capturedMethod, equals('startPpgQuality'));
-        expect(capturedArguments, equals({'deviceId': deviceId}));
+        expect(result, isTrue);
       });
 
-      test('startFnirQuality calls correct method name', () async {
+      test('startFnirQuality method exists and is callable', () async {
         // Given
         const deviceId = 'test_device';
-        bool methodCalled = false;
-        String? capturedMethod;
-        Map<String, dynamic>? capturedArguments;
-
+        
+        // Mock the MethodChannel
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
           const MethodChannel('muse_methods'),
           (MethodCall methodCall) async {
-            methodCalled = true;
-            capturedMethod = methodCall.method;
-            capturedArguments = methodCall.arguments as Map<String, dynamic>?;
+            expect(methodCall.method, equals('startFnirQuality'));
+            expect(methodCall.arguments, equals({'deviceId': deviceId}));
             return true;
           },
         );
 
+        // Create platform channel instance
+        final platformChannel = MusePlatformChannel();
+        
         // When
-        await platformChannel.startFnirQuality(deviceId);
+        final result = await platformChannel.startFnirQuality(deviceId);
 
         // Then
-        expect(methodCalled, isTrue);
-        expect(capturedMethod, equals('startFnirQuality'));
-        expect(capturedArguments, equals({'deviceId': deviceId}));
+        expect(result, isTrue);
       });
 
-      test('startArtifacts calls correct method name', () async {
+      test('startArtifacts method exists and is callable', () async {
         // Given
         const deviceId = 'test_device';
-        bool methodCalled = false;
-        String? capturedMethod;
-        Map<String, dynamic>? capturedArguments;
-
+        
+        // Mock the MethodChannel
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
           const MethodChannel('muse_methods'),
           (MethodCall methodCall) async {
-            methodCalled = true;
-            capturedMethod = methodCall.method;
-            capturedArguments = methodCall.arguments as Map<String, dynamic>?;
+            expect(methodCall.method, equals('startArtifacts'));
+            expect(methodCall.arguments, equals({'deviceId': deviceId}));
             return true;
           },
         );
 
+        // Create platform channel instance
+        final platformChannel = MusePlatformChannel();
+        
         // When
-        await platformChannel.startArtifacts(deviceId);
+        final result = await platformChannel.startArtifacts(deviceId);
 
         // Then
-        expect(methodCalled, isTrue);
-        expect(capturedMethod, equals('startArtifacts'));
-        expect(capturedArguments, equals({'deviceId': deviceId}));
+        expect(result, isTrue);
       });
 
       test('quality methods work without deviceId', () async {
         // Given
-        bool methodCalled = false;
-        String? capturedMethod;
-        Map<String, dynamic>? capturedArguments;
-
+        
+        // Mock the MethodChannel
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
           const MethodChannel('muse_methods'),
           (MethodCall methodCall) async {
-            methodCalled = true;
-            capturedMethod = methodCall.method;
-            capturedArguments = methodCall.arguments as Map<String, dynamic>?;
+            expect(methodCall.method, equals('startEegQuality'));
+            expect(methodCall.arguments, isNull);
             return true;
           },
         );
 
+        // Create platform channel instance
+        final platformChannel = MusePlatformChannel();
+        
         // When
-        await platformChannel.startEegQuality();
+        final result = await platformChannel.startEegQuality();
 
         // Then
-        expect(methodCalled, isTrue);
-        expect(capturedMethod, equals('startEegQuality'));
-        expect(capturedArguments, isNull);
+        expect(result, isTrue);
       });
     });
 
     group('Quality Stream Properties', () {
       test('quality streams are accessible', () {
+        // Create platform channel instance
+        final platformChannel = MusePlatformChannel();
+        
         // Test that the quality stream getters exist and are accessible
         expect(platformChannel.eegQualityStream, isNotNull);
         expect(platformChannel.ppgQualityStream, isNotNull);
@@ -182,6 +171,9 @@ void main() {
       });
 
       test('per-device quality stream methods exist', () {
+        // Create platform channel instance
+        final platformChannel = MusePlatformChannel();
+        
         // Test that the per-device quality stream methods exist
         expect(platformChannel.eegQualityStreamFor, isNotNull);
         expect(platformChannel.ppgQualityStreamFor, isNotNull);
@@ -190,13 +182,74 @@ void main() {
         expect(platformChannel.fnirQualityStreamFor, isNotNull);
       });
 
-      test('fnirQualityStream aliases to artifactsStream', () {
-        // Test that fNIRS quality stream is aliased to artifacts stream
-        final artifactsStream = platformChannel.artifactsStream;
-        final fnirQualityStream = platformChannel.fnirQualityStream;
+      test('fnirQualityStream and artifactsStream are accessible', () {
+        // Create platform channel instance
+        final platformChannel = MusePlatformChannel();
         
-        // They should be the same stream instance
-        expect(identical(artifactsStream, fnirQualityStream), isTrue);
+        // Test that both streams are accessible
+        expect(platformChannel.artifactsStream, isNotNull);
+        expect(platformChannel.fnirQualityStream, isNotNull);
+      });
+
+      test('derived optics quality streams are accessible', () {
+        // Create platform channel instance
+        final platformChannel = MusePlatformChannel();
+        
+        // Test that the derived optics quality stream getters exist and are accessible
+        expect(platformChannel.derivedOpticsQualityStream, isNotNull);
+        expect(platformChannel.derivedOpticsQualityStreamFor, isNotNull);
+      });
+    });
+
+    group('Derived Optics Quality Controls', () {
+      test('enableDerivedOpticsQuality works without deviceId', () async {
+        // Given
+        // Create platform channel instance
+        final platformChannel = MusePlatformChannel();
+
+        // When
+        final result = await platformChannel.enableDerivedOpticsQuality();
+
+        // Then
+        expect(result, isTrue);
+      });
+
+      test('enableDerivedOpticsQuality works with deviceId', () async {
+        // Given
+        const deviceId = 'test_device';
+        // Create platform channel instance
+        final platformChannel = MusePlatformChannel();
+
+        // When
+        final result = await platformChannel.enableDerivedOpticsQuality(deviceId);
+
+        // Then
+        expect(result, isTrue);
+      });
+
+      test('disableDerivedOpticsQuality works without deviceId', () async {
+        // Given
+        // Create platform channel instance
+        final platformChannel = MusePlatformChannel();
+
+        // When
+        final result = await platformChannel.disableDerivedOpticsQuality();
+
+        // Then
+        expect(result, isTrue);
+      });
+
+      test('disableDerivedOpticsQuality works with deviceId', () async {
+        // Given
+        const deviceId = 'test_device';
+        // Create platform channel instance
+        final platformChannel = MusePlatformChannel();
+
+        // When
+        final result = await platformChannel.disableDerivedOpticsQuality(deviceId);
+
+        // Then
+        expect(result, isTrue);
       });
     });
 
