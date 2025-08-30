@@ -23,6 +23,15 @@ object Constants {
         const val STOP_PPG = "stopPpg"
         const val START_FNIR = "startFnir"
         const val STOP_FNIR = "stopFnir"
+        // Quality measurement controls
+        const val START_EEG_QUALITY = "startEegQuality"
+        const val STOP_EEG_QUALITY = "stopEegQuality"
+        const val START_PPG_QUALITY = "startPpgQuality"
+        const val STOP_PPG_QUALITY = "stopPpgQuality"
+        const val START_FNIR_QUALITY = "startFnirQuality"
+        const val STOP_FNIR_QUALITY = "stopFnirQuality"
+        const val START_ARTIFACTS = "startArtifacts"
+        const val STOP_ARTIFACTS = "stopArtifacts"
         // Device information
         const val GET_DEVICE_INFO = "getDeviceInfo"
         const val GET_ALL_DEVICE_INFO = "getAllDeviceInfo"
@@ -105,6 +114,9 @@ object Constants {
         const val CONNECT_FAILURE = "CONNECT_FAILURE"
         const val DISCONNECT_FAILURE = "DISCONNECT_FAILURE"
         const val DEVICE_ERROR_GENERIC = "DEVICE_ERROR_GENERIC"
+        // Quality measurement error codes
+        const val QUALITY_START_ERROR = "QUALITY_START_ERROR"
+        const val QUALITY_STOP_ERROR = "QUALITY_STOP_ERROR"
     }
 
     /**
