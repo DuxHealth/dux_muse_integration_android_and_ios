@@ -248,10 +248,23 @@ class MuseService(
             val errorListener = object : MuseErrorListener() {
                 override fun receiveError(error: com.choosemuse.libmuse.Error, m: Muse) {
                     try {
+                        // Map SDK Error to meaningful code, fallback to DEVICE_ERROR_GENERIC
+                        val errorCode = when (error.type.toString()) {
+                            "INVALID_ARGUMENT" -> "INVALID_ARGUMENT"
+                            "PERMISSION_DENIED" -> "PERMISSION_DENIED"
+                            "CONNECTION_ERROR" -> "CONNECTION_ERROR"
+                            "STREAMING_ERROR" -> "STREAMING_ERROR"
+                            else -> "DEVICE_ERROR_GENERIC"
+                        }
+                        
+                        // Emit DEVICE_ERROR with canonical payload shape
                         emitter.emit(Constants.EventTypes.DEVICE_ERROR, mapOf(
-                            "error" to "Device error",
-                            "details" to error.info,
-                            "deviceId" to deviceId
+                            Constants.ErrorPayload.CODE to errorCode,
+                            Constants.ErrorPayload.MESSAGE to "Device error: ${error.info}",
+                            Constants.ErrorPayload.OPERATION to Constants.Operations.DEVICE_OPERATION,
+                            Constants.ErrorPayload.DEVICE_ID to deviceId,
+                            Constants.ErrorPayload.DETAILS to error.info,
+                            Constants.ErrorPayload.TIMESTAMP to System.currentTimeMillis()
                         ))
                     } catch (e: Exception) {
                         MuseLogger.e("Error processing device error for $deviceId", TAG, e)
