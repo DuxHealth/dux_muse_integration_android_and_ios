@@ -307,7 +307,13 @@ class MuseService(
                         }
                     } catch (e: Exception) {
                         MuseLogger.e("Error processing connection packet for $deviceId", TAG, e)
-                        emitter.emit(Constants.EventTypes.CONNECTION_ERROR, mapOf("error" to (e.message ?: "unknown")))
+                        emitter.emit(Constants.EventTypes.CONNECTION_ERROR, mapOf(
+                            Constants.ErrorPayload.CODE to Constants.ErrorCodes.CONNECT_FAILURE,
+                            Constants.ErrorPayload.MESSAGE to (e.message ?: "unknown"),
+                            Constants.ErrorPayload.OPERATION to Constants.Operations.CONNECT_OPERATION,
+                            Constants.ErrorPayload.DEVICE_ID to deviceId,
+                            Constants.ErrorPayload.TIMESTAMP to System.currentTimeMillis()
+                        ))
                     }
                 }
             }
