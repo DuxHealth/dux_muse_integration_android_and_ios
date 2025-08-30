@@ -217,6 +217,19 @@ class MuseService(
     fun startFnir(deviceId: String? = null): Boolean = registerTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.OPTICS)
     fun stopFnir(deviceId: String? = null): Boolean = unregisterTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.OPTICS)
 
+    // --- Quality measurement controls ---
+    fun startEegQuality(deviceId: String? = null): Boolean = registerTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.IS_GOOD)
+    fun stopEegQuality(deviceId: String? = null): Boolean = unregisterTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.IS_GOOD)
+
+    fun startPpgQuality(deviceId: String? = null): Boolean = registerTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.IS_PPG_GOOD)
+    fun stopPpgQuality(deviceId: String? = null): Boolean = unregisterTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.IS_PPG_GOOD)
+
+    fun startFnirQuality(deviceId: String? = null): Boolean = registerTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.ARTIFACTS)
+    fun stopFnirQuality(deviceId: String? = null): Boolean = unregisterTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.ARTIFACTS)
+
+    fun startArtifacts(deviceId: String? = null): Boolean = registerTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.ARTIFACTS)
+    fun stopArtifacts(deviceId: String? = null): Boolean = unregisterTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.ARTIFACTS)
+
     private fun registerTypeForDevices(deviceId: String?, type: com.choosemuse.libmuse.MuseDataPacketType): Boolean {
         return try {
             val ids = if (deviceId == null) {

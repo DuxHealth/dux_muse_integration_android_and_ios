@@ -248,6 +248,39 @@ class MainActivity : FlutterActivity() {
                     val ok = museService.stopFnir(deviceId)
                     if (ok) result.success(true) else result.error(Constants.ErrorCodes.STREAMING_ERROR, "Failed to stop FNIR listener", null)
                 }
+                // Quality measurement controls
+                override fun startEegQuality(deviceId: String?, result: MethodChannel.Result) {
+                    val ok = museService.startEegQuality(deviceId)
+                    if (ok) result.success(true) else result.error(Constants.ErrorCodes.QUALITY_START_ERROR, "Failed to start EEG quality measurement", null)
+                }
+                override fun stopEegQuality(deviceId: String?, result: MethodChannel.Result) {
+                    val ok = museService.stopEegQuality(deviceId)
+                    if (ok) result.success(true) else result.error(Constants.ErrorCodes.QUALITY_STOP_ERROR, "Failed to stop EEG quality measurement", null)
+                }
+                override fun startPpgQuality(deviceId: String?, result: MethodChannel.Result) {
+                    val ok = museService.startPpgQuality(deviceId)
+                    if (ok) result.success(true) else result.error(Constants.ErrorCodes.QUALITY_START_ERROR, "Failed to start PPG quality measurement", null)
+                }
+                override fun stopPpgQuality(deviceId: String?, result: MethodChannel.Result) {
+                    val ok = museService.stopPpgQuality(deviceId)
+                    if (ok) result.success(true) else result.error(Constants.ErrorCodes.QUALITY_STOP_ERROR, "Failed to stop PPG quality measurement", null)
+                }
+                override fun startFnirQuality(deviceId: String?, result: MethodChannel.Result) {
+                    val ok = museService.startFnirQuality(deviceId)
+                    if (ok) result.success(true) else result.error(Constants.ErrorCodes.QUALITY_START_ERROR, "Failed to start FNIR quality measurement", null)
+                }
+                override fun stopFnirQuality(deviceId: String?, result: MethodChannel.Result) {
+                    val ok = museService.stopFnirQuality(deviceId)
+                    if (ok) result.success(true) else result.error(Constants.ErrorCodes.QUALITY_STOP_ERROR, "Failed to stop FNIR quality measurement", null)
+                }
+                override fun startArtifacts(deviceId: String?, result: MethodChannel.Result) {
+                    val ok = museService.startArtifacts(deviceId)
+                    if (ok) result.success(true) else result.error(Constants.ErrorCodes.QUALITY_START_ERROR, "Failed to start artifacts measurement", null)
+                }
+                override fun stopArtifacts(deviceId: String?, result: MethodChannel.Result) {
+                    val ok = museService.stopArtifacts(deviceId)
+                    if (ok) result.success(true) else result.error(Constants.ErrorCodes.QUALITY_STOP_ERROR, "Failed to stop artifacts measurement", null)
+                }
                 override fun getDeviceInfo(deviceId: String?, result: MethodChannel.Result) {
                     try {
                         if (!isSdkInitialized) {
