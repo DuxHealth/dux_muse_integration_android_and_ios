@@ -219,6 +219,24 @@ class _MyHomePageState extends State<MyHomePage> {
       state.fnirCount++;
       setState(() {});
     });
+    
+    // Quality measurement stream subscriptions
+    state.eegQualitySub ??= _museChannel.eegQualityStreamFor(deviceId).listen((data) {
+      state.eegQualityCount++;
+      setState(() {});
+    });
+    state.ppgQualitySub ??= _museChannel.ppgQualityStreamFor(deviceId).listen((data) {
+      state.ppgQualityCount++;
+      setState(() {});
+    });
+    state.heartQualitySub ??= _museChannel.heartQualityStreamFor(deviceId).listen((data) {
+      state.heartQualityCount++;
+      setState(() {});
+    });
+    state.artifactsSub ??= _museChannel.artifactsStreamFor(deviceId).listen((data) {
+      state.artifactsCount++;
+      setState(() {});
+    });
   }
 
   /// Toggle the expansion state of a device to show/hide comprehensive details
@@ -242,6 +260,16 @@ class _MyHomePageState extends State<MyHomePage> {
     state.eegSub = null;
     state.ppgSub = null;
     state.fnirSub = null;
+    
+    // Cancel quality measurement stream subscriptions
+    state.eegQualitySub?.cancel();
+    state.ppgQualitySub?.cancel();
+    state.heartQualitySub?.cancel();
+    state.artifactsSub?.cancel();
+    state.eegQualitySub = null;
+    state.ppgQualitySub = null;
+    state.heartQualitySub = null;
+    state.artifactsSub = null;
   }
 
   /// Build the comprehensive device details widget
@@ -1315,6 +1343,111 @@ class _MyHomePageState extends State<MyHomePage> {
       await _maybeTxOff(deviceId);
     }
   }
+
+  // --- Quality measurement controls ---
+  Future<void> _startEegQualityFor(String deviceId) async {
+    try {
+      _log.info('Starting EEG quality measurement for $deviceId');
+      final ok = await _museChannel.startEegQuality(deviceId);
+      if (ok) {
+        setState(() {
+          final state = _deviceSignals[deviceId];
+          if (state != null) {
+            state.isEegQualityActive = true;
+            state.eegQualityCount = 0;
+          }
+        });
+      }
+    } catch (e) {
+      _log.error('Failed to start EEG quality measurement for device $deviceId: $e');
+    }
+  }
+
+  Future<void> _stopEegQualityFor(String deviceId) async {
+    _log.info('Stopping EEG quality measurement for $deviceId');
+    final ok = await _museChannel.stopEegQuality(deviceId);
+    if (ok) {
+      setState(() { _deviceSignals[deviceId]?.isEegQualityActive = false; });
+    }
+  }
+
+  Future<void> _startPpgQualityFor(String deviceId) async {
+    try {
+      _log.info('Starting PPG quality measurement for $deviceId');
+      final ok = await _museChannel.startPpgQuality(deviceId);
+      if (ok) {
+        setState(() {
+          final state = _deviceSignals[deviceId];
+          if (state != null) {
+            state.isPpgQualityActive = true;
+            state.ppgQualityCount = 0;
+          }
+        });
+      }
+    } catch (e) {
+      _log.error('Failed to start PPG quality measurement for device $deviceId: $e');
+    }
+  }
+
+  Future<void> _stopPpgQualityFor(String deviceId) async {
+    _log.info('Stopping PPG quality measurement for $deviceId');
+    final ok = await _museChannel.stopPpgQuality(deviceId);
+    if (ok) {
+      setState(() { _deviceSignals[deviceId]?.isPpgQualityActive = false; });
+    }
+  }
+
+  Future<void> _startFnirQualityFor(String deviceId) async {
+    try {
+      _log.info('Starting fNIRS quality measurement for $deviceId');
+      final ok = await _museChannel.startFnirQuality(deviceId);
+      if (ok) {
+        setState(() {
+          final state = _deviceSignals[deviceId];
+          if (state != null) {
+            state.isFnirQualityActive = true;
+            // Note: fNIRS quality is backed by artifacts, so we don't reset artifactsCount
+          }
+        });
+      }
+    } catch (e) {
+      _log.error('Failed to start fNIRS quality measurement for device $deviceId: $e');
+    }
+  }
+
+  Future<void> _stopFnirQualityFor(String deviceId) async {
+    _log.info('Stopping fNIRS quality measurement for $deviceId');
+    final ok = await _museChannel.stopFnirQuality(deviceId);
+    if (ok) {
+      setState(() { _deviceSignals[deviceId]?.isFnirQualityActive = false; });
+    }
+  }
+
+  Future<void> _startArtifactsFor(String deviceId) async {
+    try {
+      _log.info('Starting artifacts detection for $deviceId');
+      final ok = await _museChannel.startArtifacts(deviceId);
+      if (ok) {
+        setState(() {
+          final state = _deviceSignals[deviceId];
+          if (state != null) {
+            state.isArtifactsActive = true;
+            state.artifactsCount = 0;
+          }
+        });
+      }
+    } catch (e) {
+      _log.error('Failed to start artifacts detection for device $deviceId: $e');
+    }
+  }
+
+  Future<void> _stopArtifactsFor(String deviceId) async {
+    _log.info('Stopping artifacts detection for $deviceId');
+    final ok = await _museChannel.stopArtifacts(deviceId);
+    if (ok) {
+      setState(() { _deviceSignals[deviceId]?.isArtifactsActive = false; });
+    }
+  }
   
   
 
@@ -1817,6 +1950,141 @@ class _MyHomePageState extends State<MyHomePage> {
                     _counterChip('FNIR', state.fnirCount, state.isFnirActive ? Colors.purple : Colors.grey),
                   ],
                 ),
+
+                const SizedBox(height: 16),
+                
+                // Quality Measurement Section Header
+                Text(
+                  'Quality Measurement',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.grey[700],
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                // EEG Quality row
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: state.isEegQualityActive 
+                          ? () => _stopEegQualityFor(device.id) 
+                          : () => _startEegQualityFor(device.id),
+                        icon: Icon(state.isEegQualityActive ? Icons.stop : Icons.analytics),
+                        label: Text(state.isEegQualityActive ? 'Stop EEG Quality' : 'Start EEG Quality'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: state.isEegQualityActive 
+                            ? Colors.red 
+                            : Colors.teal,
+                          foregroundColor: Colors.white,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _counterChip('EEG Q', state.eegQualityCount, state.isEegQualityActive ? Colors.teal : Colors.grey),
+                  ],
+                ),
+
+                const SizedBox(height: 10),
+
+                // PPG Quality row
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: state.isPpgQualityActive 
+                          ? () => _stopPpgQualityFor(device.id) 
+                          : () => _startPpgQualityFor(device.id),
+                        icon: Icon(state.isPpgQualityActive ? Icons.stop : Icons.analytics),
+                        label: Text(state.isPpgQualityActive ? 'Stop PPG Quality' : 'Start PPG Quality'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: state.isPpgQualityActive 
+                            ? Colors.red 
+                            : Colors.indigo,
+                          foregroundColor: Colors.white,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _counterChip('PPG Q', state.ppgQualityCount, state.isPpgQualityActive ? Colors.indigo : Colors.grey),
+                  ],
+                ),
+
+                const SizedBox(height: 10),
+
+                // Heart Quality row
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: state.isPpgQualityActive 
+                          ? () => _stopPpgQualityFor(device.id) 
+                          : () => _startPpgQualityFor(device.id),
+                        icon: Icon(state.isPpgQualityActive ? Icons.stop : Icons.favorite),
+                        label: Text(state.isPpgQualityActive ? 'Stop Heart Quality' : 'Start Heart Quality'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: state.isPpgQualityActive 
+                            ? Colors.red 
+                            : Colors.pink,
+                          foregroundColor: Colors.white,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _counterChip('Heart Q', state.heartQualityCount, state.isPpgQualityActive ? Colors.pink : Colors.grey),
+                  ],
+                ),
+
+                const SizedBox(height: 10),
+
+                // Artifacts row
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: state.isArtifactsActive 
+                          ? () => _stopArtifactsFor(device.id) 
+                          : () => _startArtifactsFor(device.id),
+                        icon: Icon(state.isArtifactsActive ? Icons.stop : Icons.warning),
+                        label: Text(state.isArtifactsActive ? 'Stop Artifacts' : 'Start Artifacts'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: state.isArtifactsActive 
+                            ? Colors.red 
+                            : Colors.orange,
+                          foregroundColor: Colors.white,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _counterChip('Artifacts', state.artifactsCount, state.isArtifactsActive ? Colors.orange : Colors.grey),
+                  ],
+                ),
+
+                const SizedBox(height: 10),
+
+                // fNIRS Quality row (aliased to artifacts)
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: state.isFnirQualityActive 
+                          ? () => _stopFnirQualityFor(device.id) 
+                          : () => _startFnirQualityFor(device.id),
+                        icon: Icon(state.isFnirQualityActive ? Icons.stop : Icons.analytics),
+                        label: Text(state.isFnirQualityActive ? 'Stop fNIRS Quality' : 'Start fNIRS Quality'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: state.isFnirQualityActive 
+                            ? Colors.red 
+                            : Colors.deepPurple,
+                          foregroundColor: Colors.white,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _counterChip('fNIRS Q', state.artifactsCount, state.isFnirQualityActive ? Colors.deepPurple : Colors.grey),
+                  ],
+                ),
               ],
             ),
           ),
@@ -1967,6 +2235,22 @@ class _DeviceSignalState {
   StreamSubscription<Map<String, dynamic>>? eegSub;
   StreamSubscription<Map<String, dynamic>>? ppgSub;
   StreamSubscription<Map<String, dynamic>>? fnirSub;
+  
+  // Quality measurement state
+  bool isEegQualityActive = false;
+  bool isPpgQualityActive = false;
+  bool isFnirQualityActive = false;
+  bool isArtifactsActive = false;
+  int eegQualityCount = 0;
+  int ppgQualityCount = 0;
+  int heartQualityCount = 0;
+  int artifactsCount = 0;
+  
+  // Quality measurement stream subscriptions
+  StreamSubscription<Map<String, dynamic>>? eegQualitySub;
+  StreamSubscription<Map<String, dynamic>>? ppgQualitySub;
+  StreamSubscription<Map<String, dynamic>>? heartQualitySub;
+  StreamSubscription<Map<String, dynamic>>? artifactsSub;
   
   // Preset management state
   List<PresetOption> availablePresets = [];
