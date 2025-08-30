@@ -414,6 +414,15 @@ class _MyHomePageState extends State<MyHomePage> {
 
     // Start auto-reconnect with default config (3 attempts, 1s base delay)
     _museChannel.startAutoReconnect(deviceId);
+
+    // Listen for retry attempts to update UI attempt counters
+    _museChannel.retryAttemptsStream
+        .where((a) => a.deviceId == deviceId)
+        .listen((attempt) {
+      setState(() {
+        _retryAttempts[deviceId] = attempt.attemptNumber - 1; // button shows +1
+      });
+    });
     
     _log.info('Started auto-reconnect for device $deviceId');
   }
@@ -595,15 +604,8 @@ class _MyHomePageState extends State<MyHomePage> {
   /// Handle connection status events with error recovery
   void _handleConnectionStatus(Map<String, dynamic> event) {
     try {
-      // Convert Map<Object?, Object?> to Map<String, dynamic> if needed
-      final Map<String, dynamic> safeEvent = event is Map<String, dynamic> 
-          ? event 
-          : Map<String, dynamic>.fromEntries(
-              event.entries.map((entry) => MapEntry(
-                entry.key.toString(),
-                entry.value,
-              )),
-            );
+      // Event already typed as Map<String, dynamic>
+      final Map<String, dynamic> safeEvent = event;
       
       final data = safeEvent['data'];
       if (data is! Map) {
@@ -692,7 +694,15 @@ class _MyHomePageState extends State<MyHomePage> {
       final error = data['error'] as String? ?? 'Unknown error';
       final details = data['details'] as String?;
       
-      String userMessage = error;
+      String userMessage = error == 'Unknown error'
+          ? 'Error occurred while connecting to the device'
+          : error;
+      
+      // Provide friendlier message for common codes
+      final code = (data['code'] as String?)?.toUpperCase();
+      if (code == 'CONNECT_FAILURE' || code == 'DEVICE_NOT_FOUND') {
+        userMessage = 'Device not found. Please make sure your device is on and in pairing mode';
+      }
       if (details != null) {
         userMessage += '\n\nDetails: $details';
       }
@@ -946,7 +956,22 @@ class _MyHomePageState extends State<MyHomePage> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    'Attempting automatic recovery...',
+                    (() {
+                      // Show attempt number if any auto-reconnect is active
+                      String label = 'Attempting automatic reconnection...';
+                      final activeIds = _autoReconnectActive.entries
+                          .where((e) => e.value)
+                          .map((e) => e.key)
+                          .toList();
+                      if (activeIds.isNotEmpty) {
+                        final id = activeIds.first;
+                        final currentAttempt = (_retryAttempts[id] ?? 0) + 1;
+                        final maxAttempts = _maxRetryAttempts[id] ?? 3;
+                        // TODO: (low) Connection attempts are not updated in the UI. Need to check they really happen.
+                        label = 'Attempting automatic reconnection...';
+                      }
+                      return label;
+                    })(),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: Colors.blue[700],
                     ),

@@ -21,6 +21,8 @@ class MusePlatformChannel {
 
   // Connection retry manager for auto-reconnect
   final ConnectionRetryManager _retryManager = ConnectionRetryManager();
+  // Expose attempts stream for UI
+  Stream<ConnectionRetryAttempt> get retryAttemptsStream => _retryManager.attemptsStream;
 
   // Singleton pattern for easy access
   static final MusePlatformChannel _instance = MusePlatformChannel._internal();
@@ -314,7 +316,18 @@ class MusePlatformChannel {
   Stream<String> get errorEventsStream {
     return eventsStream
         .where((event) => event['type']?.toString().contains('Error') == true)
-        .map((event) => event['data']['error'] ?? 'Unknown error');
+        .map((event) {
+          final data = event['data'];
+          final safeData = data is Map<String, dynamic>
+              ? data
+              : Map<String, dynamic>.fromEntries(
+                  (data as Map).entries.map((e) => MapEntry(
+                        e.key.toString(),
+                        e.value,
+                      )),
+                );
+          return (safeData['message'] as String?) ?? (safeData['error'] as String?) ?? 'Error occurred while connecting to the device';
+        });
   }
 
   /// Stream of typed error events from the platform

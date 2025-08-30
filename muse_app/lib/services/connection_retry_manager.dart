@@ -4,7 +4,6 @@ import 'dart:async';
 import 'dart:math';
 import '../models/connection_state.dart';
 import 'logging_service.dart';
-import 'dart:async';
 import 'package:muse_app/models/muse_error_event.dart';
 import 'package:muse_app/models/muse_status.dart';
 
@@ -51,19 +50,23 @@ class RetryConfig {
 
 /// Manages connection retry logic with exponential backoff
 class ConnectionRetryManager {
-  static const String _prefsKey = 'connection_retry_data';
+  // static const String _prefsKey = 'connection_retry_data'; // reserved for future persistence
   
   final LoggingService _log = LoggingService();
   final Map<String, List<ConnectionRetryAttempt>> _retryHistory = {};
   final Map<String, Timer> _activeRetries = {};
   final Map<String, RetryConfig> _deviceConfigs = {};
   final Set<String> _autoReconnectDevices = {};
+  final StreamController<ConnectionRetryAttempt> _attemptsController = StreamController<ConnectionRetryAttempt>.broadcast();
   StreamSubscription<MuseErrorEvent>? _errorSubscription;
   StreamSubscription<MuseStatus>? _statusSubscription;
   Future<bool> Function(String deviceId)? _reconnect;
   
   /// Default retry configuration
   static const RetryConfig defaultConfig = RetryConfig();
+
+  /// Stream of retry attempts for UI consumption
+  Stream<ConnectionRetryAttempt> get attemptsStream => _attemptsController.stream;
 
   /// Attach typed streams and reconnect callback for auto-reconnect orchestration
   void attachStreams({
@@ -97,9 +100,6 @@ class ConnectionRetryManager {
       setRetryConfig(deviceId, config);
     }
     _autoReconnectDevices.add(deviceId);
-    // Cancel any previous scheduled timer
-    _activeRetries[deviceId]?.cancel();
-    _activeRetries.remove(deviceId);
     _log.info('Started auto-reconnect for device $deviceId: ${getRetryConfig(deviceId).maxAttempts} attempts, ${getRetryConfig(deviceId).initialDelay} base delay');
   }
 
@@ -178,6 +178,10 @@ class ConnectionRetryManager {
     
     _retryHistory.putIfAbsent(deviceId, () => []).add(attempt);
     _log.info('Recorded retry attempt $attemptNumber for $deviceId: $attempt');
+    // Notify listeners (e.g., UI) about the new attempt
+    try {
+      _attemptsController.add(attempt);
+    } catch (_) {}
   }
 
   /// Get retry statistics for a device
@@ -313,5 +317,8 @@ class ConnectionRetryManager {
     _statusSubscription = null;
     _reconnect = null;
     _log.info('ConnectionRetryManager disposed');
+    try {
+      _attemptsController.close();
+    } catch (_) {}
   }
 }
