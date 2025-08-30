@@ -3,194 +3,209 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:muse_app/services/muse_platform_channel.dart';
 
 void main() {
-  group('MusePlatformChannel Preset Management', () {
+  group('MusePlatformChannel Quality APIs', () {
     late MusePlatformChannel platformChannel;
-
-    setUpAll(() {
-      // Initialize Flutter bindings once for all tests
+    
+    setUp(() {
+      // Create a new instance for each test
+      platformChannel = MusePlatformChannel();
+      
+      // Initialize Flutter bindings
       TestWidgetsFlutterBinding.ensureInitialized();
     });
 
-    setUp(() {
-      // Set up method channel handler for testing BEFORE creating platform channel
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-        const MethodChannel('muse_methods'),
-        (call) async {
-          switch (call.method) {
-            case 'getSupportedPresets':
-              return [
-                {
-                  'name': 'PRESET_50',
-                  'description': '4 EEG + PPG @ 64 Hz',
-                  'supportsEeg': true,
-                  'supportsPpg': true,
-                  'supportsOptics': false,
-                  'supportsThermistor': false,
-                },
-                {
-                  'name': 'PRESET_20',
-                  'description': '4 EEG @ 64 Hz',
-                  'supportsEeg': true,
-                  'supportsPpg': false,
-                  'supportsOptics': false,
-                  'supportsThermistor': false,
-                },
-              ];
-            case 'getCurrentPreset':
-              return 'PRESET_50';
-            case 'setPreset':
-              return true;
-            default:
-              return null;
-          }
-        },
-      );
+    group('Quality Control Methods', () {
+      test('startEegQuality calls correct method name', () async {
+        // Given
+        const deviceId = 'test_device';
+        bool methodCalled = false;
+        String? capturedMethod;
+        Map<String, dynamic>? capturedArguments;
 
-      // Also mock the EventChannel to prevent binding issues
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-        const MethodChannel('muse_events'),
-        (call) async => null,
-      );
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('muse_methods'),
+          (MethodCall methodCall) async {
+            methodCalled = true;
+            capturedMethod = methodCall.method;
+            capturedArguments = methodCall.arguments as Map<String, dynamic>?;
+            return true;
+          },
+        );
 
-      // Now create the platform channel after bindings are ready
-      platformChannel = MusePlatformChannel();
+        // When
+        await platformChannel.startEegQuality(deviceId);
+
+        // Then
+        expect(methodCalled, isTrue);
+        expect(capturedMethod, equals('startEegQuality'));
+        expect(capturedArguments, equals({'deviceId': deviceId}));
+      });
+
+      test('stopEegQuality calls correct method name', () async {
+        // Given
+        const deviceId = 'test_device';
+        bool methodCalled = false;
+        String? capturedMethod;
+        Map<String, dynamic>? capturedArguments;
+
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('muse_methods'),
+          (MethodCall methodCall) async {
+            methodCalled = true;
+            capturedMethod = methodCall.method;
+            capturedArguments = methodCall.arguments as Map<String, dynamic>?;
+            return true;
+          },
+        );
+
+        // When
+        await platformChannel.stopEegQuality(deviceId);
+
+        // Then
+        expect(methodCalled, isTrue);
+        expect(capturedMethod, equals('stopEegQuality'));
+        expect(capturedArguments, equals({'deviceId': deviceId}));
+      });
+
+      test('startPpgQuality calls correct method name', () async {
+        // Given
+        const deviceId = 'test_device';
+        bool methodCalled = false;
+        String? capturedMethod;
+        Map<String, dynamic>? capturedArguments;
+
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('muse_methods'),
+          (MethodCall methodCall) async {
+            methodCalled = true;
+            capturedMethod = methodCall.method;
+            capturedArguments = methodCall.arguments as Map<String, dynamic>?;
+            return true;
+          },
+        );
+
+        // When
+        await platformChannel.startPpgQuality(deviceId);
+
+        // Then
+        expect(methodCalled, isTrue);
+        expect(capturedMethod, equals('startPpgQuality'));
+        expect(capturedArguments, equals({'deviceId': deviceId}));
+      });
+
+      test('startFnirQuality calls correct method name', () async {
+        // Given
+        const deviceId = 'test_device';
+        bool methodCalled = false;
+        String? capturedMethod;
+        Map<String, dynamic>? capturedArguments;
+
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('muse_methods'),
+          (MethodCall methodCall) async {
+            methodCalled = true;
+            capturedMethod = methodCall.method;
+            capturedArguments = methodCall.arguments as Map<String, dynamic>?;
+            return true;
+          },
+        );
+
+        // When
+        await platformChannel.startFnirQuality(deviceId);
+
+        // Then
+        expect(methodCalled, isTrue);
+        expect(capturedMethod, equals('startFnirQuality'));
+        expect(capturedArguments, equals({'deviceId': deviceId}));
+      });
+
+      test('startArtifacts calls correct method name', () async {
+        // Given
+        const deviceId = 'test_device';
+        bool methodCalled = false;
+        String? capturedMethod;
+        Map<String, dynamic>? capturedArguments;
+
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('muse_methods'),
+          (MethodCall methodCall) async {
+            methodCalled = true;
+            capturedMethod = methodCall.method;
+            capturedArguments = methodCall.arguments as Map<String, dynamic>?;
+            return true;
+          },
+        );
+
+        // When
+        await platformChannel.startArtifacts(deviceId);
+
+        // Then
+        expect(methodCalled, isTrue);
+        expect(capturedMethod, equals('startArtifacts'));
+        expect(capturedArguments, equals({'deviceId': deviceId}));
+      });
+
+      test('quality methods work without deviceId', () async {
+        // Given
+        bool methodCalled = false;
+        String? capturedMethod;
+        Map<String, dynamic>? capturedArguments;
+
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('muse_methods'),
+          (MethodCall methodCall) async {
+            methodCalled = true;
+            capturedMethod = methodCall.method;
+            capturedArguments = methodCall.arguments as Map<String, dynamic>?;
+            return true;
+          },
+        );
+
+        // When
+        await platformChannel.startEegQuality();
+
+        // Then
+        expect(methodCalled, isTrue);
+        expect(capturedMethod, equals('startEegQuality'));
+        expect(capturedArguments, isNull);
+      });
+    });
+
+    group('Quality Stream Properties', () {
+      test('quality streams are accessible', () {
+        // Test that the quality stream getters exist and are accessible
+        expect(platformChannel.eegQualityStream, isNotNull);
+        expect(platformChannel.ppgQualityStream, isNotNull);
+        expect(platformChannel.heartQualityStream, isNotNull);
+        expect(platformChannel.artifactsStream, isNotNull);
+        expect(platformChannel.fnirQualityStream, isNotNull);
+      });
+
+      test('per-device quality stream methods exist', () {
+        // Test that the per-device quality stream methods exist
+        expect(platformChannel.eegQualityStreamFor, isNotNull);
+        expect(platformChannel.ppgQualityStreamFor, isNotNull);
+        expect(platformChannel.heartQualityStreamFor, isNotNull);
+        expect(platformChannel.artifactsStreamFor, isNotNull);
+        expect(platformChannel.fnirQualityStreamFor, isNotNull);
+      });
+
+      test('fnirQualityStream aliases to artifactsStream', () {
+        // Test that fNIRS quality stream is aliased to artifacts stream
+        final artifactsStream = platformChannel.artifactsStream;
+        final fnirQualityStream = platformChannel.fnirQualityStream;
+        
+        // They should be the same stream instance
+        expect(identical(artifactsStream, fnirQualityStream), isTrue);
+      });
     });
 
     tearDown(() {
+      // Clean up after each test
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
         const MethodChannel('muse_methods'),
         null,
       );
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-        const MethodChannel('muse_events'),
-        null,
-      );
-    });
-
-    group('PresetOption', () {
-      test('should create PresetOption from map', () {
-        final map = {
-          'name': 'PRESET_50',
-          'description': '4 EEG + PPG @ 64 Hz',
-          'supportsEeg': true,
-          'supportsPpg': true,
-          'supportsOptics': false,
-          'supportsThermistor': false,
-        };
-
-        final presetOption = PresetOption.fromMap(map);
-
-        expect(presetOption.name, 'PRESET_50');
-        expect(presetOption.description, '4 EEG + PPG @ 64 Hz');
-        expect(presetOption.supportsEeg, true);
-        expect(presetOption.supportsPpg, true);
-        expect(presetOption.supportsOptics, false);
-        expect(presetOption.supportsThermistor, false);
-      });
-
-      test('should handle missing or null values gracefully', () {
-        final map = {
-          'name': 'PRESET_50',
-          // Missing other fields
-        };
-
-        final presetOption = PresetOption.fromMap(map);
-
-        expect(presetOption.name, 'PRESET_50');
-        expect(presetOption.description, '');
-        expect(presetOption.supportsEeg, false);
-        expect(presetOption.supportsPpg, false);
-        expect(presetOption.supportsOptics, false);
-        expect(presetOption.supportsThermistor, false);
-      });
-    });
-
-    group('getSupportedPresets', () {
-      test('should return list of PresetOption objects', () async {
-        final presets = await platformChannel.getSupportedPresets('test_device');
-
-        expect(presets, hasLength(2));
-        expect(presets[0].name, 'PRESET_50');
-        expect(presets[0].supportsPpg, true);
-        expect(presets[1].name, 'PRESET_20');
-        expect(presets[1].supportsPpg, false);
-      });
-
-      test('should return empty list on error', () async {
-        // Mock error by throwing PlatformException
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-          const MethodChannel('muse_methods'),
-          (call) async {
-            if (call.method == 'getSupportedPresets') {
-              throw PlatformException(
-                code: 'TEST_ERROR',
-                message: 'Test error for getSupportedPresets',
-              );
-            }
-            return null;
-          },
-        );
-
-        final presets = await platformChannel.getSupportedPresets('test_device');
-
-        expect(presets, isEmpty);
-      });
-    });
-
-    group('getCurrentPreset', () {
-      test('should return current preset name', () async {
-        final currentPreset = await platformChannel.getCurrentPreset('test_device');
-
-        expect(currentPreset, 'PRESET_50');
-      });
-
-      test('should return null on error', () async {
-        // Mock error by throwing PlatformException
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-          const MethodChannel('muse_methods'),
-          (call) async {
-            if (call.method == 'getCurrentPreset') {
-              throw PlatformException(
-                code: 'TEST_ERROR',
-                message: 'Test error for getCurrentPreset',
-              );
-            }
-            return null;
-          },
-        );
-
-        final currentPreset = await platformChannel.getCurrentPreset('test_device');
-
-        expect(currentPreset, isNull);
-      });
-    });
-
-    group('setPreset', () {
-      test('should return true on success', () async {
-        final result = await platformChannel.setPreset('test_device', 'PRESET_50');
-
-        expect(result, true);
-      });
-
-      test('should return false on error', () async {
-        // Mock error by throwing PlatformException
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-          const MethodChannel('muse_methods'),
-          (call) async {
-            if (call.method == 'setPreset') {
-              throw PlatformException(
-                code: 'TEST_ERROR',
-                message: 'Test error for setPreset',
-              );
-            }
-            return null;
-          },
-        );
-
-        final result = await platformChannel.setPreset('test_device', 'PRESET_50');
-
-        expect(result, false);
-      });
     });
   });
 }

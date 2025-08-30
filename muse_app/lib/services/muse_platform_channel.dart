@@ -208,6 +208,48 @@ class MusePlatformChannel {
   Future<bool> startFnir([String? deviceId]) => _invokeSignalControl('startFnir', deviceId);
   Future<bool> stopFnir([String? deviceId]) => _invokeSignalControl('stopFnir', deviceId);
 
+  // --- Quality measurement controls ---
+  /// Start EEG quality measurement for specified device.
+  /// @param deviceId Optional device ID. If null, applies to all connected devices.
+  /// @return true if successful, false otherwise
+  Future<bool> startEegQuality([String? deviceId]) => _invokeSignalControl('startEegQuality', deviceId);
+  
+  /// Stop EEG quality measurement for specified device.
+  /// @param deviceId Optional device ID. If null, applies to all connected devices.
+  /// @return true if successful, false otherwise
+  Future<bool> stopEegQuality([String? deviceId]) => _invokeSignalControl('stopEegQuality', deviceId);
+  
+  /// Start PPG quality measurement for specified device.
+  /// @param deviceId Optional device ID. If null, applies to all connected devices.
+  /// @return true if successful, false otherwise
+  Future<bool> startPpgQuality([String? deviceId]) => _invokeSignalControl('startPpgQuality', deviceId);
+  
+  /// Stop PPG quality measurement for specified device.
+  /// @param deviceId Optional device ID. If null, applies to all connected devices.
+  /// @return true if successful, false otherwise
+  Future<bool> stopPpgQuality([String? deviceId]) => _invokeSignalControl('stopPpgQuality', deviceId);
+  
+  /// Start fNIRS quality measurement for specified device.
+  /// Note: Currently backed by artifacts detection (headband fit, blink, jaw clench).
+  /// @param deviceId Optional device ID. If null, applies to all connected devices.
+  /// @return true if successful, false otherwise
+  Future<bool> startFnirQuality([String? deviceId]) => _invokeSignalControl('startFnirQuality', deviceId);
+  
+  /// Stop fNIRS quality measurement for specified device.
+  /// @param deviceId Optional device ID. If null, applies to all connected devices.
+  /// @return true if successful, false otherwise
+  Future<bool> stopFnirQuality([String? deviceId]) => _invokeSignalControl('stopFnirQuality', deviceId);
+  
+  /// Start artifacts detection for specified device.
+  /// @param deviceId Optional device ID. If null, applies to all connected devices.
+  /// @return true if successful, false otherwise
+  Future<bool> startArtifacts([String? deviceId]) => _invokeSignalControl('startArtifacts', deviceId);
+  
+  /// Stop artifacts detection for specified device.
+  /// @param deviceId Optional device ID. If null, applies to all connected devices.
+  /// @return true if successful, false otherwise
+  Future<bool> stopArtifacts([String? deviceId]) => _invokeSignalControl('stopArtifacts', deviceId);
+
   // --- Preset management ---
   /// Get supported presets for a device based on its model.
   /// @param deviceId The device ID to get presets for
@@ -476,6 +518,32 @@ class MusePlatformChannel {
   /// { deviceId, type: 'OPTICS', payload: { timestamp, channels: {...} }, timestamp }
   Stream<Map<String, dynamic>> get fnirStream => _signalEventsOf('OPTICS');
 
+  // --- Quality measurement streams ---
+  /// Emits EEG quality data packets. Shape:
+  /// { deviceId, type: 'IS_GOOD', payload: { timestamp, channels: { EEG1: bool, EEG2: bool, EEG3: bool, EEG4: bool } }, timestamp }
+  /// Boolean values indicate good electrode contact (>0.5 threshold)
+  Stream<Map<String, dynamic>> get eegQualityStream => _signalEventsOf('IS_GOOD');
+  
+  /// Emits PPG quality data packets. Shape:
+  /// { deviceId, type: 'IS_PPG_GOOD', payload: { timestamp, channels: { IR: bool, RED: bool, AMBIENT: bool } }, timestamp }
+  /// Boolean values indicate good PPG signal quality (>0.5 threshold)
+  Stream<Map<String, dynamic>> get ppgQualityStream => _signalEventsOf('IS_PPG_GOOD');
+  
+  /// Emits heart rate quality data packets. Shape:
+  /// { deviceId, type: 'IS_HEART_GOOD', payload: { timestamp, isHeartSignalGood: bool }, timestamp }
+  /// Boolean value indicates good heart rate signal quality
+  Stream<Map<String, dynamic>> get heartQualityStream => _signalEventsOf('IS_HEART_GOOD');
+  
+  /// Emits artifacts detection data packets. Shape:
+  /// { deviceId, type: 'ARTIFACTS', payload: { timestamp, headbandOn: bool, blink: bool, jawClench: bool }, timestamp }
+  /// Boolean values indicate detection of various artifacts
+  Stream<Map<String, dynamic>> get artifactsStream => _signalEventsOf('ARTIFACTS');
+  
+  /// Emits fNIRS quality data packets. Currently aliased to artifacts stream.
+  /// Shape: Same as artifactsStream
+  /// Note: Future enhancement may provide separate fNIRS-specific quality metrics
+  Stream<Map<String, dynamic>> get fnirQualityStream => artifactsStream;
+
   // Per-device filtered streams
   Stream<Map<String, dynamic>> eegStreamFor(String deviceId) {
     return _dataPacketEvents.where((data) =>
@@ -491,6 +559,39 @@ class MusePlatformChannel {
     return _dataPacketEvents.where((data) =>
       data['deviceId'] == deviceId && data['type'] == 'OPTICS');
   }
+
+  // Per-device filtered quality streams
+  /// Emits EEG quality data packets for a specific device. Shape:
+  /// { deviceId, type: 'IS_GOOD', payload: { timestamp, channels: { EEG1: bool, EEG2: bool, EEG3: bool, EEG4: bool } }, timestamp }
+  Stream<Map<String, dynamic>> eegQualityStreamFor(String deviceId) {
+    return _dataPacketEvents.where((data) =>
+      data['deviceId'] == deviceId && data['type'] == 'IS_GOOD');
+  }
+
+  /// Emits PPG quality data packets for a specific device. Shape:
+  /// { deviceId, type: 'IS_PPG_GOOD', payload: { timestamp, channels: { IR: bool, RED: bool, AMBIENT: bool } }, timestamp }
+  Stream<Map<String, dynamic>> ppgQualityStreamFor(String deviceId) {
+    return _dataPacketEvents.where((data) =>
+      data['deviceId'] == deviceId && data['type'] == 'IS_PPG_GOOD');
+  }
+
+  /// Emits heart rate quality data packets for a specific device. Shape:
+  /// { deviceId, type: 'IS_HEART_GOOD', payload: { timestamp, isHeartSignalGood: bool }, timestamp }
+  Stream<Map<String, dynamic>> heartQualityStreamFor(String deviceId) {
+    return _dataPacketEvents.where((data) =>
+      data['deviceId'] == deviceId && data['type'] == 'IS_HEART_GOOD');
+  }
+
+  /// Emits artifacts detection data packets for a specific device. Shape:
+  /// { deviceId, type: 'ARTIFACTS', payload: { timestamp, headbandOn: bool, blink: bool, jawClench: bool }, timestamp }
+  Stream<Map<String, dynamic>> artifactsStreamFor(String deviceId) {
+    return _dataPacketEvents.where((data) =>
+      data['deviceId'] == deviceId && data['type'] == 'ARTIFACTS');
+  }
+
+  /// Emits fNIRS quality data packets for a specific device. Currently aliased to artifacts stream.
+  /// Shape: Same as artifactsStreamFor
+  Stream<Map<String, dynamic>> fnirQualityStreamFor(String deviceId) => artifactsStreamFor(deviceId);
 
   // Auto-reconnect management
   void startAutoReconnect(String deviceId, {RetryConfig? config}) {
