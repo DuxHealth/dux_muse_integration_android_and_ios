@@ -122,6 +122,10 @@ class _MyHomePageState extends State<MyHomePage> {
         setState(() {
           state.availablePresets = results[0] as List<PresetOption>;
           state.currentPreset = results[1] as String?;
+          state.updateSignalSupport(state.availablePresets.firstWhere(
+            (preset) => preset.name == state.currentPreset,
+            orElse: () => PresetOption.fromMap({}),
+          ));
         });
       }
     } catch (e) {
@@ -149,7 +153,18 @@ class _MyHomePageState extends State<MyHomePage> {
           setState(() {
             state.currentPreset = presetName;
             state.isApplyingPreset = false;
+            state.updateSignalSupport(state.availablePresets.firstWhere(
+              (preset) => preset.name == state.currentPreset,
+              orElse: () => PresetOption.fromMap({}),
+            ));
           });
+          
+          // Automatically stop signals that are no longer supported
+          final newPreset = state.availablePresets.firstWhere(
+            (preset) => preset.name == presetName,
+            orElse: () => PresetOption.fromMap({}),
+          );
+          await _stopUnsupportedSignals(deviceId, newPreset);
           
           // Optionally refresh current preset from device
           _fetchPresetInfo(deviceId);
@@ -507,18 +522,10 @@ class _MyHomePageState extends State<MyHomePage> {
                   runSpacing: 4.0,
                   children: [
                     if (state.currentPreset != null) ...[
-                      _buildSignalBadge('EEG', state.availablePresets
-                          .firstWhere((p) => p.name == state.currentPreset, orElse: () => PresetOption.fromMap({}))
-                          .supportsEeg),
-                      _buildSignalBadge('PPG', state.availablePresets
-                          .firstWhere((p) => p.name == state.currentPreset, orElse: () => PresetOption.fromMap({}))
-                          .supportsPpg),
-                      _buildSignalBadge('OPT', state.availablePresets
-                          .firstWhere((p) => p.name == state.currentPreset, orElse: () => PresetOption.fromMap({}))
-                          .supportsOptics),
-                      _buildSignalBadge('THERM', state.availablePresets
-                          .firstWhere((p) => p.name == state.currentPreset, orElse: () => PresetOption.fromMap({}))
-                          .supportsThermistor),
+                      _buildSignalBadge('EEG', state.isSignalSupported('eeg')),
+                      _buildSignalBadge('PPG', state.isSignalSupported('ppg')),
+                      _buildSignalBadge('OPT', state.isSignalSupported('optics')),
+                      _buildSignalBadge('THERM', state.isSignalSupported('thermistor')),
                     ],
                   ],
                 ),
@@ -573,6 +580,118 @@ class _MyHomePageState extends State<MyHomePage> {
       backgroundColor: isSupported ? Colors.green : Colors.grey[300],
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
     );
+  }
+
+  /// Show a tooltip message for disabled signal buttons
+  void _showDisabledSignalTooltip(BuildContext context, String signalType, String? currentPreset) {
+    final presetName = currentPreset ?? "None";
+    final message = '$signalType not supported by current preset: $presetName';
+    
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        duration: const Duration(seconds: 3),
+        backgroundColor: Colors.orange[700],
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+    );
+  }
+
+  /// Validate if a signal can be started for a device based on current preset
+  bool _canStartSignal(String deviceId, String signalType) {
+    final state = _deviceSignals[deviceId];
+    if (state == null) return false;
+    
+    return state.isSignalSupported(signalType);
+  }
+
+  /// Show error message when trying to start an unsupported signal
+  void _showUnsupportedSignalError(BuildContext context, String signalType, String? currentPreset) {
+    final presetName = currentPreset ?? "None";
+    final message = 'Cannot start $signalType: not supported by current preset ($presetName)';
+    
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        duration: const Duration(seconds: 3),
+        backgroundColor: Colors.red[700],
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+    );
+  }
+
+  /// Automatically stop signals that are no longer supported by the current preset
+  Future<void> _stopUnsupportedSignals(String deviceId, PresetOption newPreset) async {
+    final state = _deviceSignals[deviceId];
+    if (state == null) return;
+
+    try {
+      _log.info('Checking for unsupported signals after preset change to ${newPreset.name} for device $deviceId');
+      
+      // Stop EEG if no longer supported
+      if (state.isEegActive && !newPreset.supportsEeg) {
+        _log.info('Stopping EEG for $deviceId: no longer supported by preset ${newPreset.name}');
+        await _museChannel.stopEeg(deviceId);
+        setState(() {
+          state.isEegActive = false;
+        });
+        
+        // Show notification to user
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('EEG stopped: not supported by preset ${newPreset.name}'),
+              backgroundColor: Colors.orange[700],
+              duration: const Duration(seconds: 3),
+            ),
+          );
+        }
+      }
+
+      // Stop PPG if no longer supported
+      if (state.isPpgActive && !newPreset.supportsPpg) {
+        _log.info('Stopping PPG for $deviceId: no longer supported by preset ${newPreset.name}');
+        await _museChannel.stopPpg(deviceId);
+        setState(() {
+          state.isPpgActive = false;
+        });
+        
+        // Show notification to user
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('PPG stopped: not supported by preset ${newPreset.name}'),
+              backgroundColor: Colors.orange[700],
+              duration: const Duration(seconds: 3),
+            ),
+          );
+        }
+      }
+
+      // Stop FNIR if no longer supported
+      if (state.isFnirActive && !newPreset.supportsOptics) {
+        _log.info('Stopping FNIR for $deviceId: no longer supported by preset ${newPreset.name}');
+        await _museChannel.stopFnir(deviceId);
+        setState(() {
+          state.isFnirActive = false;
+        });
+        
+        // Show notification to user
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('FNIR stopped: not supported by preset ${newPreset.name}'),
+              backgroundColor: Colors.orange[700],
+              duration: const Duration(seconds: 3),
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      _log.error('Failed to stop unsupported signals for device $deviceId: $e');
+    }
   }
 
   @override
@@ -1093,10 +1212,29 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   Future<void> _startEegFor(String deviceId) async {
-    _log.info('Starting EEG for $deviceId');
-    if (!await _ensureTxOn(deviceId)) return;
-    final ok = await _museChannel.startEeg(deviceId);
-    if (ok) setState(() { _deviceSignals[deviceId]?.isEegActive = true; });
+    try {
+      // Validate signal support before starting
+      if (!_canStartSignal(deviceId, 'eeg')) {
+        final state = _deviceSignals[deviceId];
+        _showUnsupportedSignalError(context, 'EEG', state?.currentPreset);
+        return;
+      }
+      
+      _log.info('Starting EEG for $deviceId');
+      if (!await _ensureTxOn(deviceId)) return;
+      final ok = await _museChannel.startEeg(deviceId);
+      if (ok) {
+        setState(() {
+          final state = _deviceSignals[deviceId];
+          if (state != null) {
+            state.isEegActive = true;
+            state.eegCount = 0;
+          }
+        });
+      }
+    } catch (e) {
+      _log.error('Failed to start EEG for device $deviceId: $e');
+    }
   }
 
   Future<void> _stopEegFor(String deviceId) async {
@@ -1109,10 +1247,29 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   Future<void> _startPpgFor(String deviceId) async {
-    _log.info('Starting PPG for $deviceId');
-    if (!await _ensureTxOn(deviceId)) return;
-    final ok = await _museChannel.startPpg(deviceId);
-    if (ok) setState(() { _deviceSignals[deviceId]?.isPpgActive = true; });
+    try {
+      // Validate signal support before starting
+      if (!_canStartSignal(deviceId, 'ppg')) {
+        final state = _deviceSignals[deviceId];
+        _showUnsupportedSignalError(context, 'PPG', state?.currentPreset);
+        return;
+      }
+      
+      _log.info('Starting PPG for $deviceId');
+      if (!await _ensureTxOn(deviceId)) return;
+      final ok = await _museChannel.startPpg(deviceId);
+      if (ok) {
+        setState(() {
+          final state = _deviceSignals[deviceId];
+          if (state != null) {
+            state.isPpgActive = true;
+            state.ppgCount = 0;
+          }
+        });
+      }
+    } catch (e) {
+      _log.error('Failed to start PPG for device $deviceId: $e');
+    }
   }
 
   Future<void> _stopPpgFor(String deviceId) async {
@@ -1125,10 +1282,29 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   Future<void> _startFnirFor(String deviceId) async {
-    _log.info('Starting FNIR for $deviceId');
-    if (!await _ensureTxOn(deviceId)) return;
-    final ok = await _museChannel.startFnir(deviceId);
-    if (ok) setState(() { _deviceSignals[deviceId]?.isFnirActive = true; });
+    try {
+      // Validate signal support before starting
+      if (!_canStartSignal(deviceId, 'optics')) {
+        final state = _deviceSignals[deviceId];
+        _showUnsupportedSignalError(context, 'FNIR (Optics)', state?.currentPreset);
+        return;
+      }
+      
+      _log.info('Starting FNIR for $deviceId');
+      if (!await _ensureTxOn(deviceId)) return;
+      final ok = await _museChannel.startFnir(deviceId);
+      if (ok) {
+        setState(() {
+          final state = _deviceSignals[deviceId];
+          if (state != null) {
+            state.isFnirActive = true;
+            state.fnirCount = 0;
+          }
+        });
+      }
+    } catch (e) {
+      _log.error('Failed to start FNIR for device $deviceId: $e');
+    }
   }
 
   Future<void> _stopFnirFor(String deviceId) async {
@@ -1558,13 +1734,22 @@ class _MyHomePageState extends State<MyHomePage> {
                 Row(
                   children: [
                     Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: state.isEegActive ? () => _stopEegFor(device.id) : () => _startEegFor(device.id),
-                        icon: Icon(state.isEegActive ? Icons.stop : Icons.play_arrow),
-                        label: Text(state.isEegActive ? 'Stop EEG' : 'Start EEG'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: state.isEegActive ? Colors.red : Colors.green,
-                          foregroundColor: Colors.white,
+                      child: Tooltip(
+                        message: state.isSignalSupported('eeg') 
+                          ? 'Start/Stop EEG signal acquisition'
+                          : 'EEG not supported by current preset: ${state.currentPreset ?? "None"}',
+                        child: ElevatedButton.icon(
+                          onPressed: state.isSignalSupported('eeg') 
+                            ? (state.isEegActive ? () => _stopEegFor(device.id) : () => _startEegFor(device.id))
+                            : () => _showDisabledSignalTooltip(context, 'EEG', state.currentPreset), // Show tooltip when disabled
+                          icon: Icon(state.isEegActive ? Icons.stop : Icons.play_arrow),
+                          label: Text(state.isEegActive ? 'Stop EEG' : 'Start EEG'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: state.isEegActive 
+                              ? Colors.red 
+                              : (state.isSignalSupported('eeg') ? Colors.green : Colors.grey),
+                            foregroundColor: Colors.white,
+                          ),
                         ),
                       ),
                     ),
@@ -1579,13 +1764,22 @@ class _MyHomePageState extends State<MyHomePage> {
                 Row(
                   children: [
                     Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: state.isPpgActive ? () => _stopPpgFor(device.id) : () => _startPpgFor(device.id),
-                        icon: Icon(state.isPpgActive ? Icons.stop : Icons.play_arrow),
-                        label: Text(state.isPpgActive ? 'Stop PPG' : 'Start PPG'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: state.isPpgActive ? Colors.red : Colors.blue,
-                          foregroundColor: Colors.white,
+                      child: Tooltip(
+                        message: state.isSignalSupported('ppg') 
+                          ? 'Start/Stop PPG signal acquisition'
+                          : 'PPG not supported by current preset: ${state.currentPreset ?? "None"}',
+                        child: ElevatedButton.icon(
+                          onPressed: state.isSignalSupported('ppg') 
+                            ? (state.isPpgActive ? () => _stopPpgFor(device.id) : () => _startPpgFor(device.id))
+                            : null, // Disable button when not supported
+                          icon: Icon(state.isPpgActive ? Icons.stop : Icons.play_arrow),
+                          label: Text(state.isPpgActive ? 'Stop PPG' : 'Start PPG'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: state.isPpgActive 
+                              ? Colors.red 
+                              : (state.isSignalSupported('ppg') ? Colors.blue : Colors.grey),
+                            foregroundColor: Colors.white,
+                          ),
                         ),
                       ),
                     ),
@@ -1600,13 +1794,22 @@ class _MyHomePageState extends State<MyHomePage> {
                 Row(
                   children: [
                     Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: state.isFnirActive ? () => _stopFnirFor(device.id) : () => _startFnirFor(device.id),
-                        icon: Icon(state.isFnirActive ? Icons.stop : Icons.play_arrow),
-                        label: Text(state.isFnirActive ? 'Stop FNIR' : 'Start FNIR'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: state.isFnirActive ? Colors.red : Colors.purple,
-                          foregroundColor: Colors.white,
+                      child: Tooltip(
+                        message: state.isSignalSupported('optics') 
+                          ? 'Start/Stop FNIR (Optics) signal acquisition'
+                          : 'FNIR (Optics) not supported by current preset: ${state.currentPreset ?? "None"}',
+                        child: ElevatedButton.icon(
+                          onPressed: state.isSignalSupported('optics') 
+                            ? (state.isFnirActive ? () => _stopFnirFor(device.id) : () => _startFnirFor(device.id))
+                            : () => _showDisabledSignalTooltip(context, 'FNIR (Optics)', state.currentPreset), // Show tooltip when disabled
+                          icon: Icon(state.isFnirActive ? Icons.stop : Icons.play_arrow),
+                          label: Text(state.isFnirActive ? 'Stop FNIR' : 'Start FNIR'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: state.isFnirActive 
+                              ? Colors.red 
+                              : (state.isSignalSupported('optics') ? Colors.purple : Colors.grey),
+                            foregroundColor: Colors.white,
+                          ),
                         ),
                       ),
                     ),
@@ -1769,4 +1972,43 @@ class _DeviceSignalState {
   List<PresetOption> availablePresets = [];
   String? currentPreset;
   bool isApplyingPreset = false;
+  
+  // Signal support tracking based on current preset
+  bool supportsEeg = true;  // Default to true as most presets support EEG
+  bool supportsPpg = false;
+  bool supportsOptics = false;
+  bool supportsThermistor = false;
+  
+  /// Update signal support based on the current preset
+  void updateSignalSupport(PresetOption? preset) {
+    if (preset == null) {
+      // Default to basic EEG support if no preset is selected
+      supportsEeg = true;
+      supportsPpg = false;
+      supportsOptics = false;
+      supportsThermistor = false;
+    } else {
+      supportsEeg = preset.supportsEeg;
+      supportsPpg = preset.supportsPpg;
+      supportsOptics = preset.supportsOptics;
+      supportsThermistor = preset.supportsThermistor;
+    }
+  }
+  
+  /// Check if a specific signal type is supported by the current preset
+  bool isSignalSupported(String signalType) {
+    switch (signalType.toLowerCase()) {
+      case 'eeg':
+        return supportsEeg;
+      case 'ppg':
+        return supportsPpg;
+      case 'fnir':
+      case 'optics':
+        return supportsOptics;
+      case 'thermistor':
+        return supportsThermistor;
+      default:
+        return false;
+    }
+  }
 }
