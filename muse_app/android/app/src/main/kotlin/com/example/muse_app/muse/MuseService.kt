@@ -41,6 +41,9 @@ class MuseService(
     
     // Battery snapshot tracking per device
     private val batterySnapshots = mutableMapOf<String, Double>()
+    
+    // Connection timeout tracking per device
+    private val connectionTimeouts = mutableMapOf<String, java.util.Timer>()
 
     fun initialize(): Boolean {
         return try {
@@ -115,6 +118,9 @@ class MuseService(
             if (muse.connectionState == com.choosemuse.libmuse.ConnectionState.CONNECTED) return true
             registerDeviceListeners(deviceId, muse)
             muse.runAsynchronously()
+            
+            // Start timeout watchdog
+            startConnectionTimeout(deviceId)
             true
         } catch (e: Exception) {
             MuseLogger.e("Failed to connect to device $deviceId", TAG, e)
@@ -133,6 +139,37 @@ class MuseService(
             MuseLogger.e("Failed to disconnect device(s)", TAG, e)
             false
         }
+    }
+    
+    private fun startConnectionTimeout(deviceId: String) {
+        val timer = java.util.Timer()
+        connectionTimeouts[deviceId] = timer
+        
+        timer.schedule(object : java.util.TimerTask() {
+            override fun run() {
+                try {
+                    MuseLogger.w("Connection timeout for device $deviceId", TAG)
+                    unregisterDeviceListeners(deviceId)
+                    cleanupDevice(deviceId)
+                    
+                    // Emit CONNECTION_ERROR with timeout details
+                    emitter.emit(Constants.EventTypes.CONNECTION_ERROR, mapOf(
+                        Constants.ErrorPayload.CODE to Constants.ErrorCodes.CONNECT_TIMEOUT,
+                        Constants.ErrorPayload.MESSAGE to "Connection timeout for device $deviceId",
+                        Constants.ErrorPayload.OPERATION to Constants.Operations.CONNECT_OPERATION,
+                        Constants.ErrorPayload.DEVICE_ID to deviceId,
+                        Constants.ErrorPayload.TIMESTAMP to System.currentTimeMillis()
+                    ))
+                } catch (e: Exception) {
+                    MuseLogger.e("Error handling connection timeout for $deviceId", TAG, e)
+                }
+            }
+        }, Constants.Connection.TIMEOUT_MS.toLong())
+    }
+    
+    private fun cancelConnectionTimeout(deviceId: String) {
+        connectionTimeouts[deviceId]?.cancel()
+        connectionTimeouts.remove(deviceId)
     }
 
     // --- Streaming helpers (registration only; enable/disable handled by caller for now) ---
@@ -238,6 +275,11 @@ class MuseService(
                             val info = DeviceInfoMapper.build(m)
                             emitter.emit(Constants.EventTypes.CONNECTION_STATUS, info)
                             MuseLogger.d("Connection status event sent: ${m.connectionState} for ${m.macAddress}", TAG)
+                            
+                            // Cancel timeout if connection is established
+                            if (m.connectionState == com.choosemuse.libmuse.ConnectionState.CONNECTED) {
+                                cancelConnectionTimeout(deviceId)
+                            }
                         }
                     } catch (e: Exception) {
                         MuseLogger.e("Error processing connection packet for $deviceId", TAG, e)
@@ -309,6 +351,9 @@ class MuseService(
 
     private fun cleanupDevice(deviceId: String) {
         try {
+            // Cancel any pending connection timeout
+            cancelConnectionTimeout(deviceId)
+            
             val muse = deviceRegistry.get(deviceId)
             if (muse != null) {
                 // Emit DISCONNECTED state
