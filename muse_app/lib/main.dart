@@ -4,7 +4,6 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart'; // Add this import
 import 'dart:async';
 import 'services/muse_platform_channel.dart';
 import 'services/logging_service.dart';
@@ -440,114 +439,118 @@ class _MyHomePageState extends State<MyHomePage> {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 4.0),
-          child: Row(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                width: 120,
-                child: Text(
-                  'Preset',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w500,
+              if (state.availablePresets.isNotEmpty) ...[
+                DropdownButtonFormField<PresetOption>(
+                  initialValue: state.availablePresets.firstWhere(
+                    (preset) => preset.name == state.currentPreset,
+                    orElse: () => state.availablePresets.first,
                   ),
-                ),
-              ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (state.availablePresets.isNotEmpty) ...[
-                      DropdownButtonFormField<PresetOption>(
-                        value: state.availablePresets.firstWhere(
-                          (preset) => preset.name == state.currentPreset,
-                          orElse: () => state.availablePresets.first,
+                  decoration: const InputDecoration(
+                    border: OutlineInputBorder(),
+                    contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  ),
+                  menuMaxHeight: 440,
+                  isExpanded: true,
+                  selectedItemBuilder: (context) {
+                    return state.availablePresets.map((preset) {
+                      return Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          preset.name,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        decoration: const InputDecoration(
-                          border: OutlineInputBorder(),
-                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        ),
-                        items: state.availablePresets.map((preset) {
-                          return DropdownMenuItem<PresetOption>(
-                            value: preset,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  preset.name,
-                                  style: const TextStyle(fontWeight: FontWeight.w500),
-                                ),
-                                Text(
-                                  preset.description,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.grey[600],
-                                  ),
-                                ),
-                              ],
+                      );
+                    }).toList();
+                  },
+                  items: state.availablePresets.map((preset) {
+                    return DropdownMenuItem<PresetOption>(
+                      value: preset,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10.0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              preset.name,
+                              style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
+                              overflow: TextOverflow.ellipsis,
                             ),
-                          );
-                        }).toList(),
-                        onChanged: state.isApplyingPreset ? null : (PresetOption? newPreset) {
-                          if (newPreset != null && newPreset.name != state.currentPreset) {
-                            _setPreset(deviceId, newPreset.name);
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 8),
-                      // Signal support badges
-                      Wrap(
-                        spacing: 8.0,
-                        runSpacing: 4.0,
-                        children: [
-                          if (state.currentPreset != null) ...[
-                            _buildSignalBadge('EEG', state.availablePresets
-                                .firstWhere((p) => p.name == state.currentPreset, orElse: () => PresetOption.fromMap({}))
-                                .supportsEeg),
-                            _buildSignalBadge('PPG', state.availablePresets
-                                .firstWhere((p) => p.name == state.currentPreset, orElse: () => PresetOption.fromMap({}))
-                                .supportsPpg),
-                            _buildSignalBadge('OPT', state.availablePresets
-                                .firstWhere((p) => p.name == state.currentPreset, orElse: () => PresetOption.fromMap({}))
-                                .supportsOptics),
-                            _buildSignalBadge('THERM', state.availablePresets
-                                .firstWhere((p) => p.name == state.currentPreset, orElse: () => PresetOption.fromMap({}))
-                                .supportsThermistor),
+                            const SizedBox(height: 4),
+                            Text(
+                              preset.description,
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: Colors.grey[600],
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
+                            ),
                           ],
-                        ],
-                      ),
-                    ] else ...[
-                      Text(
-                        'Loading presets...',
-                        style: TextStyle(
-                          color: Colors.grey[600],
-                          fontStyle: FontStyle.italic,
                         ),
                       ),
-                    ],
-                    if (state.isApplyingPreset) ...[
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Applying preset...',
-                            style: TextStyle(
-                              color: Colors.grey[600],
-                              fontStyle: FontStyle.italic,
-                            ),
-                          ),
-                        ],
-                      ),
+                    );
+                  }).toList(),
+                  onChanged: state.isApplyingPreset ? null : (PresetOption? newPreset) {
+                    if (newPreset != null && newPreset.name != state.currentPreset) {
+                      _setPreset(deviceId, newPreset.name);
+                    }
+                  },
+                ),
+                const SizedBox(height: 8),
+                // Signal support badges
+                Wrap(
+                  spacing: 8.0,
+                  runSpacing: 4.0,
+                  children: [
+                    if (state.currentPreset != null) ...[
+                      _buildSignalBadge('EEG', state.availablePresets
+                          .firstWhere((p) => p.name == state.currentPreset, orElse: () => PresetOption.fromMap({}))
+                          .supportsEeg),
+                      _buildSignalBadge('PPG', state.availablePresets
+                          .firstWhere((p) => p.name == state.currentPreset, orElse: () => PresetOption.fromMap({}))
+                          .supportsPpg),
+                      _buildSignalBadge('OPT', state.availablePresets
+                          .firstWhere((p) => p.name == state.currentPreset, orElse: () => PresetOption.fromMap({}))
+                          .supportsOptics),
+                      _buildSignalBadge('THERM', state.availablePresets
+                          .firstWhere((p) => p.name == state.currentPreset, orElse: () => PresetOption.fromMap({}))
+                          .supportsThermistor),
                     ],
                   ],
                 ),
-              ),
+              ] else ...[
+                Text(
+                  'Loading presets...',
+                  style: TextStyle(
+                    color: Colors.grey[600],
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+              ],
+              if (state.isApplyingPreset) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Applying preset...',
+                      style: TextStyle(
+                        color: Colors.grey[600],
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
