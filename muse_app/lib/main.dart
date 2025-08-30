@@ -676,7 +676,19 @@ class _MyHomePageState extends State<MyHomePage> {
   /// Handle operation errors with recovery suggestions
   void _handleOperationError(Map<String, dynamic> event) {
     try {
-      final data = event['data'] as Map<String, dynamic>;
+      final dataVal = event['data'];
+      if (dataVal is! Map) {
+        _log.warn('Operation error data is not a Map: $dataVal');
+        return;
+      }
+      final Map<String, dynamic> data = dataVal is Map<String, dynamic>
+          ? dataVal
+          : Map<String, dynamic>.fromEntries(
+              dataVal.entries.map((entry) => MapEntry(
+                    entry.key.toString(),
+                    entry.value,
+                  )),
+            );
       final error = data['error'] as String? ?? 'Unknown error';
       final details = data['details'] as String?;
       

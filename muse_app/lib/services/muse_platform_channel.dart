@@ -32,12 +32,22 @@ class MusePlatformChannel {
         .receiveBroadcastStream()
         .map((event) {
           if (event is Map) {
-            return Map<String, dynamic>.fromEntries(
+            final safe = Map<String, dynamic>.fromEntries(
               event.entries.map((entry) => MapEntry(
                 entry.key.toString(),
                 entry.value,
               )),
             );
+            final data = safe['data'];
+            if (data is Map) {
+              safe['data'] = Map<String, dynamic>.fromEntries(
+                data.entries.map((entry) => MapEntry(
+                  entry.key.toString(),
+                  entry.value,
+                )),
+              );
+            }
+            return safe;
           }
           return <String, dynamic>{};
         })
@@ -312,7 +322,18 @@ class MusePlatformChannel {
   Stream<MuseErrorEvent> get errorStream {
     return eventsStream
         .where((event) => event['type']?.toString().contains('Error') == true)
-        .map((event) => MuseErrorEvent.fromMap(event['data']))
+        .map((event) {
+          final data = event['data'];
+          final safeData = data is Map<String, dynamic>
+              ? data
+              : Map<String, dynamic>.fromEntries(
+                  (data as Map).entries.map((e) => MapEntry(
+                        e.key.toString(),
+                        e.value,
+                      )),
+                );
+          return MuseErrorEvent.fromMap(safeData);
+        })
         .where((event) => event != null)
         .cast<MuseErrorEvent>();
   }
