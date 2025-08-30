@@ -11,6 +11,42 @@ import '../models/muse_error_event.dart';
 import '../services/logging_service.dart';
 import '../services/connection_retry_manager.dart';
 
+/// Information about a Muse preset including its signal capabilities.
+class PresetOption {
+  final String name;
+  final String description;
+  final bool supportsEeg;
+  final bool supportsPpg;
+  final bool supportsOptics;
+  final bool supportsThermistor;
+
+  const PresetOption({
+    required this.name,
+    required this.description,
+    required this.supportsEeg,
+    required this.supportsPpg,
+    required this.supportsOptics,
+    required this.supportsThermistor,
+  });
+
+  /// Create PresetOption from a map returned by the native side.
+  factory PresetOption.fromMap(Map<String, dynamic> map) {
+    return PresetOption(
+      name: map['name'] as String? ?? '',
+      description: map['description'] as String? ?? '',
+      supportsEeg: map['supportsEeg'] as bool? ?? false,
+      supportsPpg: map['supportsPpg'] as bool? ?? false,
+      supportsOptics: map['supportsOptics'] as bool? ?? false,
+      supportsThermistor: map['supportsThermistor'] as bool? ?? false,
+    );
+  }
+
+  @override
+  String toString() {
+    return 'PresetOption(name: $name, description: $description, supportsEeg: $supportsEeg, supportsPpg: $supportsPpg, supportsOptics: $supportsOptics, supportsThermistor: $supportsThermistor)';
+  }
+}
+
 class MusePlatformChannel {
   // Channel names - must match native side
   static const MethodChannel _methodChannel = MethodChannel('muse_methods');
@@ -171,6 +207,67 @@ class MusePlatformChannel {
   Future<bool> stopPpg([String? deviceId]) => _invokeSignalControl('stopPpg', deviceId);
   Future<bool> startFnir([String? deviceId]) => _invokeSignalControl('startFnir', deviceId);
   Future<bool> stopFnir([String? deviceId]) => _invokeSignalControl('stopFnir', deviceId);
+
+  // --- Preset management ---
+  /// Get supported presets for a device based on its model.
+  /// @param deviceId The device ID to get presets for
+  /// @return List of PresetOption objects or empty list if error occurred
+  Future<List<PresetOption>> getSupportedPresets(String deviceId) async {
+    try {
+      final List<dynamic> result = await _methodChannel.invokeMethod('getSupportedPresets', {'deviceId': deviceId});
+      
+      if (result is List) {
+        return result.map((item) {
+          if (item is Map) {
+            return PresetOption.fromMap(Map<String, dynamic>.from(item));
+          }
+          return null;
+        }).whereType<PresetOption>().toList();
+      }
+      
+      _log.error('getSupportedPresets returned unexpected type: ${result.runtimeType}');
+      return [];
+    } on PlatformException catch (e) {
+      _log.error('Error getting supported presets for device $deviceId: ${e.message}');
+      return [];
+    }
+  }
+
+  /// Get current preset for a device.
+  /// @param deviceId The device ID to get current preset for
+  /// @return Current preset name or null if error occurred
+  Future<String?> getCurrentPreset(String deviceId) async {
+    try {
+      final dynamic result = await _methodChannel.invokeMethod('getCurrentPreset', {'deviceId': deviceId});
+      
+      if (result is String) {
+        return result;
+      }
+      
+      _log.error('getCurrentPreset returned unexpected type: ${result.runtimeType}');
+      return null;
+    } on PlatformException catch (e) {
+      _log.error('Error getting current preset for device $deviceId: ${e.message}');
+      return null;
+    }
+  }
+
+  /// Set preset for a device.
+  /// @param deviceId The device ID to set preset for
+  /// @param presetName The name of the preset to set
+  /// @return true if successful, false otherwise
+  Future<bool> setPreset(String deviceId, String presetName) async {
+    try {
+      final bool result = await _methodChannel.invokeMethod('setPreset', {
+        'deviceId': deviceId,
+        'presetName': presetName,
+      });
+      return result;
+    } on PlatformException catch (e) {
+      _log.error('Error setting preset $presetName for device $deviceId: ${e.message}');
+      return false;
+    }
+  }
 
   Future<bool> _invokeSignalControl(String method, [String? deviceId]) async {
     try {
