@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:muse_app/models/device_info.dart';
+import 'package:muse_app/models/muse_error_event.dart';
 import 'package:muse_app/services/muse_platform_channel.dart';
 
 void main() {
@@ -319,8 +320,7 @@ void main() {
     group('errorStream', () {
       test('should map error events to MuseErrorEvent objects', () async {
         // Test that the errorStream getter exists and has the right type
-        // TODO: Fix import issue with MuseErrorEvent - using dynamic for now
-        expect(platformChannel.errorStream, isA<Stream>());
+        expect(platformChannel.errorStream, isA<Stream<MuseErrorEvent>>());
       });
 
       test('should filter events ending with Error', () async {
