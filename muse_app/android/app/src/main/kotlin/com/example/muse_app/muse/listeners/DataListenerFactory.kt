@@ -21,6 +21,10 @@ object DataListenerFactory {
                         MuseDataPacketType.PPG -> buildPpgPayload(packet, muse)
                         MuseDataPacketType.OPTICS -> buildOpticsPayload(packet)
                         MuseDataPacketType.BATTERY -> buildBatteryPayload(packet)
+                        // Quality measurement packet types
+                        MuseDataPacketType.IS_GOOD -> buildEegQualityPayload(packet)
+                        MuseDataPacketType.IS_PPG_GOOD -> buildPpgQualityPayload(packet)
+                        MuseDataPacketType.IS_HEART_GOOD -> buildHeartQualityPayload(packet)
                         else -> emptyMap()
                     }
                     onData(deviceId, type, payload)
@@ -30,7 +34,15 @@ object DataListenerFactory {
             }
 
             override fun receiveMuseArtifactPacket(packet: MuseArtifactPacket, muse: Muse) {
-                // No-op for now
+                try {
+                    // Only emit artifacts if we're registered for ARTIFACTS type
+                    if (type == MuseDataPacketType.ARTIFACTS) {
+                        val payload = buildArtifactPayload(packet)
+                        onData(deviceId, type, payload)
+                    }
+                } catch (_: Throwable) {
+                    // Avoid crashing listener; skip malformed packets
+                }
             }
         }
     }
@@ -88,6 +100,71 @@ object DataListenerFactory {
         return mapOf(
             "timestamp" to packet.timestamp(),
             "battery_level" to packet.getBatteryValue(com.choosemuse.libmuse.Battery.CHARGE_PERCENTAGE_REMAINING)
+        )
+    }
+
+    /**
+     * Build EEG quality payload from IS_GOOD packet.
+     * Provides per-channel electrode contact quality (treat >0.5 as true).
+     */
+    private fun buildEegQualityPayload(packet: MuseDataPacket): Map<String, Any> {
+        val channels = linkedMapOf<String, Boolean>()
+        // EEG quality channels - treat values >0.5 as good contact
+        channels["EEG1"] = packet.getEegChannelValue(Eeg.EEG1) > 0.5
+        channels["EEG2"] = packet.getEegChannelValue(Eeg.EEG2) > 0.5
+        channels["EEG3"] = packet.getEegChannelValue(Eeg.EEG3) > 0.5
+        channels["EEG4"] = packet.getEegChannelValue(Eeg.EEG4) > 0.5
+        return mapOf(
+            "timestamp" to packet.timestamp(),
+            "channels" to channels
+        )
+    }
+
+    /**
+     * Build PPG quality payload from IS_PPG_GOOD packet.
+     * Provides per-channel PPG signal quality (treat >0.5 as true).
+     */
+    private fun buildPpgQualityPayload(packet: MuseDataPacket): Map<String, Any> {
+        val channels = linkedMapOf<String, Boolean>()
+        // PPG quality channels - treat values >0.5 as good signal
+        channels["IR"] = packet.getPpgChannelValue(Ppg.IR) > 0.5
+        channels["RED"] = packet.getPpgChannelValue(Ppg.RED) > 0.5
+        channels["AMBIENT"] = packet.getPpgChannelValue(Ppg.AMBIENT) > 0.5
+        return mapOf(
+            "timestamp" to packet.timestamp(),
+            "channels" to channels
+        )
+    }
+
+    /**
+     * Build heart quality payload from IS_HEART_GOOD packet.
+     * Provides single boolean for heart rate signal quality.
+     */
+    private fun buildHeartQualityPayload(packet: MuseDataPacket): Map<String, Any> {
+        // Heart quality is typically a single value - use the first available channel
+        // or derive from PPG channels if needed
+        val isHeartSignalGood = try {
+            packet.getPpgChannelValue(Ppg.IR) > 0.5
+        } catch (_: Throwable) {
+            // Fallback: if we can't get PPG value, assume good
+            true
+        }
+        return mapOf(
+            "timestamp" to packet.timestamp(),
+            "isHeartSignalGood" to isHeartSignalGood
+        )
+    }
+
+    /**
+     * Build artifact payload from MuseArtifactPacket.
+     * Provides headband fit, blink, and jaw clench detection.
+     */
+    private fun buildArtifactPayload(packet: MuseArtifactPacket): Map<String, Any> {
+        return mapOf(
+            "timestamp" to packet.timestamp,
+            "headbandOn" to packet.headbandOn,
+            "blink" to packet.blink,
+            "jawClench" to packet.jawClench
         )
     }
 }
