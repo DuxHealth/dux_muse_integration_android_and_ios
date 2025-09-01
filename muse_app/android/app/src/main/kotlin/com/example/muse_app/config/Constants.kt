@@ -77,6 +77,7 @@ object Constants {
 
     object Connection {
         const val TIMEOUT_MS = 10000
+        const val RECONNECT_DELAY_MS = 1000
     }
 
     object ListenerTypes {

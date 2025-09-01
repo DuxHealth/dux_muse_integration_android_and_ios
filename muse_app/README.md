@@ -63,3 +63,19 @@ For help getting started with Flutter development, view the
 [online documentation](https://docs.flutter.dev/), which offers tutorials,
 samples, guidance on mobile development, and a full API reference.
 
+## Known Issues
+
+### Infinite "Strange Type: 0" Errors After Disconnection
+**Issue**: After disconnecting from a Muse device, you may see infinite log messages like "MU-02 strange type: 0" or "MS-03 strange type: 0".
+
+**Root Cause**: This is a known issue with the Muse SDK's `runAsynchronously()` method. The SDK's internal thread continues processing packets even after disconnection, leading to corrupted or invalid packet types.
+
+**Affected Devices**: 
+- MU-02 (Muse 2016)
+- MS-03 (MuseS 2025)
+- Other Muse device models
+
+**Workaround**: The app automatically stops processing packets for disconnected devices to prevent these errors. The errors will stop when you turn off the device or restart the app.
+
+**Technical Details**: This is related to a race condition in the Muse SDK when `runAsynchronously()` is called on a different thread than the one that delivered the DISCONNECTED notification. The SDK documentation recommends waiting 1 second before reconnecting to avoid this issue.
+

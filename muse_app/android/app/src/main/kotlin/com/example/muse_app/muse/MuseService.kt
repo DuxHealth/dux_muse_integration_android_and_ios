@@ -184,12 +184,17 @@ class MuseService(
         val muse = deviceRegistry.get(deviceId) ?: return
         val map = dataListeners.getOrPut(deviceId) { mutableMapOf() }
         if (map.containsKey(type)) return
-        val listener = DataListenerFactory.create(deviceId, type) { id, t, payload ->
+        
+        val listener = DataListenerFactory.create(deviceId, type, { id, t, payload ->
             val event = AppEvent.DataPacket(deviceId = id, type = t.name, payload = payload)
             if (emitter is EventEmitterEx) (emitter as EventEmitterEx).emitEvent(event) else emitter.emit(Constants.EventTypes.DATA_PACKET, mapOf(
                 "deviceId" to id, "type" to t.name, "payload" to payload, "timestamp" to System.currentTimeMillis()
             ))
-        }
+        }, { deviceId -> 
+            // Connection state checker - use existing connection state tracking
+            deviceRegistry.get(deviceId)?.connectionState == com.choosemuse.libmuse.ConnectionState.CONNECTED
+        })
+        
         muse.registerDataListener(listener, type)
         map[type] = listener
     }
@@ -308,12 +313,15 @@ class MuseService(
                 val muse = deviceRegistry.get(id) ?: return@all false
                 val map = dataListeners.getOrPut(id) { mutableMapOf() }
                 if (!map.containsKey(type)) {
-                    val listener = DataListenerFactory.create(id, type) { devId, t, payload ->
+                    val listener = DataListenerFactory.create(id, type, { devId, t, payload ->
                         val event = AppEvent.DataPacket(deviceId = devId, type = t.name, payload = payload)
                         if (emitter is EventEmitterEx) (emitter as EventEmitterEx).emitEvent(event) else emitter.emit(Constants.EventTypes.DATA_PACKET, mapOf(
                             "deviceId" to devId, "type" to t.name, "payload" to payload, "timestamp" to System.currentTimeMillis()
                         ))
-                    }
+                    }, { deviceId -> 
+                        // Connection state checker
+                        deviceRegistry.get(deviceId)?.connectionState == com.choosemuse.libmuse.ConnectionState.CONNECTED
+                    })
                     muse.registerDataListener(listener, type)
                     map[type] = listener
                 }
@@ -427,7 +435,7 @@ class MuseService(
             muse.registerErrorListener(errorListener)
             
             // Register battery listener to track battery percentage
-            val batteryListener = DataListenerFactory.create(deviceId, com.choosemuse.libmuse.MuseDataPacketType.BATTERY) { _, _, payload ->
+            val batteryListener = DataListenerFactory.create(deviceId, com.choosemuse.libmuse.MuseDataPacketType.BATTERY, { _, _, payload ->
                 try {
                     val batteryLevel = payload["battery_level"] as? Double
                     if (batteryLevel != null) {
@@ -437,7 +445,10 @@ class MuseService(
                 } catch (e: Exception) {
                     MuseLogger.e("Error processing battery data for $deviceId", TAG, e)
                 }
-            }
+            }, { deviceId -> 
+                // Connection state checker
+                deviceRegistry.get(deviceId)?.connectionState == com.choosemuse.libmuse.ConnectionState.CONNECTED
+            })
             muse.registerDataListener(batteryListener, com.choosemuse.libmuse.MuseDataPacketType.BATTERY)
         } catch (e: Exception) {
             MuseLogger.e("Error registering listeners for $deviceId", TAG, e)
