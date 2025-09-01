@@ -8,14 +8,25 @@ import com.choosemuse.libmuse.MuseArtifactPacket
 import com.choosemuse.libmuse.Eeg
 import com.choosemuse.libmuse.Ppg
 import com.choosemuse.libmuse.Optics
+import com.example.muse_app.utils.DuxMuseLogger as MuseLogger
 
 typealias DataHandler = (deviceId: String, type: MuseDataPacketType, payload: Map<String, Any>) -> Unit
+typealias ConnectionStateChecker = (deviceId: String) -> Boolean
 
 object DataListenerFactory {
-    fun create(deviceId: String, type: MuseDataPacketType, onData: DataHandler): MuseDataListener {
+    private const val TAG = "DataListenerFactory"
+    
+    fun create(deviceId: String, type: MuseDataPacketType, onData: DataHandler, isConnected: ConnectionStateChecker): MuseDataListener {
         return object : MuseDataListener() {
             override fun receiveMuseDataPacket(packet: MuseDataPacket, muse: Muse) {
                 try {
+                    // Check if device is still connected before processing
+                    if (!isConnected(deviceId)) {
+                        // Log info level message about stopping packet processing
+                        MuseLogger.i("Stopping packet processing for disconnected device $deviceId (type: ${type.name})", TAG)
+                        return
+                    }
+                    
                     val payload = when (type) {
                         MuseDataPacketType.EEG -> buildEegPayload(packet)
                         MuseDataPacketType.PPG -> buildPpgPayload(packet, muse)

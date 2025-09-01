@@ -38,6 +38,7 @@ class RetryConfig {
   final double backoffMultiplier;
   final Duration maxDelay;
   final Duration timeout;
+  final Duration reconnectDelay; // Delay before reconnecting to avoid Muse SDK race condition
 
   const RetryConfig({
     this.maxAttempts = 3,
@@ -45,6 +46,7 @@ class RetryConfig {
     this.backoffMultiplier = 2.0,
     this.maxDelay = const Duration(minutes: 5),
     this.timeout = const Duration(seconds: 30),
+    this.reconnectDelay = const Duration(seconds: 1), // Muse SDK recommended delay
   });
 }
 
@@ -298,6 +300,12 @@ class ConnectionRetryManager {
       if (_reconnect == null) {
         return;
       }
+      
+      // Add the 1-second delay before reconnecting to avoid race condition
+      // This addresses the Muse SDK race condition mentioned in the documentation
+      _log.info('Waiting ${config.reconnectDelay.inSeconds}s before reconnecting to avoid SDK race condition');
+      await Future.delayed(config.reconnectDelay);
+      
       _log.info('Auto-reconnect attempt initiated for device $deviceId');
       try {
         await _reconnect!(deviceId);
