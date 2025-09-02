@@ -143,13 +143,14 @@ object DataListenerFactory {
     }
 
     private fun buildOpticsPayload(packet: MuseDataPacket): Map<String, Any> {
-        // Try common optics channel indices present in SDK
         val channels = linkedMapOf<String, Double>()
-        // OPTICS1..OPTICS4 are typical; guard with try blocks per call to avoid SIGABRT on mismatch
-        try { channels["OPTICS1"] = packet.getOpticsChannelValue(Optics.OPTICS1) } catch (_: Throwable) {}
-        try { channels["OPTICS2"] = packet.getOpticsChannelValue(Optics.OPTICS2) } catch (_: Throwable) {}
-        try { channels["OPTICS3"] = packet.getOpticsChannelValue(Optics.OPTICS3) } catch (_: Throwable) {}
-        try { channels["OPTICS4"] = packet.getOpticsChannelValue(Optics.OPTICS4) } catch (_: Throwable) {}
+        for (opt in Optics.values()) {
+            try {
+                channels[opt.name] = packet.getOpticsChannelValue(opt)
+            } catch (_: Throwable) {
+                // Channel not present for this device/preset; skip
+            }
+        }
         return mapOf(
             "timestamp" to packet.timestamp(),
             "channels" to channels

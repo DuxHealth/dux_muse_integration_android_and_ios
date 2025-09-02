@@ -188,7 +188,12 @@ class OpticsQualityService {
       final Map<String, OpticsChannelQuality> channelQualities = {};
       
       channels.forEach((channelName, channelData) {
-        if (channelData is List<dynamic>) {
+        if (channelData is num) {
+          final quality = _assessChannelQuality(deviceId, channelName, [(channelData as num).toDouble()]);
+          if (quality != null) {
+            channelQualities[channelName] = quality;
+          }
+        } else if (channelData is List<dynamic>) {
           final values = channelData.map((v) => (v as num).toDouble()).toList();
           final quality = _assessChannelQuality(deviceId, channelName, values);
           if (quality != null) {
