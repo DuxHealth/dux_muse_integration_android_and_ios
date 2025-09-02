@@ -55,84 +55,11 @@ object PresetsConfig {
     
     private fun getMu05Presets(): List<PresetInfo> {
         return listOf(
-            // PPG-enabled presets (50, 51, 52, 53, 55, 60, 61, 63)
-            PresetInfo(
-                preset = MusePreset.PRESET_50,
-                name = "PRESET_50",
-                description = "4 EEG + PPG @ 64 Hz",
-                supportsEeg = true,
-                supportsPpg = true,
-                supportsOptics = false,
-                supportsThermistor = false
-            ),
-            PresetInfo(
-                preset = MusePreset.PRESET_51,
-                name = "PRESET_51",
-                description = "4 EEG + PPG @ 256 Hz",
-                supportsEeg = true,
-                supportsPpg = true,
-                supportsOptics = false,
-                supportsThermistor = false
-            ),
-            PresetInfo(
-                preset = MusePreset.PRESET_52,
-                name = "PRESET_52",
-                description = "4 EEG + PPG @ 500 Hz",
-                supportsEeg = true,
-                supportsPpg = true,
-                supportsOptics = false,
-                supportsThermistor = false
-            ),
-            PresetInfo(
-                preset = MusePreset.PRESET_53,
-                name = "PRESET_53",
-                description = "4 EEG + PPG @ 1000 Hz",
-                supportsEeg = true,
-                supportsPpg = true,
-                supportsOptics = false,
-                supportsThermistor = false
-            ),
-            PresetInfo(
-                preset = MusePreset.PRESET_55,
-                name = "PRESET_55",
-                description = "4 EEG + PPG @ 64 Hz + Accelerometer",
-                supportsEeg = true,
-                supportsPpg = true,
-                supportsOptics = false,
-                supportsThermistor = false
-            ),
-            PresetInfo(
-                preset = MusePreset.PRESET_60,
-                name = "PRESET_60",
-                description = "4 EEG + PPG @ 64 Hz + Gyroscope",
-                supportsEeg = true,
-                supportsPpg = true,
-                supportsOptics = false,
-                supportsThermistor = false
-            ),
-            PresetInfo(
-                preset = MusePreset.PRESET_61,
-                name = "PRESET_61",
-                description = "4 EEG + PPG @ 64 Hz + Accelerometer + Gyroscope",
-                supportsEeg = true,
-                supportsPpg = true,
-                supportsOptics = false,
-                supportsThermistor = false
-            ),
-            PresetInfo(
-                preset = MusePreset.PRESET_63,
-                name = "PRESET_63",
-                description = "4 EEG + PPG @ 64 Hz + Accelerometer + Gyroscope + DRL/REF",
-                supportsEeg = true,
-                supportsPpg = true,
-                supportsOptics = false,
-                supportsThermistor = false
-            ),
-            // EEG-only presets (20, 21, 22, 23)
+            // EEG-only presets (no PPG/FNIR) (20, 21, 22, 23, 54)
             PresetInfo(
                 preset = MusePreset.PRESET_20,
                 name = "PRESET_20",
-                description = "4 EEG @ 64 Hz",
+                description = "5 CH EEG, 12 bit @ 256 Hz, 52 Hz accelerometer/gyro, 0.1 Hz battery, 32 Hz DRL/REF.",
                 supportsEeg = true,
                 supportsPpg = false,
                 supportsOptics = false,
@@ -141,7 +68,7 @@ object PresetsConfig {
             PresetInfo(
                 preset = MusePreset.PRESET_21,
                 name = "PRESET_21",
-                description = "4 EEG @ 256 Hz",
+                description = "4 CH EEG, 12 bit @ 256 Hz, 52 Hz accelerometer/gyro, 0.1 Hz battery, 32 Hz DRL/REF.",
                 supportsEeg = true,
                 supportsPpg = false,
                 supportsOptics = false,
@@ -150,7 +77,7 @@ object PresetsConfig {
             PresetInfo(
                 preset = MusePreset.PRESET_22,
                 name = "PRESET_22",
-                description = "4 EEG @ 500 Hz",
+                description = "4 CH EEG, 12 bit @ 256 Hz, 0.1 Hz battery, 32 Hz DRL/REF.",
                 supportsEeg = true,
                 supportsPpg = false,
                 supportsOptics = false,
@@ -159,9 +86,91 @@ object PresetsConfig {
             PresetInfo(
                 preset = MusePreset.PRESET_23,
                 name = "PRESET_23",
-                description = "4 EEG @ 1000 Hz",
+                description = "5 CH EEG, 12 bit @ 256 Hz, 0.1 Hz battery, 32 Hz DRL/REF.",
                 supportsEeg = true,
                 supportsPpg = false,
+                supportsOptics = false,
+                supportsThermistor = false
+            ),
+            PresetInfo(
+                preset = MusePreset.PRESET_54,
+                name = "PRESET_54",
+                description = "6 CH EEG, 12 bit @ 128 Hz, 52 Hz accelerometer/gyro, 0.1 Hz battery, 16 Hz DRL/REF",
+                supportsEeg = true,
+                supportsPpg = false,
+                supportsOptics = false,
+                supportsThermistor = false
+            ),
+            // PPG-enabled presets (50, 51, 52, 53, 55, 60, 61, 63)
+            PresetInfo(
+                preset = MusePreset.PRESET_50,
+                name = "PRESET_50",
+                description = "5 CH EEG, 12 bit @ 256 Hz, PPG @ 64 Hz, 52 Hz accelerometer/gyro, 0.1 Hz battery, 32 Hz DRL/REF",
+                supportsEeg = true,
+                supportsPpg = true,
+                supportsOptics = false,
+                supportsThermistor = false
+            ),
+            PresetInfo(
+                preset = MusePreset.PRESET_51,
+                name = "PRESET_51",
+                description = "4 CH EEG, 12 bit @ 256 Hz, PPG @ 64 Hz, 52 Hz accelerometer/gyro, 0.1 Hz battery, 32 Hz DRL/REF",
+                supportsEeg = true,
+                supportsPpg = true,
+                supportsOptics = false,
+                supportsThermistor = false
+            ),
+            PresetInfo(
+                preset = MusePreset.PRESET_52,
+                name = "PRESET_52",
+                description = "4 CH EEG, 12 bit @ 256 Hz, PPG @ 64 Hz, 0.1 Hz battery, 32 Hz DRL/REF",
+                supportsEeg = true,
+                supportsPpg = true,
+                supportsOptics = false,
+                supportsThermistor = false
+            ),
+            PresetInfo(
+                preset = MusePreset.PRESET_53,
+                name = "PRESET_53",
+                description = "6 CH EEG, 12 bit @ 256 Hz, 32 Hz DRL/REF, PPG @ 64 Hz, 52 Hz accelerometer/gyro, 0.1 Hz battery",
+                supportsEeg = true,
+                supportsPpg = true,
+                supportsOptics = false,
+                supportsThermistor = false
+            ),
+            PresetInfo(
+                preset = MusePreset.PRESET_55,
+                name = "PRESET_55",
+                description = "4 CH EEG, 12 bit @ 128 Hz, PPG @ 64 Hz, 0.1 Hz battery, 16 Hz DRL/REF",
+                supportsEeg = true,
+                supportsPpg = true,
+                supportsOptics = false,
+                supportsThermistor = false
+            ),
+            PresetInfo(
+                preset = MusePreset.PRESET_60,
+                name = "PRESET_60",
+                description = "5 CH EEG, 12 bit @ 256 Hz, PPG @ 64 Hz, 52 Hz accelerometer/gyro, 0.1 Hz battery, 32 Hz DRL/REF, THERMISTOR @ 16 Hz",
+                supportsEeg = true,
+                supportsPpg = true,
+                supportsOptics = false,
+                supportsThermistor = false
+            ),
+            PresetInfo(
+                preset = MusePreset.PRESET_61,
+                name = "PRESET_61",
+                description = "4 CH EEG, 12 bit @ 256 Hz, PPG @ 64 Hz, 52 Hz accelerometer/gyro, 0.1 Hz battery, 32 Hz DRL/REF, THERMISTOR @ 16 Hz",
+                supportsEeg = true,
+                supportsPpg = true,
+                supportsOptics = false,
+                supportsThermistor = false
+            ),
+            PresetInfo(
+                preset = MusePreset.PRESET_63,
+                name = "PRESET_63",
+                description = "6 CH EEG, 12 bit @ 256 Hz, PPG @ 64 Hz, 52 Hz accelerometer/gyro, 0.1 Hz battery, 32 Hz DRL/REF, THERMISTOR @ 16 Hz",
+                supportsEeg = true,
+                supportsPpg = true,
                 supportsOptics = false,
                 supportsThermistor = false
             )
@@ -170,174 +179,11 @@ object PresetsConfig {
     
     private fun getMs03Presets(): List<PresetInfo> {
         return listOf(
-            // Optics-enabled presets (1025-102A, 1031-1036, 1041-1046)
-            PresetInfo(
-                preset = MusePreset.PRESET_1025,
-                name = "PRESET_1025",
-                description = "4 EEG + 4 Optics @ 64 Hz",
-                supportsEeg = true,
-                supportsPpg = false,
-                supportsOptics = true,
-                supportsThermistor = false
-            ),
-            PresetInfo(
-                preset = MusePreset.PRESET_1026,
-                name = "PRESET_1026",
-                description = "4 EEG + 4 Optics @ 256 Hz",
-                supportsEeg = true,
-                supportsPpg = false,
-                supportsOptics = true,
-                supportsThermistor = false
-            ),
-            PresetInfo(
-                preset = MusePreset.PRESET_1027,
-                name = "PRESET_1027",
-                description = "4 EEG + 4 Optics @ 500 Hz",
-                supportsEeg = true,
-                supportsPpg = false,
-                supportsOptics = true,
-                supportsThermistor = false
-            ),
-            PresetInfo(
-                preset = MusePreset.PRESET_1028,
-                name = "PRESET_1028",
-                description = "4 EEG + 4 Optics @ 1000 Hz",
-                supportsEeg = true,
-                supportsPpg = false,
-                supportsOptics = true,
-                supportsThermistor = false
-            ),
-            PresetInfo(
-                preset = MusePreset.PRESET_1029,
-                name = "PRESET_1029",
-                description = "4 EEG + 4 Optics @ 64 Hz + Accelerometer",
-                supportsEeg = true,
-                supportsPpg = false,
-                supportsOptics = true,
-                supportsThermistor = false
-            ),
-            PresetInfo(
-                preset = MusePreset.PRESET_102A,
-                name = "PRESET_102A",
-                description = "4 EEG + 4 Optics @ 256 Hz + Accelerometer",
-                supportsEeg = true,
-                supportsPpg = false,
-                supportsOptics = true,
-                supportsThermistor = false
-            ),
-            PresetInfo(
-                preset = MusePreset.PRESET_1031,
-                name = "PRESET_1031",
-                description = "4 EEG + 16 Optics @ 64 Hz",
-                supportsEeg = true,
-                supportsPpg = false,
-                supportsOptics = true,
-                supportsThermistor = false
-            ),
-            PresetInfo(
-                preset = MusePreset.PRESET_1032,
-                name = "PRESET_1032",
-                description = "4 EEG + 16 Optics @ 256 Hz",
-                supportsEeg = true,
-                supportsPpg = false,
-                supportsOptics = true,
-                supportsThermistor = false
-            ),
-            PresetInfo(
-                preset = MusePreset.PRESET_1033,
-                name = "PRESET_1033",
-                description = "4 EEG + 16 Optics @ 500 Hz",
-                supportsEeg = true,
-                supportsPpg = false,
-                supportsOptics = true,
-                supportsThermistor = false
-            ),
-            PresetInfo(
-                preset = MusePreset.PRESET_1034,
-                name = "PRESET_1034",
-                description = "4 EEG + 16 Optics @ 1000 Hz",
-                supportsEeg = true,
-                supportsPpg = false,
-                supportsOptics = true,
-                supportsThermistor = false
-            ),
-            PresetInfo(
-                preset = MusePreset.PRESET_1035,
-                name = "PRESET_1035",
-                description = "4 EEG + 16 Optics @ 64 Hz + Accelerometer",
-                supportsEeg = true,
-                supportsPpg = false,
-                supportsOptics = true,
-                supportsThermistor = false
-            ),
-            PresetInfo(
-                preset = MusePreset.PRESET_1036,
-                name = "PRESET_1036",
-                description = "4 EEG + 16 Optics @ 256 Hz + Accelerometer",
-                supportsEeg = true,
-                supportsPpg = false,
-                supportsOptics = true,
-                supportsThermistor = false
-            ),
-            PresetInfo(
-                preset = MusePreset.PRESET_1041,
-                name = "PRESET_1041",
-                description = "4 EEG + 16 Optics @ 64 Hz + Accelerometer + Gyroscope",
-                supportsEeg = true,
-                supportsPpg = false,
-                supportsOptics = true,
-                supportsThermistor = false
-            ),
-            PresetInfo(
-                preset = MusePreset.PRESET_1042,
-                name = "PRESET_1042",
-                description = "4 EEG + 16 Optics @ 256 Hz + Accelerometer + Gyroscope",
-                supportsEeg = true,
-                supportsPpg = false,
-                supportsOptics = true,
-                supportsThermistor = false
-            ),
-            PresetInfo(
-                preset = MusePreset.PRESET_1043,
-                name = "PRESET_1043",
-                description = "4 EEG + 16 Optics @ 500 Hz + Accelerometer + Gyroscope",
-                supportsEeg = true,
-                supportsPpg = false,
-                supportsOptics = true,
-                supportsThermistor = false
-            ),
-            PresetInfo(
-                preset = MusePreset.PRESET_1044,
-                name = "PRESET_1044",
-                description = "4 EEG + 16 Optics @ 1000 Hz + Accelerometer + Gyroscope",
-                supportsEeg = true,
-                supportsPpg = false,
-                supportsOptics = true,
-                supportsThermistor = false
-            ),
-            PresetInfo(
-                preset = MusePreset.PRESET_1045,
-                name = "PRESET_1045",
-                description = "4 EEG + 16 Optics @ 64 Hz + Accelerometer + Gyroscope + DRL/REF",
-                supportsEeg = true,
-                supportsPpg = false,
-                supportsOptics = true,
-                supportsThermistor = false
-            ),
-            PresetInfo(
-                preset = MusePreset.PRESET_1046,
-                name = "PRESET_1046",
-                description = "4 EEG + 16 Optics @ 256 Hz + Accelerometer + Gyroscope + DRL/REF",
-                supportsEeg = true,
-                supportsPpg = false,
-                supportsOptics = true,
-                supportsThermistor = false
-            ),
-            // EEG-only presets (1021, 1022)
+            // EEG-only (no PPG/FNIR) presets (1021, 1022)
             PresetInfo(
                 preset = MusePreset.PRESET_1021,
                 name = "PRESET_1021",
-                description = "4 EEG @ 64 Hz",
+                description = "4 CH EEG, 14 bit @ 256 Hz, 52 Hz accelerometer/gyro, 1 Hz battery, 32 Hz DRL/REF",
                 supportsEeg = true,
                 supportsPpg = false,
                 supportsOptics = false,
@@ -346,17 +192,180 @@ object PresetsConfig {
             PresetInfo(
                 preset = MusePreset.PRESET_1022,
                 name = "PRESET_1022",
-                description = "4 EEG @ 256 Hz",
+                description = "8 CH EEG, 14 bit @ 256 Hz, 1 Hz battery, 32 Hz DRL/REF",
                 supportsEeg = true,
                 supportsPpg = false,
                 supportsOptics = false,
                 supportsThermistor = false
             ),
-            // Special presets (1023, 1024) - per docs these may have specific configurations
+            // Optics-enabled presets (1025-102A, 1031-1036, 1041-1046)
+            PresetInfo(
+                preset = MusePreset.PRESET_1025,
+                name = "PRESET_1025",
+                description = "16 CH Optics @ 64 Hz, low power",
+                supportsEeg = false,
+                supportsPpg = false,
+                supportsOptics = true,
+                supportsThermistor = false
+            ),
+            PresetInfo(
+                preset = MusePreset.PRESET_1026,
+                name = "PRESET_1026",
+                description = "16 CH Optics @ 64 Hz, high power",
+                supportsEeg = false,
+                supportsPpg = false,
+                supportsOptics = true,
+                supportsThermistor = false
+            ),
+            PresetInfo(
+                preset = MusePreset.PRESET_1027,
+                name = "PRESET_1027",
+                description = "8 CH Optics @ 64 Hz, low power",
+                supportsEeg = false,
+                supportsPpg = false,
+                supportsOptics = true,
+                supportsThermistor = false
+            ),
+            PresetInfo(
+                preset = MusePreset.PRESET_1028,
+                name = "PRESET_1028",
+                description = "8 CH Optics @ 64 Hz, high power",
+                supportsEeg = false,
+                supportsPpg = false,
+                supportsOptics = true,
+                supportsThermistor = false
+            ),
+            PresetInfo(
+                preset = MusePreset.PRESET_1029,
+                name = "PRESET_1029",
+                description = "4 CH Optics @ 64 Hz, low power",
+                supportsEeg = false,
+                supportsPpg = false,
+                supportsOptics = true,
+                supportsThermistor = false
+            ),
+            PresetInfo(
+                preset = MusePreset.PRESET_102A,
+                name = "PRESET_102A",
+                description = "4 CH Optics @ 64 Hz, high power",
+                supportsEeg = false,
+                supportsPpg = false,
+                supportsOptics = true,
+                supportsThermistor = false
+            ),
+            PresetInfo(
+                preset = MusePreset.PRESET_1031,
+                name = "PRESET_1031",
+                description = "4 CH EEG, 14 bit @ 256 Hz, 16 CH Optics @ 64 Hz, low power, 52 Hz accelerometer/gyro, 1 Hz battery, 32 Hz DRL/REF",
+                supportsEeg = true,
+                supportsPpg = false,
+                supportsOptics = true,
+                supportsThermistor = false
+            ),
+            PresetInfo(
+                preset = MusePreset.PRESET_1032,
+                name = "PRESET_1032",
+                description = "4 CH EEG, 16 CH Optics @ 64 Hz, high power, 14 bit @ 256 Hz, 52 Hz accelerometer/gyro, 1 Hz battery, 32 Hz DRL/REF",
+                supportsEeg = true,
+                supportsPpg = false,
+                supportsOptics = true,
+                supportsThermistor = false
+            ),
+            PresetInfo(
+                preset = MusePreset.PRESET_1033,
+                name = "PRESET_1033",
+                description = "4 CH EEG, 8 CH Optics @ 64 Hz, low power, 14 bit @ 256 Hz, 52 Hz accelerometer/gyro, 1 Hz battery, 32 Hz DRL/REF",
+                supportsEeg = true,
+                supportsPpg = false,
+                supportsOptics = true,
+                supportsThermistor = false
+            ),
+            PresetInfo(
+                preset = MusePreset.PRESET_1034,
+                name = "PRESET_1034",
+                description = "4 CH EEG, 8 CH Optics @ 64 Hz, high power, 14 bit @ 256 Hz, 52 Hz accelerometer/gyro, 1 Hz battery, 32 Hz DRL/REF",
+                supportsEeg = true,
+                supportsPpg = false,
+                supportsOptics = true,
+                supportsThermistor = false
+            ),
+            PresetInfo(
+                preset = MusePreset.PRESET_1035,
+                name = "PRESET_1035",
+                description = "4 CH EEG, 14 bit @ 256 Hz, 4 CH Optics @ 64 Hz, low power, 52 Hz accelerometer/gyro, 1 Hz battery, 32 Hz DRL/REF",
+                supportsEeg = true,
+                supportsPpg = false,
+                supportsOptics = true,
+                supportsThermistor = false
+            ),
+            PresetInfo(
+                preset = MusePreset.PRESET_1036,
+                name = "PRESET_1036",
+                description = "4 CH EEG, 14 bit @ 256 Hz, 4 CH Optics @ 64 Hz, high power, 52 Hz accelerometer/gyro, 1 Hz battery, 32 Hz DRL/REF",
+                supportsEeg = true,
+                supportsPpg = false,
+                supportsOptics = true,
+                supportsThermistor = false
+            ),
+            PresetInfo(
+                preset = MusePreset.PRESET_1041,
+                name = "PRESET_1041",
+                description = "8 CH EEG, 14 bit @ 256 Hz, 16 CH Optics @ 64 Hz, low power, 52 Hz accelerometer/gyro, 1 Hz battery, 32 Hz DRL/REF",
+                supportsEeg = true,
+                supportsPpg = false,
+                supportsOptics = true,
+                supportsThermistor = false
+            ),
+            PresetInfo(
+                preset = MusePreset.PRESET_1042,
+                name = "PRESET_1042",
+                description = "8 CH EEG, 14 bit @ 256 Hz, 16 CH Optics @ 64 Hz, high power, 52 Hz accelerometer/gyro, 1 Hz battery, 32 Hz DRL/REF",
+                supportsEeg = true,
+                supportsPpg = false,
+                supportsOptics = true,
+                supportsThermistor = false
+            ),
+            PresetInfo(
+                preset = MusePreset.PRESET_1043,
+                name = "PRESET_1043",
+                description = "8 CH EEG, 14 bit @ 256 Hz, 8 CH Optics @ 64 Hz, low power, 52 Hz accelerometer/gyro, 1 Hz battery, 32 Hz DRL/REF",
+                supportsEeg = true,
+                supportsPpg = false,
+                supportsOptics = true,
+                supportsThermistor = false
+            ),
+            PresetInfo(
+                preset = MusePreset.PRESET_1044,
+                name = "PRESET_1044",
+                description = "8 CH EEG, 14 bit @ 256 Hz, 8 CH Optics @ 64 Hz, high power, 52 Hz accelerometer/gyro, 1 Hz battery, 32 Hz DRL/REF",
+                supportsEeg = true,
+                supportsPpg = false,
+                supportsOptics = true,
+                supportsThermistor = false
+            ),
+            PresetInfo(
+                preset = MusePreset.PRESET_1045,
+                name = "PRESET_1045",
+                description = "8 CH EEG, 14 bit @ 256 Hz, 4 CH Optics @ 64 Hz, low power, 52 Hz accelerometer/gyro, 1 Hz battery, 32 Hz DRL/REF",
+                supportsEeg = true,
+                supportsPpg = false,
+                supportsOptics = true,
+                supportsThermistor = false
+            ),
+            PresetInfo(
+                preset = MusePreset.PRESET_1046,
+                name = "PRESET_1046",
+                description = "8 CH EEG, 14 bit @ 256 Hz, 4 CH Optics @ 64 Hz, high power, 52 Hz accelerometer/gyro, 1 Hz battery, 32 Hz DRL/REF",
+                supportsEeg = true,
+                supportsPpg = false,
+                supportsOptics = true,
+                supportsThermistor = false
+            ),
+            // Non-EEG/PPG/FNIR presets 
             PresetInfo(
                 preset = MusePreset.PRESET_1023,
                 name = "PRESET_1023",
-                description = "4 EEG @ 64 Hz + Special Configuration",
+                description = "Battery only @ 5 Hz",
                 supportsEeg = true,
                 supportsPpg = false,
                 supportsOptics = false,
@@ -365,7 +374,7 @@ object PresetsConfig {
             PresetInfo(
                 preset = MusePreset.PRESET_1024,
                 name = "PRESET_1024",
-                description = "4 EEG @ 256 Hz + Special Configuration",
+                description = "52 Hz accelerometer/gyro",
                 supportsEeg = true,
                 supportsPpg = false,
                 supportsOptics = false,
