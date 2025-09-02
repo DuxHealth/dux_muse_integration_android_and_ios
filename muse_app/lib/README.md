@@ -86,7 +86,7 @@ class DeviceInfo {
   final String? firmwareBuild;     // Firmware build number (if available)
   final String? firmwareType;      // Firmware type (if available)
   final double? batteryPercent;    // Battery level 0-100% (if available)
-  final List<String> eegChannels;  // Available EEG channels (e.g., ["TP9", "AF7", "AF8", "TP10", "AUX"])
+  final List<String> eegChannels;  // Available EEG channels (e.g., ["EEG1", "EEG2", "EEG3", "EEG4", "AUX_LEFT", "AUX_RIGHT"])
 }
 ```
 
@@ -108,7 +108,7 @@ When calling `getDeviceInfo()`, the native layer returns a map that gets convert
   "firmwareBuild": "456",
   "firmwareType": "RELEASE",
   "batteryPercent": 85.5,
-  "eegChannels": ["TP9", "AF7", "AF8", "TP10", "AUX"]
+  "eegChannels": ["EEG1", "EEG2", "EEG3", "EEG4", "AUX_LEFT", "AUX_RIGHT"]
 }
 ```
 

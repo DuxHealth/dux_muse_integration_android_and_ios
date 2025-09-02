@@ -17,7 +17,7 @@ void main() {
         firmwareBuild: '456',
         firmwareType: 'RELEASE',
         batteryPercent: 85.5,
-        eegChannels: ['TP9', 'AF7', 'AF8', 'TP10', 'AUX'],
+        eegChannels: ['EEG1', 'EEG2', 'EEG3', 'EEG4', 'AUX_LEFT'],
       );
 
       expect(deviceInfo.deviceId, 'AA:BB:CC:DD:EE:FF');
@@ -32,7 +32,7 @@ void main() {
       expect(deviceInfo.firmwareBuild, '456');
       expect(deviceInfo.firmwareType, 'RELEASE');
       expect(deviceInfo.batteryPercent, 85.5);
-      expect(deviceInfo.eegChannels, ['TP9', 'AF7', 'AF8', 'TP10', 'AUX']);
+      expect(deviceInfo.eegChannels, ['EEG1', 'EEG2', 'EEG3', 'EEG4', 'AUX_LEFT']);
     });
 
     test('should create DeviceInfo with minimal required fields', () {
@@ -42,7 +42,7 @@ void main() {
         model: 'MUSE_2',
         family: 'Muse 2',
         connectionState: 'DISCONNECTED',
-        eegChannels: ['TP9', 'AF7', 'AF8', 'TP10'],
+        eegChannels: ['EEG1', 'EEG2', 'EEG3', 'EEG4'],
       );
 
       expect(deviceInfo.deviceId, 'AA:BB:CC:DD:EE:FF');
@@ -57,7 +57,7 @@ void main() {
       expect(deviceInfo.firmwareBuild, null);
       expect(deviceInfo.firmwareType, null);
       expect(deviceInfo.batteryPercent, null);
-      expect(deviceInfo.eegChannels, ['TP9', 'AF7', 'AF8', 'TP10']);
+      expect(deviceInfo.eegChannels, ['EEG1', 'EEG2', 'EEG3', 'EEG4']);
     });
 
     test('fromMap should create DeviceInfo from valid map', () {
@@ -74,7 +74,7 @@ void main() {
         'firmwareBuild': '456',
         'firmwareType': 'RELEASE',
         'batteryPercent': 85.5,
-        'eegChannels': ['TP9', 'AF7', 'AF8', 'TP10', 'AUX'],
+        'eegChannels': ['EEG1', 'EEG2', 'EEG3', 'EEG4', 'AUX_LEFT'],
       };
 
       final deviceInfo = DeviceInfo.fromMap(map);
@@ -91,7 +91,7 @@ void main() {
       expect(deviceInfo.firmwareBuild, '456');
       expect(deviceInfo.firmwareType, 'RELEASE');
       expect(deviceInfo.batteryPercent, 85.5);
-      expect(deviceInfo.eegChannels, ['TP9', 'AF7', 'AF8', 'TP10', 'AUX']);
+      expect(deviceInfo.eegChannels, ['EEG1', 'EEG2', 'EEG3', 'EEG4', 'AUX_LEFT']);
     });
 
     test('fromMap should handle numeric types for frequency and gain', () {
@@ -104,7 +104,7 @@ void main() {
         'samplingFrequencyHz': 256, // int
         'gain': 1.0, // double
         'batteryPercent': 85, // int
-        'eegChannels': ['TP9', 'AF7', 'AF8', 'TP10'],
+        'eegChannels': ['EEG1', 'EEG2', 'EEG3', 'EEG4'],
       };
 
       final deviceInfo = DeviceInfo.fromMap(map);
@@ -148,7 +148,7 @@ void main() {
         'model': 'MUSE_2',
         'family': 'Muse 2',
         'connectionState': 'CONNECTED',
-        'eegChannels': ['TP9', 'AF7', 'AF8', 'TP10'],
+        'eegChannels': ['EEG1', 'EEG2', 'EEG3', 'EEG4'],
         'serialNumber': null,
         'samplingFrequencyHz': null,
         'gain': null,
@@ -197,7 +197,7 @@ void main() {
         firmwareBuild: '456',
         firmwareType: 'RELEASE',
         batteryPercent: 85.5,
-        eegChannels: ['TP9', 'AF7', 'AF8', 'TP10', 'AUX'],
+        eegChannels: ['EEG1', 'EEG2', 'EEG3', 'EEG4', 'AUX_LEFT'],
       );
 
       final map = deviceInfo.toMap();
@@ -213,7 +213,7 @@ void main() {
       expect(map['firmwareBuild'], '456');
       expect(map['firmwareType'], 'RELEASE');
       expect(map['batteryPercent'], 85.5);
-      expect(map['eegChannels'], ['TP9', 'AF7', 'AF8', 'TP10', 'AUX']);
+      expect(map['eegChannels'], ['EEG1', 'EEG2', 'EEG3', 'EEG4', 'AUX_LEFT']);
     });
 
     test('equality should work correctly', () {
@@ -223,7 +223,7 @@ void main() {
         model: 'MUSE_2',
         family: 'Muse 2',
         connectionState: 'CONNECTED',
-        eegChannels: ['TP9', 'AF7', 'AF8', 'TP10'],
+        eegChannels: ['EEG1', 'EEG2', 'EEG3', 'EEG4'],
       );
 
       final deviceInfo2 = DeviceInfo(
@@ -232,7 +232,7 @@ void main() {
         model: 'MUSE_2',
         family: 'Muse 2',
         connectionState: 'CONNECTED',
-        eegChannels: ['TP9', 'AF7', 'AF8', 'TP10'],
+        eegChannels: ['EEG1', 'EEG2', 'EEG3', 'EEG4'],
       );
 
       final deviceInfo3 = DeviceInfo(
@@ -241,7 +241,7 @@ void main() {
         model: 'MUSE_2',
         family: 'Muse 2',
         connectionState: 'CONNECTED',
-        eegChannels: ['TP9', 'AF7', 'AF8', 'TP10', 'AUX'], // different channels
+        eegChannels: ['EEG1', 'EEG2', 'EEG3', 'EEG4', 'AUX_LEFT'], // different channels
       );
 
       expect(deviceInfo1, equals(deviceInfo2));
@@ -257,7 +257,7 @@ void main() {
         model: 'MUSE_2',
         family: 'Muse 2',
         connectionState: 'CONNECTED',
-        eegChannels: ['TP9', 'AF7', 'AF8', 'TP10'],
+        eegChannels: ['EEG1', 'EEG2', 'EEG3', 'EEG4'],
       );
 
       final string = deviceInfo.toString();
@@ -267,7 +267,7 @@ void main() {
       expect(string, contains('MUSE_2'));
       expect(string, contains('Muse 2'));
       expect(string, contains('CONNECTED'));
-      expect(string, contains('TP9'));
+      expect(string, contains('EEG1'));
     });
   });
 }
