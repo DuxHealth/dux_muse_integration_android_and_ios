@@ -60,15 +60,21 @@ object DataListenerFactory {
 
     private fun buildEegPayload(packet: MuseDataPacket): Map<String, Any> {
         val channels = linkedMapOf<String, Double>()
-        // Common EEG channels (SDK enum Eeg.*)
+        // Base EEG channels
         channels["EEG1"] = packet.getEegChannelValue(Eeg.EEG1)
         channels["EEG2"] = packet.getEegChannelValue(Eeg.EEG2)
         channels["EEG3"] = packet.getEegChannelValue(Eeg.EEG3)
         channels["EEG4"] = packet.getEegChannelValue(Eeg.EEG4)
-        return mapOf(
-            "timestamp" to packet.timestamp(),
-            "channels" to channels
-        )
+        
+        // AUX channels - try all available, let try-catch handle unsupported ones
+        try { channels["AUX_LEFT"] = packet.getEegChannelValue(Eeg.AUX_LEFT) } catch (_: Throwable) {}
+        try { channels["AUX_RIGHT"] = packet.getEegChannelValue(Eeg.AUX_RIGHT) } catch (_: Throwable) {}
+        try { channels["AUX1"] = packet.getEegChannelValue(Eeg.AUX1) } catch (_: Throwable) {}
+        try { channels["AUX2"] = packet.getEegChannelValue(Eeg.EEG2) } catch (_: Throwable) {}
+        try { channels["AUX3"] = packet.getEegChannelValue(Eeg.AUX3) } catch (_: Throwable) {}
+        try { channels["AUX4"] = packet.getEegChannelValue(Eeg.AUX4) } catch (_: Throwable) {}
+        
+        return mapOf("timestamp" to packet.timestamp(), "channels" to channels)
     }
 
     private fun buildPpgPayload(packet: MuseDataPacket, muse: Muse): Map<String, Any> {
@@ -120,15 +126,21 @@ object DataListenerFactory {
      */
     private fun buildEegQualityPayload(packet: MuseDataPacket): Map<String, Any> {
         val channels = linkedMapOf<String, Boolean>()
-        // EEG quality channels - treat values >0.5 as good contact
+        // EEG quality channels
         channels["EEG1"] = packet.getEegChannelValue(Eeg.EEG1) > 0.5
         channels["EEG2"] = packet.getEegChannelValue(Eeg.EEG2) > 0.5
         channels["EEG3"] = packet.getEegChannelValue(Eeg.EEG3) > 0.5
         channels["EEG4"] = packet.getEegChannelValue(Eeg.EEG4) > 0.5
-        return mapOf(
-            "timestamp" to packet.timestamp(),
-            "channels" to channels
-        )
+        
+        // AUX quality - try all available
+        try { channels["AUX_LEFT"] = packet.getEegChannelValue(Eeg.AUX_LEFT) > 0.5 } catch (_: Throwable) {}
+        try { channels["AUX_RIGHT"] = packet.getEegChannelValue(Eeg.AUX_RIGHT) > 0.5 } catch (_: Throwable) {}
+        try { channels["AUX1"] = packet.getEegChannelValue(Eeg.AUX1) > 0.5 } catch (_: Throwable) {}
+        try { channels["AUX2"] = packet.getEegChannelValue(Eeg.AUX2) > 0.5 } catch (_: Throwable) {}
+        try { channels["AUX3"] = packet.getEegChannelValue(Eeg.AUX3) > 0.5 } catch (_: Throwable) {}
+        try { channels["AUX4"] = packet.getEegChannelValue(Eeg.AUX4) > 0.5 } catch (_: Throwable) {}
+        
+        return mapOf("timestamp" to packet.timestamp(), "channels" to channels)
     }
 
     /**

@@ -116,5 +116,84 @@ void main() {
       
       expect(data.batteryLevel, equals(85.0));
     });
+
+    test('should get eegDataList from channels map (EEG only)', () {
+      final data = MuseData(
+        timestamp: DateTime(2024, 1, 1, 12, 0, 0),
+        channels: {
+          'EEG1': 1.0,
+          'EEG2': 2.0,
+          'EEG3': 3.0,
+          'EEG4': 4.0,
+          'AUX_LEFT': 5.0,
+          'AUX_RIGHT': 6.0,
+        },
+      );
+      
+      expect(data.eegDataList, equals([1.0, 2.0, 3.0, 4.0])); // Only EEG channels
+    });
+
+    test('should get allChannelsList from channels map (EEG + AUX)', () {
+      final data = MuseData(
+        timestamp: DateTime(2024, 1, 1, 12, 0, 0),
+        channels: {
+          'EEG1': 1.0,
+          'EEG2': 2.0,
+          'EEG3': 3.0,
+          'EEG4': 4.0,
+          'AUX_LEFT': 5.0,
+          'AUX_RIGHT': 6.0,
+        },
+      );
+      
+      expect(data.allChannelsList, equals([1.0, 2.0, 3.0, 4.0, 5.0, 6.0])); // EEG + AUX channels
+    });
+
+    test('should get eegDataList from legacy eegData', () {
+      final data = MuseData(
+        timestamp: DateTime(2024, 1, 1, 12, 0, 0),
+        eegData: [1.0, 2.0, 3.0, 4.0],
+      );
+      
+      expect(data.eegDataList, equals([1.0, 2.0, 3.0, 4.0]));
+    });
+
+    test('should get allChannelsList from legacy eegData (EEG only)', () {
+      final data = MuseData(
+        timestamp: DateTime(2024, 1, 1, 12, 0, 0),
+        eegData: [1.0, 2.0, 3.0, 4.0],
+      );
+      
+      expect(data.allChannelsList, equals([1.0, 2.0, 3.0, 4.0])); // Same as eegData when no channels map
+    });
+
+    test('should handle missing AUX channels in allChannelsList', () {
+      final data = MuseData(
+        timestamp: DateTime(2024, 1, 1, 12, 0, 0),
+        channels: {
+          'EEG1': 1.0,
+          'EEG2': 2.0,
+          'EEG3': 3.0,
+          'EEG4': 4.0,
+          // AUX channels missing
+        },
+      );
+      
+      expect(data.allChannelsList, equals([1.0, 2.0, 3.0, 4.0])); // Only EEG channels, no AUX channels present
+    });
+
+    test('should return empty AUX channels map when no AUX channels', () {
+      final data = MuseData(
+        timestamp: DateTime(2024, 1, 1, 12, 0, 0),
+        channels: {
+          'EEG1': 1.0,
+          'EEG2': 2.0,
+          'EEG3': 3.0,
+          'EEG4': 4.0,
+        },
+      );
+      
+      expect(data.auxChannels, equals({}));
+    });
   });
 }

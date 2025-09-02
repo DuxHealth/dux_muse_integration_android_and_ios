@@ -39,9 +39,8 @@ object DeviceInfoMapper {
         }
         
         val eegChannels = when (model) {
-            com.choosemuse.libmuse.MuseModel.MU_02 -> listOf("TP9", "AF7", "AF8", "TP10", "AUX")
-            com.choosemuse.libmuse.MuseModel.MU_06 -> listOf("TP9", "AF7", "AF8", "TP10", "AUX")
-            else -> emptyList()
+            com.choosemuse.libmuse.MuseModel.MS_03 -> listOf("EEG1", "EEG2", "EEG3", "EEG4", "AUX1", "AUX2", "AUX3", "AUX4")
+            else -> listOf("EEG1", "EEG2", "EEG3", "EEG4", "AUX_LEFT", "AUX_RIGHT")
         }
 
         val baseInfo = mapOf(
