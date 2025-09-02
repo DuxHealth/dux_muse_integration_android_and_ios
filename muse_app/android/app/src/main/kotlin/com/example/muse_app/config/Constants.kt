@@ -32,6 +32,13 @@ object Constants {
         const val STOP_FNIR_QUALITY = "stopFnirQuality"
         const val START_ARTIFACTS = "startArtifacts"
         const val STOP_ARTIFACTS = "stopArtifacts"
+        // EEG-derived data controls
+        const val START_HSI_PRECISION = "startHsiPrecision"
+        const val STOP_HSI_PRECISION = "stopHsiPrecision"
+        const val START_BAND_POWERS = "startBandPowers"
+        const val STOP_BAND_POWERS = "stopBandPowers"
+        const val START_EEG_DERIVED = "startEegDerived"
+        const val STOP_EEG_DERIVED = "stopEegDerived"
         // Device information
         const val GET_DEVICE_INFO = "getDeviceInfo"
         const val GET_ALL_DEVICE_INFO = "getAllDeviceInfo"

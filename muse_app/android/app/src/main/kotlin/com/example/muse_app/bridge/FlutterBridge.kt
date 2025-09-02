@@ -41,6 +41,13 @@ class FlutterBridge(
         fun stopFnirQuality(deviceId: String?, result: MethodChannel.Result)
         fun startArtifacts(deviceId: String?, result: MethodChannel.Result)
         fun stopArtifacts(deviceId: String?, result: MethodChannel.Result)
+        // EEG-derived data controls
+        fun startHsiPrecision(deviceId: String?, result: MethodChannel.Result)
+        fun stopHsiPrecision(deviceId: String?, result: MethodChannel.Result)
+        fun startBandPowers(deviceId: String?, result: MethodChannel.Result)
+        fun stopBandPowers(deviceId: String?, result: MethodChannel.Result)
+        fun startEegDerived(deviceId: String?, result: MethodChannel.Result)
+        fun stopEegDerived(deviceId: String?, result: MethodChannel.Result)
         fun getDeviceInfo(deviceId: String?, result: MethodChannel.Result)
         fun getAllDeviceInfo(result: MethodChannel.Result)
         // Preset management
@@ -163,6 +170,37 @@ class FlutterBridge(
                             val deviceId = call.argument<String>("deviceId")
                             MuseLogger.d("Calling stopArtifacts with ID: $deviceId", TAG)
                             callbacks.stopArtifacts(deviceId, result)
+                        }
+                        // EEG-derived data controls
+                        Constants.Methods.START_HSI_PRECISION -> {
+                            val deviceId = call.argument<String>("deviceId")
+                            MuseLogger.d("Calling startHsiPrecision with ID: $deviceId", TAG)
+                            callbacks.startHsiPrecision(deviceId, result)
+                        }
+                        Constants.Methods.STOP_HSI_PRECISION -> {
+                            val deviceId = call.argument<String>("deviceId")
+                            MuseLogger.d("Calling stopHsiPrecision with ID: $deviceId", TAG)
+                            callbacks.stopHsiPrecision(deviceId, result)
+                        }
+                        Constants.Methods.START_BAND_POWERS -> {
+                            val deviceId = call.argument<String>("deviceId")
+                            MuseLogger.d("Calling startBandPowers with ID: $deviceId", TAG)
+                            callbacks.startBandPowers(deviceId, result)
+                        }
+                        Constants.Methods.STOP_BAND_POWERS -> {
+                            val deviceId = call.argument<String>("deviceId")
+                            MuseLogger.d("Calling stopBandPowers with ID: $deviceId", TAG)
+                            callbacks.stopBandPowers(deviceId, result)
+                        }
+                        Constants.Methods.START_EEG_DERIVED -> {
+                            val deviceId = call.argument<String>("deviceId")
+                            MuseLogger.d("Calling startEegDerived with ID: $deviceId", TAG)
+                            callbacks.startEegDerived(deviceId, result)
+                        }
+                        Constants.Methods.STOP_EEG_DERIVED -> {
+                            val deviceId = call.argument<String>("deviceId")
+                            MuseLogger.d("Calling stopEegDerived with ID: $deviceId", TAG)
+                            callbacks.stopEegDerived(deviceId, result)
                         }
                         Constants.Methods.GET_DEVICE_INFO -> {
                             val deviceId = call.argument<String>("deviceId")

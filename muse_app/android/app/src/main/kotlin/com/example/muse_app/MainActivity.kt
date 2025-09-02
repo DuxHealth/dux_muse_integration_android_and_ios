@@ -372,6 +372,31 @@ class MainActivity : FlutterActivity() {
                         result.error(Constants.ErrorCodes.DEVICE_ERROR_GENERIC, "Failed to set preset", e.message)
                     }
                 }
+                // EEG-derived data controls
+                override fun startHsiPrecision(deviceId: String?, result: MethodChannel.Result) {
+                    val ok = museService.startHsiPrecision(deviceId)
+                    if (ok) result.success(true) else result.error(Constants.ErrorCodes.QUALITY_START_ERROR, "Failed to start HSI precision measurement", null)
+                }
+                override fun stopHsiPrecision(deviceId: String?, result: MethodChannel.Result) {
+                    val ok = museService.stopHsiPrecision(deviceId)
+                    if (ok) result.success(true) else result.error(Constants.ErrorCodes.QUALITY_STOP_ERROR, "Failed to stop HSI precision measurement", null)
+                }
+                override fun startBandPowers(deviceId: String?, result: MethodChannel.Result) {
+                    val ok = museService.startBandPowers(deviceId)
+                    if (ok) result.success(true) else result.error(Constants.ErrorCodes.QUALITY_START_ERROR, "Failed to start band powers measurement", null)
+                }
+                override fun stopBandPowers(deviceId: String?, result: MethodChannel.Result) {
+                    val ok = museService.stopBandPowers(deviceId)
+                    if (ok) result.success(true) else result.error(Constants.ErrorCodes.QUALITY_STOP_ERROR, "Failed to stop band powers measurement", null)
+                }
+                override fun startEegDerived(deviceId: String?, result: MethodChannel.Result) {
+                    val ok = museService.startEegDerived(deviceId)
+                    if (ok) result.success(true) else result.error(Constants.ErrorCodes.QUALITY_START_ERROR, "Failed to start EEG-derived measurement", null)
+                }
+                override fun stopEegDerived(deviceId: String?, result: MethodChannel.Result) {
+                    val ok = museService.stopEegDerived(deviceId)
+                    if (ok) result.success(true) else result.error(Constants.ErrorCodes.QUALITY_STOP_ERROR, "Failed to stop EEG-derived measurement", null)
+                }
             }
         )
         bridge.bind()

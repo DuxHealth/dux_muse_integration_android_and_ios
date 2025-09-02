@@ -237,6 +237,20 @@ class _MyHomePageState extends State<MyHomePage> {
       state.artifactsCount++;
       setState(() {});
     });
+    
+    // New EEG-derived data stream subscriptions
+    state.hsiPrecisionSub ??= _museChannel.hsiPrecisionStreamFor(deviceId).listen((data) {
+      state.hsiPrecisionCount++;
+      setState(() {});
+    });
+    state.bandPowersSub ??= _museChannel.bandPowersStreamFor(deviceId).listen((data) {
+      state.bandPowersCount++;
+      setState(() {});
+    });
+    state.eegDerivedSub ??= _museChannel.eegDerivedStreamFor(deviceId).listen((data) {
+      state.eegDerivedCount++;
+      setState(() {});
+    });
   }
 
   /// Toggle the expansion state of a device to show/hide comprehensive details
@@ -270,6 +284,14 @@ class _MyHomePageState extends State<MyHomePage> {
     state.ppgQualitySub = null;
     state.heartQualitySub = null;
     state.artifactsSub = null;
+    
+    // Cancel new EEG-derived data stream subscriptions
+    state.hsiPrecisionSub?.cancel();
+    state.bandPowersSub?.cancel();
+    state.eegDerivedSub?.cancel();
+    state.hsiPrecisionSub = null;
+    state.bandPowersSub = null;
+    state.eegDerivedSub = null;
   }
 
   /// Build the comprehensive device details widget
@@ -554,6 +576,9 @@ class _MyHomePageState extends State<MyHomePage> {
                       _buildSignalBadge('PPG', state.isSignalSupported('ppg')),
                       _buildSignalBadge('OPT', state.isSignalSupported('optics')),
                       _buildSignalBadge('THERM', state.isSignalSupported('thermistor')),
+                      _buildSignalBadge('HSI', state.isSignalSupported('hsi_precision')),
+                      _buildSignalBadge('BANDS', state.isSignalSupported('band_powers')),
+                      _buildSignalBadge('EEG-D', state.isSignalSupported('eeg_derived')),
                     ],
                   ],
                 ),
@@ -1452,6 +1477,77 @@ class _MyHomePageState extends State<MyHomePage> {
       setState(() { _deviceSignals[deviceId]?.isArtifactsActive = false; });
     }
   }
+
+  // --- New EEG-Derived Data Control Methods ---
+
+  /// Start HSI precision measurement for a specific device
+  Future<void> _startHsiPrecisionFor(String deviceId) async {
+    try {
+      _log.info('Starting HSI precision measurement for $deviceId');
+      final ok = await _museChannel.startHsiPrecision(deviceId);
+      if (ok) {
+        setState(() { _deviceSignals[deviceId]?.isHsiPrecisionActive = true; });
+        _log.info('Started HSI precision measurement for device $deviceId');
+      }
+    } catch (e) {
+      _log.error('Failed to start HSI precision measurement for device $deviceId: $e');
+    }
+  }
+
+  /// Stop HSI precision measurement for a specific device
+  Future<void> _stopHsiPrecisionFor(String deviceId) async {
+    _log.info('Stopping HSI precision measurement for $deviceId');
+    final ok = await _museChannel.stopHsiPrecision(deviceId);
+    if (ok) {
+      setState(() { _deviceSignals[deviceId]?.isHsiPrecisionActive = false; });
+    }
+  }
+
+  /// Start band powers measurement for a specific device
+  Future<void> _startBandPowersFor(String deviceId) async {
+    try {
+      _log.info('Starting band powers measurement for $deviceId');
+      final ok = await _museChannel.startBandPowers(deviceId);
+      if (ok) {
+        setState(() { _deviceSignals[deviceId]?.isBandPowersActive = true; });
+        _log.info('Started band powers measurement for device $deviceId');
+      }
+    } catch (e) {
+      _log.error('Failed to start band powers measurement for device $deviceId: $e');
+    }
+  }
+
+  /// Stop band powers measurement for a specific device
+  Future<void> _stopBandPowersFor(String deviceId) async {
+    _log.info('Stopping band powers measurement for $deviceId');
+    final ok = await _museChannel.stopBandPowers(deviceId);
+    if (ok) {
+      setState(() { _deviceSignals[deviceId]?.isBandPowersActive = false; });
+    }
+  }
+
+  /// Start other EEG-derived measurements for a specific device
+  Future<void> _startEegDerivedFor(String deviceId) async {
+    try {
+      _log.info('Starting EEG-derived measurements for $deviceId');
+      final ok = await _museChannel.startEegDerived(deviceId);
+      if (ok) {
+        setState(() { _deviceSignals[deviceId]?.isEegDerivedActive = true; });
+        _log.info('Started EEG-derived measurements for device $deviceId');
+      }
+    } catch (e) {
+      _log.error('Failed to start EEG-derived measurements for device $deviceId: $e');
+    }
+  }
+
+  /// Stop other EEG-derived measurements for a specific device
+  Future<void> _stopEegDerivedFor(String deviceId) async {
+    _log.info('Stopping EEG-derived measurements for $deviceId');
+    final ok = await _museChannel.stopEegDerived(deviceId);
+    if (ok) {
+      setState(() { _deviceSignals[deviceId]?.isEegDerivedActive = false; });
+    }
+  }
   
   
 
@@ -2120,6 +2216,100 @@ class _MyHomePageState extends State<MyHomePage> {
                     _counterChip('fNIRS Q', state.artifactsCount, state.isFnirQualityActive ? Colors.deepPurple : Colors.grey),
                   ],
                 ),
+
+                const SizedBox(height: 16),
+                
+                // New EEG-Derived Data Section Header
+                Text(
+                  'EEG-Derived Data',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.grey[700],
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                // HSI Precision row
+                Row(
+                  children: [
+                    Expanded(
+                      child: Tooltip(
+                        message: 'Start/Stop HSI precision measurement (headband fit quality)',
+                        child: ElevatedButton.icon(
+                          onPressed: state.isHsiPrecisionActive 
+                            ? () => _stopHsiPrecisionFor(device.id) 
+                            : () => _startHsiPrecisionFor(device.id),
+                          icon: Icon(state.isHsiPrecisionActive ? Icons.stop : Icons.fit_screen),
+                          label: Text(state.isHsiPrecisionActive ? 'Stop HSI Precision' : 'Start HSI Precision'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: state.isHsiPrecisionActive 
+                              ? Colors.red 
+                              : Colors.amber,
+                            foregroundColor: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _counterChip('HSI', state.hsiPrecisionCount, state.isHsiPrecisionActive ? Colors.amber : Colors.grey),
+                  ],
+                ),
+
+                const SizedBox(height: 10),
+
+                // Band Powers row
+                Row(
+                  children: [
+                    Expanded(
+                      child: Tooltip(
+                        message: 'Start/Stop band powers measurement (Alpha, Beta, Delta, Gamma, Theta)',
+                        child: ElevatedButton.icon(
+                          onPressed: state.isBandPowersActive 
+                            ? () => _stopBandPowersFor(device.id) 
+                            : () => _startBandPowersFor(device.id),
+                          icon: Icon(state.isBandPowersActive ? Icons.stop : Icons.waves),
+                          label: Text(state.isBandPowersActive ? 'Stop Band Powers' : 'Start Band Powers'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: state.isBandPowersActive 
+                              ? Colors.red 
+                              : Colors.lightBlue,
+                            foregroundColor: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _counterChip('Bands', state.bandPowersCount, state.isBandPowersActive ? Colors.lightBlue : Colors.grey),
+                  ],
+                ),
+
+                const SizedBox(height: 10),
+
+                // Other EEG-Derived row
+                Row(
+                  children: [
+                    Expanded(
+                      child: Tooltip(
+                        message: 'Start/Stop other EEG-derived measurements (notch filtered, variance)',
+                        child: ElevatedButton.icon(
+                          onPressed: state.isEegDerivedActive 
+                            ? () => _stopEegDerivedFor(device.id) 
+                            : () => _startEegDerivedFor(device.id),
+                          icon: Icon(state.isEegDerivedActive ? Icons.stop : Icons.tune),
+                          label: Text(state.isEegDerivedActive ? 'Stop EEG Derived' : 'Start EEG Derived'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: state.isEegDerivedActive 
+                              ? Colors.red 
+                              : Colors.lightGreen,
+                            foregroundColor: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _counterChip('EEG D', state.eegDerivedCount, state.isEegDerivedActive ? Colors.lightBlue : Colors.grey),
+                  ],
+                ),
               ],
             ),
           ),
@@ -2281,11 +2471,24 @@ class _DeviceSignalState {
   int heartQualityCount = 0;
   int artifactsCount = 0;
   
+  // New EEG-derived data state
+  bool isHsiPrecisionActive = false;
+  bool isBandPowersActive = false;
+  bool isEegDerivedActive = false;
+  int hsiPrecisionCount = 0;
+  int bandPowersCount = 0;
+  int eegDerivedCount = 0;
+  
   // Quality measurement stream subscriptions
   StreamSubscription<Map<String, dynamic>>? eegQualitySub;
   StreamSubscription<Map<String, dynamic>>? ppgQualitySub;
   StreamSubscription<Map<String, dynamic>>? heartQualitySub;
   StreamSubscription<Map<String, dynamic>>? artifactsSub;
+  
+  // New EEG-derived data stream subscriptions
+  StreamSubscription<Map<String, dynamic>>? hsiPrecisionSub;
+  StreamSubscription<Map<String, dynamic>>? bandPowersSub;
+  StreamSubscription<Map<String, dynamic>>? eegDerivedSub;
   
   // Preset management state
   List<PresetOption> availablePresets = [];
@@ -2297,6 +2500,9 @@ class _DeviceSignalState {
   bool supportsPpg = false;
   bool supportsOptics = false;
   bool supportsThermistor = false;
+  
+  // EEG-derived data is always supported when EEG is supported
+  bool get supportsEegDerived => supportsEeg;
   
   /// Update signal support based on the current preset
   void updateSignalSupport(PresetOption? preset) {
@@ -2326,6 +2532,10 @@ class _DeviceSignalState {
         return supportsOptics;
       case 'thermistor':
         return supportsThermistor;
+      case 'hsi_precision':
+      case 'band_powers':
+      case 'eeg_derived':
+        return supportsEegDerived;
       default:
         return false;
     }
