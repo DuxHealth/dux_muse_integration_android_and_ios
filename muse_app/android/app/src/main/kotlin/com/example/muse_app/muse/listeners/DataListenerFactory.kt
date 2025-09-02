@@ -135,6 +135,13 @@ object DataListenerFactory {
         channels["EEG2"] = packet.getEegChannelValue(Eeg.EEG2) > 0.5
         channels["EEG3"] = packet.getEegChannelValue(Eeg.EEG3) > 0.5
         channels["EEG4"] = packet.getEegChannelValue(Eeg.EEG4) > 0.5
+        // AUX quality if provided by device/preset - treat values >0.5 as good contact
+        try { channels["AUX_LEFT"] = packet.getEegChannelValue(Eeg.AUX_LEFT) > 0.5 } catch (_: Throwable) {}
+        try { channels["AUX_RIGHT"] = packet.getEegChannelValue(Eeg.AUX_RIGHT) > 0.5 } catch (_: Throwable) {}
+        try { channels["AUX1"] = packet.getEegChannelValue(Eeg.AUX1) > 0.5 } catch (_: Throwable) {}
+        try { channels["AUX2"] = packet.getEegChannelValue(Eeg.AUX2) > 0.5 } catch (_: Throwable) {}
+        try { channels["AUX3"] = packet.getEegChannelValue(Eeg.AUX3) > 0.5 } catch (_: Throwable) {}
+        try { channels["AUX4"] = packet.getEegChannelValue(Eeg.AUX4) > 0.5 } catch (_: Throwable) {}
         return mapOf(
             "timestamp" to packet.timestamp(),
             "channels" to channels
