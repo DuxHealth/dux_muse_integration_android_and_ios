@@ -1,3 +1,23 @@
+/// Represents the precision level of headband fit quality (HSI_PRECISION).
+/// Based on libmuse SDK documentation: 1 = good, 2 = mediocre, 4 = poor.
+enum HsiPrecision {
+  good(1),       // Value 1: Good headband fit
+  mediocre(2),   // Value 2: Mediocre headband fit  
+  poor(4),       // Value 4: Poor headband fit
+  unknown(-1);   // Any other value: Unknown/unrecognized fit quality
+
+  const HsiPrecision(this.value);
+  final int value;
+
+  /// Get enum from integer value
+  static HsiPrecision fromValue(int value) {
+    return HsiPrecision.values.firstWhere(
+      (e) => e.value == value,
+      orElse: () => HsiPrecision.unknown,
+    );
+  }
+}
+
 /// Represents data received from a Muse EEG device.
 /// Provides properties for timestamp, EEG data, accelerometer data, battery level, and data quality indicator.
 /// Includes serialization methods for mapping to and from JSON-like structures.
@@ -8,6 +28,11 @@ class MuseData {
   final List<double>? accelerometerData; // X, Y, Z
   final double? batteryLevel;
   final bool isArtifact; // Data quality indicator
+  
+  // New EEG-derived data fields
+  final Map<String, bool>? eegQuality; // IS_GOOD: per-channel electrode contact quality
+  final Map<String, HsiPrecision>? hsiPrecision; // HSI_PRECISION: per-channel headband fit quality
+  final Map<String, Map<String, double>>? derivedEegData; // Container for EEG-derived data types (band powers, variances, etc.)
 
   MuseData({
     required this.timestamp,
@@ -16,6 +41,9 @@ class MuseData {
     this.accelerometerData,
     this.batteryLevel,
     this.isArtifact = false,
+    this.eegQuality,
+    this.hsiPrecision,
+    this.derivedEegData,
   }) : assert(eegData != null || channels != null, 'Either eegData or channels must be provided');
 
   factory MuseData.fromMap(Map<String, dynamic> map) {
@@ -28,6 +56,9 @@ class MuseData {
           : null,
       batteryLevel: map['batteryLevel']?.toDouble(),
       isArtifact: map['isArtifact'] ?? false,
+      eegQuality: map['eegQuality'] != null ? Map<String, bool>.from(map['eegQuality']) : null,
+      hsiPrecision: map['hsiPrecision'] != null ? _parseHsiPrecisionMap(map['hsiPrecision']) : null,
+      derivedEegData: map['derivedEegData'] != null ? _parseDerivedEegDataMap(map['derivedEegData']) : null,
     );
   }
 
@@ -39,6 +70,9 @@ class MuseData {
       if (accelerometerData != null) 'accelerometerData': accelerometerData,
       if (batteryLevel != null) 'batteryLevel': batteryLevel,
       'isArtifact': isArtifact,
+      if (eegQuality != null) 'eegQuality': eegQuality,
+      if (hsiPrecision != null) 'hsiPrecision': _serializeHsiPrecisionMap(hsiPrecision!),
+      if (derivedEegData != null) 'derivedEegData': derivedEegData,
     };
   }
 
@@ -108,5 +142,137 @@ class MuseData {
       );
     }
     return {};
+  }
+
+  /// Get band power data for a specific frequency band and type
+  Map<String, double>? getBandPowers(String band, String type) {
+    final key = '${band.toUpperCase()}_${type.toUpperCase()}';
+    return derivedEegData?[key];
+  }
+
+  /// Get alpha band powers (absolute, relative, score)
+  Map<String, Map<String, double>>? get alphaBandPowers {
+    final result = <String, Map<String, double>>{};
+    if (derivedEegData != null) {
+      for (final entry in derivedEegData!.entries) {
+        if (entry.key.startsWith('ALPHA_')) {
+          result[entry.key] = entry.value;
+        }
+      }
+    }
+    return result.isNotEmpty ? result : null;
+  }
+
+  /// Get beta band powers (absolute, relative, score)
+  Map<String, Map<String, double>>? get betaBandPowers {
+    final result = <String, Map<String, double>>{};
+    if (derivedEegData != null) {
+      for (final entry in derivedEegData!.entries) {
+        if (entry.key.startsWith('BETA_')) {
+          result[entry.key] = entry.value;
+        }
+      }
+    }
+    return result.isNotEmpty ? result : null;
+  }
+
+  /// Get delta band powers (absolute, relative, score)
+  Map<String, Map<String, double>>? get deltaBandPowers {
+    final result = <String, Map<String, double>>{};
+    if (derivedEegData != null) {
+      for (final entry in derivedEegData!.entries) {
+        if (entry.key.startsWith('DELTA_')) {
+          result[entry.key] = entry.value;
+        }
+      }
+    }
+    return result.isNotEmpty ? result : null;
+  }
+
+  /// Get gamma band powers (absolute, relative, score)
+  Map<String, Map<String, double>>? get gammaBandPowers {
+    final result = <String, Map<String, double>>{};
+    if (derivedEegData != null) {
+      for (final entry in derivedEegData!.entries) {
+        if (entry.key.startsWith('GAMMA_')) {
+          result[entry.key] = entry.value;
+        }
+      }
+    }
+    return result.isNotEmpty ? result : null;
+  }
+
+  /// Get theta band powers (absolute, relative, score)
+  Map<String, Map<String, double>>? get thetaBandPowers {
+    final result = <String, Map<String, double>>{};
+    if (derivedEegData != null) {
+      for (final entry in derivedEegData!.entries) {
+        if (entry.key.startsWith('THETA_')) {
+          result[entry.key] = entry.value;
+        }
+      }
+    }
+    return result.isNotEmpty ? result : null;
+  }
+
+  /// Get other EEG-derived data (notch filtered, variance)
+  Map<String, Map<String, double>>? get otherEegDerived {
+    final result = <String, Map<String, double>>{};
+    if (derivedEegData != null) {
+      for (final entry in derivedEegData!.entries) {
+        if (entry.key.startsWith('NOTCH_') || entry.key.startsWith('VARIANCE_')) {
+          result[entry.key] = entry.value;
+        }
+      }
+    }
+    return result.isNotEmpty ? result : null;
+  }
+
+  /// Helper method to parse HSI precision map from JSON
+  static Map<String, HsiPrecision>? _parseHsiPrecisionMap(dynamic map) {
+    if (map is! Map<String, dynamic>) return null;
+    
+    return Map.fromEntries(
+      map.entries.map((entry) => MapEntry(
+        entry.key,
+        _parseHsiPrecision(entry.value),
+      ))
+    );
+  }
+
+  /// Helper method to parse HSI precision value from JSON
+  static HsiPrecision _parseHsiPrecision(dynamic value) {
+    if (value is String) {
+      return HsiPrecision.values.firstWhere(
+        (e) => e.name == value,
+        orElse: () => HsiPrecision.unknown,
+      );
+    } else if (value is int) {
+      return HsiPrecision.fromValue(value);
+    } else if (value is double) {
+      return HsiPrecision.fromValue(value.toInt());
+    }
+    return HsiPrecision.unknown;
+  }
+
+  /// Helper method to parse derived EEG data map from JSON
+  static Map<String, Map<String, double>>? _parseDerivedEegDataMap(dynamic map) {
+    if (map is! Map<String, dynamic>) return null;
+    
+    return Map.fromEntries(
+      map.entries.map((entry) => MapEntry(
+        entry.key,
+        entry.value is Map<String, dynamic> 
+            ? Map<String, double>.from(entry.value)
+            : <String, double>{},
+      ))
+    );
+  }
+
+  /// Helper method to serialize HSI precision map to JSON
+  static Map<String, String> _serializeHsiPrecisionMap(Map<String, HsiPrecision> map) {
+    return Map.fromEntries(
+      map.entries.map((entry) => MapEntry(entry.key, entry.value.name))
+    );
   }
 }

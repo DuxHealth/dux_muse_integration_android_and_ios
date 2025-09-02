@@ -8,6 +8,8 @@ import com.choosemuse.libmuse.MuseArtifactPacket
 import com.choosemuse.libmuse.Eeg
 import com.choosemuse.libmuse.Ppg
 import com.choosemuse.libmuse.Optics
+import com.example.muse_app.config.HsiPrecision
+import com.example.muse_app.config.toHsiPrecision
 import com.example.muse_app.utils.DuxMuseLogger as MuseLogger
 
 typealias DataHandler = (deviceId: String, type: MuseDataPacketType, payload: Map<String, Any>) -> Unit
@@ -28,14 +30,39 @@ object DataListenerFactory {
                     }
                     
                     val payload = when (type) {
-                        MuseDataPacketType.EEG -> buildEegPayload(packet)
+                        MuseDataPacketType.EEG -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = true))
                         MuseDataPacketType.PPG -> buildPpgPayload(packet, muse)
                         MuseDataPacketType.OPTICS -> buildOpticsPayload(packet)
                         MuseDataPacketType.BATTERY -> buildBatteryPayload(packet)
                         // Quality measurement packet types
                         MuseDataPacketType.IS_GOOD -> buildEegQualityPayload(packet)
+                        MuseDataPacketType.HSI_PRECISION -> buildHsiPrecisionPayload(packet)
                         MuseDataPacketType.IS_PPG_GOOD -> buildPpgQualityPayload(packet)
                         MuseDataPacketType.IS_HEART_GOOD -> buildHeartQualityPayload(packet)
+                        // Alpha band power packet types
+                        MuseDataPacketType.ALPHA_ABSOLUTE -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        MuseDataPacketType.ALPHA_RELATIVE -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        MuseDataPacketType.ALPHA_SCORE -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        // Beta band power packet types
+                        MuseDataPacketType.BETA_ABSOLUTE -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        MuseDataPacketType.BETA_RELATIVE -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        MuseDataPacketType.BETA_SCORE -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        // Delta band power packet types
+                        MuseDataPacketType.DELTA_ABSOLUTE -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        MuseDataPacketType.DELTA_RELATIVE -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        MuseDataPacketType.DELTA_SCORE -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        // Gamma band power packet types
+                        MuseDataPacketType.GAMMA_ABSOLUTE -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        MuseDataPacketType.GAMMA_RELATIVE -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        MuseDataPacketType.GAMMA_SCORE -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        // Theta band power packet types
+                        MuseDataPacketType.THETA_ABSOLUTE -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        MuseDataPacketType.THETA_RELATIVE -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        MuseDataPacketType.THETA_SCORE -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        // EEG processing packet types
+                        MuseDataPacketType.NOTCH_FILTERED_EEG -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        MuseDataPacketType.VARIANCE_EEG -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        MuseDataPacketType.VARIANCE_NOTCH_FILTERED_EEG -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
                         else -> emptyMap()
                     }
                     onData(deviceId, type, payload)
@@ -58,24 +85,40 @@ object DataListenerFactory {
         }
     }
 
-    private fun buildEegPayload(packet: MuseDataPacket): Map<String, Any> {
+    /**
+     * Helper function to read EEG channels from a packet.
+     * Always includes EEG1-EEG4, optionally includes AUX channels.
+     * Returns a map with channel values.
+     */
+    private fun buildEegChannels(packet: MuseDataPacket, includeAux: Boolean = false): Map<String, Double> {
         val channels = linkedMapOf<String, Double>()
-        // Base EEG channels
+        
+        // Always include the 4 standard EEG channels
         channels["EEG1"] = packet.getEegChannelValue(Eeg.EEG1)
         channels["EEG2"] = packet.getEegChannelValue(Eeg.EEG2)
         channels["EEG3"] = packet.getEegChannelValue(Eeg.EEG3)
         channels["EEG4"] = packet.getEegChannelValue(Eeg.EEG4)
         
-        // AUX channels - try all available, let try-catch handle unsupported ones
-        try { channels["AUX_LEFT"] = packet.getEegChannelValue(Eeg.AUX_LEFT) } catch (_: Throwable) {}
-        try { channels["AUX_RIGHT"] = packet.getEegChannelValue(Eeg.AUX_RIGHT) } catch (_: Throwable) {}
-        try { channels["AUX1"] = packet.getEegChannelValue(Eeg.AUX1) } catch (_: Throwable) {}
-        try { channels["AUX2"] = packet.getEegChannelValue(Eeg.AUX2) } catch (_: Throwable) {}
-        try { channels["AUX3"] = packet.getEegChannelValue(Eeg.AUX3) } catch (_: Throwable) {}
-        try { channels["AUX4"] = packet.getEegChannelValue(Eeg.AUX4) } catch (_: Throwable) {}
+        // Optionally include AUX channels
+        if (includeAux) {
+            try { channels["AUX_LEFT"] = packet.getEegChannelValue(Eeg.AUX_LEFT) } catch (_: Throwable) {}
+            try { channels["AUX_RIGHT"] = packet.getEegChannelValue(Eeg.AUX_RIGHT) } catch (_: Throwable) {}
+            try { channels["AUX1"] = packet.getEegChannelValue(Eeg.AUX1) } catch (_: Throwable) {}
+            try { channels["AUX2"] = packet.getEegChannelValue(Eeg.AUX2) } catch (_: Throwable) {}
+            try { channels["AUX3"] = packet.getEegChannelValue(Eeg.AUX3) } catch (_: Throwable) {}
+            try { channels["AUX4"] = packet.getEegChannelValue(Eeg.AUX4) } catch (_: Throwable) {}
+        }
         
-        return mapOf("timestamp" to packet.timestamp(), "channels" to channels)
+        return channels
     }
+
+    /**
+     * Helper function to wrap EEG channel data with consistent payload structure.
+     * Returns a map with timestamp and channels.
+     */
+    private fun wrapEegPayload(packet: MuseDataPacket, channels: Map<String, Double>): Map<String, Any> =
+        mapOf("timestamp" to packet.timestamp(), "channels" to channels)
+
 
     private fun buildPpgPayload(packet: MuseDataPacket, muse: Muse): Map<String, Any> {
         val ir = packet.getPpgChannelValue(Ppg.IR)
@@ -122,23 +165,15 @@ object DataListenerFactory {
 
     /**
      * Build EEG quality payload from IS_GOOD packet.
-     * Provides per-channel electrode contact quality (treat >0.5 as true).
+     * Provides per-channel electrode contact quality as boolean flags.
      */
     private fun buildEegQualityPayload(packet: MuseDataPacket): Map<String, Any> {
         val channels = linkedMapOf<String, Boolean>()
-        // EEG quality channels
-        channels["EEG1"] = packet.getEegChannelValue(Eeg.EEG1) > 0.5
-        channels["EEG2"] = packet.getEegChannelValue(Eeg.EEG2) > 0.5
-        channels["EEG3"] = packet.getEegChannelValue(Eeg.EEG3) > 0.5
-        channels["EEG4"] = packet.getEegChannelValue(Eeg.EEG4) > 0.5
-        
-        // AUX quality - try all available
-        try { channels["AUX_LEFT"] = packet.getEegChannelValue(Eeg.AUX_LEFT) > 0.5 } catch (_: Throwable) {}
-        try { channels["AUX_RIGHT"] = packet.getEegChannelValue(Eeg.AUX_RIGHT) > 0.5 } catch (_: Throwable) {}
-        try { channels["AUX1"] = packet.getEegChannelValue(Eeg.AUX1) > 0.5 } catch (_: Throwable) {}
-        try { channels["AUX2"] = packet.getEegChannelValue(Eeg.AUX2) > 0.5 } catch (_: Throwable) {}
-        try { channels["AUX3"] = packet.getEegChannelValue(Eeg.AUX3) > 0.5 } catch (_: Throwable) {}
-        try { channels["AUX4"] = packet.getEegChannelValue(Eeg.AUX4) > 0.5 } catch (_: Throwable) {}
+        // EEG quality channels - treat non-zero as good contact
+        channels["EEG1"] = packet.getEegChannelValue(Eeg.EEG1) != 0.0
+        channels["EEG2"] = packet.getEegChannelValue(Eeg.EEG2) != 0.0
+        channels["EEG3"] = packet.getEegChannelValue(Eeg.EEG3) != 0.0
+        channels["EEG4"] = packet.getEegChannelValue(Eeg.EEG4) != 0.0
         
         return mapOf("timestamp" to packet.timestamp(), "channels" to channels)
     }
@@ -175,6 +210,24 @@ object DataListenerFactory {
         return mapOf(
             "timestamp" to packet.timestamp(),
             "isHeartSignalGood" to isHeartSignalGood
+        )
+    }
+
+    /**
+     * Build HSI precision payload from HSI_PRECISION packet.
+     * Provides per-channel headband fit quality as HsiPrecision enum values.
+     */
+    private fun buildHsiPrecisionPayload(packet: MuseDataPacket): Map<String, Any> {
+        val channels = linkedMapOf<String, String>()
+        // HSI precision channels - convert values to HsiPrecision enum names
+        channels["EEG1"] = packet.getEegChannelValue(Eeg.EEG1).toHsiPrecision().name
+        channels["EEG2"] = packet.getEegChannelValue(Eeg.EEG2).toHsiPrecision().name
+        channels["EEG3"] = packet.getEegChannelValue(Eeg.EEG3).toHsiPrecision().name
+        channels["EEG4"] = packet.getEegChannelValue(Eeg.EEG4).toHsiPrecision().name
+        
+        return mapOf(
+            "timestamp" to packet.timestamp(),
+            "channels" to channels
         )
     }
 

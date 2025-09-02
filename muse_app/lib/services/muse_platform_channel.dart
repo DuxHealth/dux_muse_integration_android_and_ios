@@ -254,6 +254,37 @@ class MusePlatformChannel {
   /// @return true if successful, false otherwise
   Future<bool> stopArtifacts([String? deviceId]) => _invokeSignalControl('stopArtifacts', deviceId);
 
+  // --- New EEG-Derived Data Controls ---
+  /// Start HSI precision measurement for specified device.
+  /// @param deviceId Optional device ID. If null, applies to all connected devices.
+  /// @return true if successful, false otherwise
+  Future<bool> startHsiPrecision([String? deviceId]) => _invokeSignalControl('startHsiPrecision', deviceId);
+  
+  /// Stop HSI precision measurement for specified device.
+  /// @param deviceId Optional device ID. If null, applies to all connected devices.
+  /// @return true if successful, false otherwise
+  Future<bool> stopHsiPrecision([String? deviceId]) => _invokeSignalControl('stopHsiPrecision', deviceId);
+  
+  /// Start band powers measurement for specified device.
+  /// @param deviceId Optional device ID. If null, applies to all connected devices.
+  /// @return true if successful, false otherwise
+  Future<bool> startBandPowers([String? deviceId]) => _invokeSignalControl('startBandPowers', deviceId);
+  
+  /// Stop band powers measurement for specified device.
+  /// @param deviceId Optional device ID. If null, applies to all connected devices.
+  /// @return true if successful, false otherwise
+  Future<bool> stopBandPowers([String? deviceId]) => _invokeSignalControl('stopBandPowers', deviceId);
+  
+  /// Start other EEG-derived measurements for specified device.
+  /// @param deviceId Optional device ID. If null, applies to all connected devices.
+  /// @return true if successful, false otherwise
+  Future<bool> startEegDerived([String? deviceId]) => _invokeSignalControl('startEegDerived', deviceId);
+  
+  /// Stop other EEG-derived measurements for specified device.
+  /// @param deviceId Optional device ID. If null, applies to all connected devices.
+  /// @return true if successful, false otherwise
+  Future<bool> stopEegDerived([String? deviceId]) => _invokeSignalControl('stopEegDerived', deviceId);
+
   // --- Derived optics quality controls ---
   /// Enable derived fNIRS quality metrics based on OPTICS signal analysis.
   /// This is an optional enhancement that provides quality scores based on signal characteristics.
@@ -641,6 +672,37 @@ class MusePlatformChannel {
   /// Emits fNIRS quality data packets for a specific device. Currently aliased to artifacts stream.
   /// Shape: Same as artifactsStreamFor
   Stream<Map<String, dynamic>> fnirQualityStreamFor(String deviceId) => artifactsStreamFor(deviceId);
+
+  // --- New EEG-Derived Data Streams ---
+  /// Emits HSI precision data packets for a specific device. Shape:
+  /// { deviceId, type: 'HSI_PRECISION', payload: { timestamp, channels: { EEG1: 'good'|'mediocre'|'poor'|'unknown', ... } }, timestamp }
+  Stream<Map<String, dynamic>> hsiPrecisionStreamFor(String deviceId) {
+    return _dataPacketEvents.where((data) =>
+      data['deviceId'] == deviceId && data['type'] == 'HSI_PRECISION');
+  }
+
+  /// Emits band powers data packets for a specific device. Shape:
+  /// { deviceId, type: 'ALPHA_ABSOLUTE'|'ALPHA_RELATIVE'|'ALPHA_SCORE'|..., payload: { timestamp, channels: { EEG1: double, ... } }, timestamp }
+  Stream<Map<String, dynamic>> bandPowersStreamFor(String deviceId) {
+    return _dataPacketEvents.where((data) {
+      final type = data['type'] as String?;
+      return data['deviceId'] == deviceId && 
+             type != null && 
+             (type.startsWith('ALPHA_') || type.startsWith('BETA_') || type.startsWith('DELTA_') || 
+              type.startsWith('GAMMA_') || type.startsWith('THETA_'));
+    });
+  }
+
+  /// Emits other EEG-derived data packets for a specific device. Shape:
+  /// { deviceId, type: 'NOTCH_FILTERED_EEG'|'VARIANCE_EEG'|'VARIANCE_NOTCH_FILTERED_EEG', payload: { timestamp, channels: { EEG1: double, ... } }, timestamp }
+  Stream<Map<String, dynamic>> eegDerivedStreamFor(String deviceId) {
+    return _dataPacketEvents.where((data) {
+      final type = data['type'] as String?;
+      return data['deviceId'] == deviceId && 
+             type != null && 
+             (type == 'NOTCH_FILTERED_EEG' || type.startsWith('VARIANCE_'));
+    });
+  }
 
   /// Emits derived fNIRS quality metrics for a specific device based on OPTICS signal analysis.
   /// Shape: { deviceId, channels: { OPTICS1: {qualityScore: 0..1, reason: 'saturation|noise|ok'} ... }, overallQualityScore, timestamp }
