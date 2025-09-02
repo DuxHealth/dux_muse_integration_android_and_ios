@@ -396,6 +396,89 @@ class MuseService(
      */
     fun stopArtifacts(deviceId: String? = null): Boolean = unregisterTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.ARTIFACTS)
 
+    // --- HSI Precision controls ---
+    /**
+     * Start HSI precision measurement for specified device(s).
+     * Registers HSI_PRECISION packet type to monitor headband fit quality per channel.
+     * @param deviceId Specific device ID or null for all connected devices
+     * @return true if registration successful for all target devices
+     */
+    fun startHsiPrecision(deviceId: String? = null): Boolean = registerTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.HSI_PRECISION)
+    
+    /**
+     * Stop HSI precision measurement for specified device(s).
+     * Unregisters HSI_PRECISION packet type.
+     * @param deviceId Specific device ID or null for all connected devices
+     * @return true if unregistration successful for all target devices
+     */
+    fun stopHsiPrecision(deviceId: String? = null): Boolean = unregisterTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.HSI_PRECISION)
+
+    // --- Band Powers controls ---
+    /**
+     * Start band powers measurement for specified device(s).
+     * Registers all 15 band power packet types (ALPHA/BETA/DELTA/GAMMA/THETA × ABSOLUTE/RELATIVE/SCORE).
+     * @param deviceId Specific device ID or null for all connected devices
+     * @return true if registration successful for all target devices
+     */
+    fun startBandPowers(deviceId: String? = null): Boolean {
+        val types = listOf(
+            com.choosemuse.libmuse.MuseDataPacketType.ALPHA_ABSOLUTE, com.choosemuse.libmuse.MuseDataPacketType.ALPHA_RELATIVE, com.choosemuse.libmuse.MuseDataPacketType.ALPHA_SCORE,
+            com.choosemuse.libmuse.MuseDataPacketType.BETA_ABSOLUTE, com.choosemuse.libmuse.MuseDataPacketType.BETA_RELATIVE, com.choosemuse.libmuse.MuseDataPacketType.BETA_SCORE,
+            com.choosemuse.libmuse.MuseDataPacketType.DELTA_ABSOLUTE, com.choosemuse.libmuse.MuseDataPacketType.DELTA_RELATIVE, com.choosemuse.libmuse.MuseDataPacketType.DELTA_SCORE,
+            com.choosemuse.libmuse.MuseDataPacketType.GAMMA_ABSOLUTE, com.choosemuse.libmuse.MuseDataPacketType.GAMMA_RELATIVE, com.choosemuse.libmuse.MuseDataPacketType.GAMMA_SCORE,
+            com.choosemuse.libmuse.MuseDataPacketType.THETA_ABSOLUTE, com.choosemuse.libmuse.MuseDataPacketType.THETA_RELATIVE, com.choosemuse.libmuse.MuseDataPacketType.THETA_SCORE
+        )
+        return types.all { registerTypeForDevices(deviceId, it) }
+    }
+    
+    /**
+     * Stop band powers measurement for specified device(s).
+     * Unregisters all 15 band power packet types.
+     * @param deviceId Specific device ID or null for all connected devices
+     * @return true if unregistration successful for all target devices
+     */
+    fun stopBandPowers(deviceId: String? = null): Boolean {
+        val types = listOf(
+            com.choosemuse.libmuse.MuseDataPacketType.ALPHA_ABSOLUTE, com.choosemuse.libmuse.MuseDataPacketType.ALPHA_RELATIVE, com.choosemuse.libmuse.MuseDataPacketType.ALPHA_SCORE,
+            com.choosemuse.libmuse.MuseDataPacketType.BETA_ABSOLUTE, com.choosemuse.libmuse.MuseDataPacketType.BETA_RELATIVE, com.choosemuse.libmuse.MuseDataPacketType.BETA_SCORE,
+            com.choosemuse.libmuse.MuseDataPacketType.DELTA_ABSOLUTE, com.choosemuse.libmuse.MuseDataPacketType.DELTA_RELATIVE, com.choosemuse.libmuse.MuseDataPacketType.DELTA_SCORE,
+            com.choosemuse.libmuse.MuseDataPacketType.GAMMA_ABSOLUTE, com.choosemuse.libmuse.MuseDataPacketType.GAMMA_RELATIVE, com.choosemuse.libmuse.MuseDataPacketType.GAMMA_SCORE,
+            com.choosemuse.libmuse.MuseDataPacketType.THETA_ABSOLUTE, com.choosemuse.libmuse.MuseDataPacketType.THETA_RELATIVE, com.choosemuse.libmuse.MuseDataPacketType.THETA_SCORE
+        )
+        return types.all { unregisterTypeForDevices(deviceId, it) }
+    }
+
+    // --- Other EEG-Derived controls ---
+    /**
+     * Start other EEG-derived measurements for specified device(s).
+     * Registers NOTCH_FILTERED_EEG, VARIANCE_EEG, and VARIANCE_NOTCH_FILTERED_EEG packet types.
+     * @param deviceId Specific device ID or null for all connected devices
+     * @return true if registration successful for all target devices
+     */
+    fun startEegDerived(deviceId: String? = null): Boolean {
+        val types = listOf(
+            com.choosemuse.libmuse.MuseDataPacketType.NOTCH_FILTERED_EEG,
+            com.choosemuse.libmuse.MuseDataPacketType.VARIANCE_EEG,
+            com.choosemuse.libmuse.MuseDataPacketType.VARIANCE_NOTCH_FILTERED_EEG
+        )
+        return types.all { registerTypeForDevices(deviceId, it) }
+    }
+    
+    /**
+     * Stop other EEG-derived measurements for specified device(s).
+     * Unregisters NOTCH_FILTERED_EEG, VARIANCE_EEG, and VARIANCE_NOTCH_FILTERED_EEG packet types.
+     * @param deviceId Specific device ID or null for all connected devices
+     * @return true if unregistration successful for all target devices
+     */
+    fun stopEegDerived(deviceId: String? = null): Boolean {
+        val types = listOf(
+            com.choosemuse.libmuse.MuseDataPacketType.NOTCH_FILTERED_EEG,
+            com.choosemuse.libmuse.MuseDataPacketType.VARIANCE_EEG,
+            com.choosemuse.libmuse.MuseDataPacketType.VARIANCE_NOTCH_FILTERED_EEG
+        )
+        return types.all { unregisterTypeForDevices(deviceId, it) }
+    }
+
     /**
      * Registers a data packet type listener for one or more devices.
      * Creates and registers the appropriate data listener for the specified packet type.
