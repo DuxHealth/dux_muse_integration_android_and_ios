@@ -599,14 +599,12 @@ class MusePlatformChannel {
   /// Boolean values indicate good electrode contact (>0.5 threshold)
   Stream<Map<String, dynamic>> get eegQualityStream => _signalEventsOf('IS_GOOD');
   
-  /// Emits PPG quality data packets. Shape:
-  /// { deviceId, type: 'IS_PPG_GOOD', payload: { timestamp, channels: { IR: bool, RED: bool, AMBIENT: bool } }, timestamp }
-  /// Boolean values indicate good PPG signal quality (>0.5 threshold)
+  /// Emits PPG quality data packets (boolean flags from IS_PPG_GOOD). Shape:
+  /// { deviceId, type: 'IS_PPG_GOOD', payload: { timestamp, channels: { AMBIENT: bool, IR: bool, RED: bool } }, timestamp }
   Stream<Map<String, dynamic>> get ppgQualityStream => _signalEventsOf('IS_PPG_GOOD');
   
-  /// Emits heart rate quality data packets. Shape:
-  /// { deviceId, type: 'IS_HEART_GOOD', payload: { timestamp, isHeartSignalGood: bool }, timestamp }
-  /// Boolean value indicates good heart rate signal quality
+  /// Emits heart rate quality data packets (boolean flag from IS_HEART_GOOD). Shape:
+  /// { deviceId, type: 'IS_HEART_GOOD', payload: { timestamp, channels: { HEART: bool } }, timestamp }
   Stream<Map<String, dynamic>> get heartQualityStream => _signalEventsOf('IS_HEART_GOOD');
   
   /// Emits artifacts detection data packets. Shape:
@@ -649,14 +647,14 @@ class MusePlatformChannel {
   }
 
   /// Emits PPG quality data packets for a specific device. Shape:
-  /// { deviceId, type: 'IS_PPG_GOOD', payload: { timestamp, channels: { IR: bool, RED: bool, AMBIENT: bool } }, timestamp }
+  /// { deviceId, type: 'IS_PPG_GOOD', payload: { timestamp, channels: { AMBIENT: bool, IR: bool, RED: bool } }, timestamp }
   Stream<Map<String, dynamic>> ppgQualityStreamFor(String deviceId) {
     return _dataPacketEvents.where((data) =>
       data['deviceId'] == deviceId && data['type'] == 'IS_PPG_GOOD');
   }
 
   /// Emits heart rate quality data packets for a specific device. Shape:
-  /// { deviceId, type: 'IS_HEART_GOOD', payload: { timestamp, isHeartSignalGood: bool }, timestamp }
+  /// { deviceId, type: 'IS_HEART_GOOD', payload: { timestamp, channels: { HEART: bool } }, timestamp }
   Stream<Map<String, dynamic>> heartQualityStreamFor(String deviceId) {
     return _dataPacketEvents.where((data) =>
       data['deviceId'] == deviceId && data['type'] == 'IS_HEART_GOOD');
