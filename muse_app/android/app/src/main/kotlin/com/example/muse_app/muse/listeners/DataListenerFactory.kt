@@ -61,23 +61,44 @@ object DataListenerFactory {
         }
     }
 
-    private fun buildEegPayload(packet: MuseDataPacket): Map<String, Any> {
+    /**
+     * Helper function to read EEG channels from a packet.
+     * Always includes EEG1-EEG4, optionally includes AUX channels.
+     * Returns a map with channel values.
+     */
+    private fun buildEegChannels(packet: MuseDataPacket, includeAux: Boolean = false): Map<String, Double> {
         val channels = linkedMapOf<String, Double>()
-        // Base EEG channels
+        
+        // Always include the 4 standard EEG channels
         channels["EEG1"] = packet.getEegChannelValue(Eeg.EEG1)
         channels["EEG2"] = packet.getEegChannelValue(Eeg.EEG2)
         channels["EEG3"] = packet.getEegChannelValue(Eeg.EEG3)
         channels["EEG4"] = packet.getEegChannelValue(Eeg.EEG4)
         
-        // AUX channels - try all available, let try-catch handle unsupported ones
-        try { channels["AUX_LEFT"] = packet.getEegChannelValue(Eeg.AUX_LEFT) } catch (_: Throwable) {}
-        try { channels["AUX_RIGHT"] = packet.getEegChannelValue(Eeg.AUX_RIGHT) } catch (_: Throwable) {}
-        try { channels["AUX1"] = packet.getEegChannelValue(Eeg.AUX1) } catch (_: Throwable) {}
-        try { channels["AUX2"] = packet.getEegChannelValue(Eeg.AUX2) } catch (_: Throwable) {}
-        try { channels["AUX3"] = packet.getEegChannelValue(Eeg.AUX3) } catch (_: Throwable) {}
-        try { channels["AUX4"] = packet.getEegChannelValue(Eeg.AUX4) } catch (_: Throwable) {}
+        // Optionally include AUX channels
+        if (includeAux) {
+            try { channels["AUX_LEFT"] = packet.getEegChannelValue(Eeg.AUX_LEFT) } catch (_: Throwable) {}
+            try { channels["AUX_RIGHT"] = packet.getEegChannelValue(Eeg.AUX_RIGHT) } catch (_: Throwable) {}
+            try { channels["AUX1"] = packet.getEegChannelValue(Eeg.AUX1) } catch (_: Throwable) {}
+            try { channels["AUX2"] = packet.getEegChannelValue(Eeg.AUX2) } catch (_: Throwable) {}
+            try { channels["AUX3"] = packet.getEegChannelValue(Eeg.AUX3) } catch (_: Throwable) {}
+            try { channels["AUX4"] = packet.getEegChannelValue(Eeg.AUX4) } catch (_: Throwable) {}
+        }
         
-        return mapOf("timestamp" to packet.timestamp(), "channels" to channels)
+        return channels
+    }
+
+    /**
+     * Helper function to wrap EEG channel data with consistent payload structure.
+     * Returns a map with timestamp and channels.
+     */
+    private fun wrapEegPayload(packet: MuseDataPacket, channels: Map<String, Double>): Map<String, Any> =
+        mapOf("timestamp" to packet.timestamp(), "channels" to channels)
+
+        
+    private fun buildEegPayload(packet: MuseDataPacket, includeAux: Boolean = false): Map<String, Any> {
+        val channels = buildEegChannels(packet, includeAux = includeAux)
+        return wrapEegPayload(packet, channels)
     }
 
     private fun buildPpgPayload(packet: MuseDataPacket, muse: Muse): Map<String, Any> {
