@@ -13,6 +13,10 @@ import com.example.muse_app.muse.listeners.DataListenerFactory
 import com.example.muse_app.utils.DuxMuseLogger as MuseLogger
 import com.example.muse_app.bridge.events.AppEvent
 
+/**
+ * Core service class for managing Muse device connections, data streaming, and device operations.
+ * Handles device discovery, connection lifecycle, data listener registration, and quality monitoring.
+ */
 class MuseService(
     private val context: Context,
     private val emitter: EventEmitter
@@ -48,6 +52,11 @@ class MuseService(
     // Track app-initiated disconnections to distinguish from unexpected disconnections
     private val appInitiatedDisconnections = mutableSetOf<String>()
 
+    /**
+     * Initializes the Muse SDK and sets up the MuseManager instance.
+     * Must be called before any other operations can be performed.
+     * @return true if initialization successful, false otherwise
+     */
     fun initialize(): Boolean {
         return try {
             if (isInitialized) return true
@@ -64,6 +73,11 @@ class MuseService(
         }
     }
 
+    /**
+     * Starts scanning for available Muse devices in the vicinity.
+     * Begins listening for device advertisements and discovery events.
+     * @return true if scanning started successfully, false otherwise
+     */
     fun startScan(): Boolean {
         return try {
             if (!isInitialized) return false
@@ -80,6 +94,11 @@ class MuseService(
         }
     }
 
+    /**
+     * Stops the device scanning process.
+     * Ceases listening for device advertisements and discovery events.
+     * @return true if scanning stopped successfully, false otherwise
+     */
     fun stopScan(): Boolean {
         return try {
             if (!isScanning) return false
@@ -94,8 +113,16 @@ class MuseService(
         }
     }
 
+    /**
+     * Returns the MuseManager instance for direct SDK access.
+     * @return MuseManagerAndroid instance
+     */
     fun getMuseManager(): MuseManagerAndroid = museManager
 
+    /**
+     * Performs cleanup of all resources and disconnects all devices.
+     * Should be called when the service is no longer needed.
+     */
     fun dispose() {
         try {
             // Cleanup all devices
@@ -113,6 +140,12 @@ class MuseService(
 
     // --- Connection / Disconnection ---
 
+    /**
+     * Attempts to connect to a specific Muse device by its ID.
+     * Registers listeners and starts the connection process asynchronously.
+     * @param deviceId The unique identifier of the device to connect to
+     * @return true if connection process started successfully, false otherwise
+     */
     fun connect(deviceId: String): Boolean {
         return try {
             if (!isInitialized) return false
@@ -132,6 +165,12 @@ class MuseService(
         }
     }
 
+    /**
+     * Disconnects from one or all connected devices.
+     * Marks disconnections as app-initiated to distinguish from unexpected disconnections.
+     * @param deviceId Specific device ID to disconnect, or null to disconnect all devices
+     * @return true if disconnection process started successfully, false otherwise
+     */
     fun disconnect(deviceId: String? = null): Boolean {
         return try {
             val ids = if (deviceId == null) deviceRegistry.keys().toList() else listOf(deviceId)
@@ -148,6 +187,11 @@ class MuseService(
         }
     }
     
+    /**
+     * Starts a connection timeout watchdog for a specific device.
+     * If connection is not established within the timeout period, the device is cleaned up.
+     * @param deviceId The device ID to monitor for connection timeout
+     */
     private fun startConnectionTimeout(deviceId: String) {
         val timer = java.util.Timer()
         connectionTimeouts[deviceId] = timer
@@ -174,12 +218,24 @@ class MuseService(
         }, Constants.Connection.TIMEOUT_MS.toLong())
     }
     
+    /**
+     * Cancels the connection timeout for a specific device.
+     * Called when connection is successfully established.
+     * @param deviceId The device ID to cancel timeout for
+     */
     private fun cancelConnectionTimeout(deviceId: String) {
         connectionTimeouts[deviceId]?.cancel()
         connectionTimeouts.remove(deviceId)
     }
 
     // --- Streaming helpers (registration only; enable/disable handled by caller for now) ---
+    
+    /**
+     * Registers a data listener for a specific data packet type on a device.
+     * Creates and registers the listener with the Muse device for real-time data streaming.
+     * @param deviceId The device ID to register the listener on
+     * @param type The type of data packet to listen for
+     */
     fun registerDataListener(deviceId: String, type: com.choosemuse.libmuse.MuseDataPacketType) {
         val muse = deviceRegistry.get(deviceId) ?: return
         val map = dataListeners.getOrPut(deviceId) { mutableMapOf() }
@@ -199,6 +255,11 @@ class MuseService(
         map[type] = listener
     }
 
+    /**
+     * Unregisters all data listeners for a specific device.
+     * Cleans up all registered data listeners and removes them from tracking.
+     * @param deviceId The device ID to unregister listeners from
+     */
     fun unregisterDataListeners(deviceId: String) {
         try {
             val muse = deviceRegistry.get(deviceId) ?: return
@@ -213,13 +274,47 @@ class MuseService(
     }
 
     // --- Per-signal controls ---
+    
+    /**
+     * Starts EEG data streaming for specified device(s).
+     * @param deviceId Specific device ID or null for all connected devices
+     * @return true if EEG streaming started successfully for all target devices
+     */
     fun startEeg(deviceId: String? = null): Boolean = registerTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.EEG)
+    
+    /**
+     * Stops EEG data streaming for specified device(s).
+     * @param deviceId Specific device ID or null for all connected devices
+     * @return true if EEG streaming stopped successfully for all target devices
+     */
     fun stopEeg(deviceId: String? = null): Boolean = unregisterTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.EEG)
 
+    /**
+     * Starts PPG data streaming for specified device(s).
+     * @param deviceId Specific device ID or null for all connected devices
+     * @return true if PPG streaming started successfully for all target devices
+     */
     fun startPpg(deviceId: String? = null): Boolean = registerTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.PPG)
+    
+    /**
+     * Stops PPG data streaming for specified device(s).
+     * @param deviceId Specific device ID or null for all connected devices
+     * @return true if PPG streaming stopped successfully for all target devices
+     */
     fun stopPpg(deviceId: String? = null): Boolean = unregisterTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.PPG)
 
+    /**
+     * Starts fNIRS data streaming for specified device(s).
+     * @param deviceId Specific device ID or null for all connected devices
+     * @return true if fNIRS streaming started successfully for all target devices
+     */
     fun startFnir(deviceId: String? = null): Boolean = registerTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.OPTICS)
+    
+    /**
+     * Stops fNIRS data streaming for specified device(s).
+     * @param deviceId Specific device ID or null for all connected devices
+     * @return true if fNIRS streaming stopped successfully for all target devices
+     */
     fun stopFnir(deviceId: String? = null): Boolean = unregisterTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.OPTICS)
 
     // --- Quality measurement controls ---
@@ -300,6 +395,13 @@ class MuseService(
      */
     fun stopArtifacts(deviceId: String? = null): Boolean = unregisterTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.ARTIFACTS)
 
+    /**
+     * Registers a data packet type listener for one or more devices.
+     * Creates and registers the appropriate data listener for the specified packet type.
+     * @param deviceId Specific device ID or null for all connected devices
+     * @param type The data packet type to register
+     * @return true if registration successful for all target devices
+     */
     private fun registerTypeForDevices(deviceId: String?, type: com.choosemuse.libmuse.MuseDataPacketType): Boolean {
         return try {
             val ids = if (deviceId == null) {
@@ -333,6 +435,13 @@ class MuseService(
         }
     }
 
+    /**
+     * Unregisters a data packet type listener for one or more devices.
+     * Removes the specified data packet type listener from all target devices.
+     * @param deviceId Specific device ID or null for all devices
+     * @param type The data packet type to unregister
+     * @return true if unregistration successful for all target devices
+     */
     private fun unregisterTypeForDevices(deviceId: String?, type: com.choosemuse.libmuse.MuseDataPacketType): Boolean {
         return try {
             val ids = if (deviceId == null) deviceRegistry.keys().toList() else listOf(deviceId)
@@ -344,6 +453,13 @@ class MuseService(
         }
     }
 
+    /**
+     * Unregisters a specific data packet type listener from a single device.
+     * Removes the listener and cleans up the tracking map.
+     * @param deviceId The device ID to unregister from
+     * @param type The data packet type to unregister
+     * @return true if unregistration successful, false otherwise
+     */
     private fun unregisterType(deviceId: String, type: com.choosemuse.libmuse.MuseDataPacketType): Boolean {
         return try {
             val muse = deviceRegistry.get(deviceId) ?: return false
@@ -359,6 +475,12 @@ class MuseService(
         }
     }
 
+    /**
+     * Registers connection, error, and battery listeners for a specific device.
+     * Sets up all necessary listeners to monitor device state and handle events.
+     * @param deviceId The device ID to register listeners for
+     * @param muse The Muse device instance
+     */
     private fun registerDeviceListeners(deviceId: String, muse: Muse) {
         try {
             val connectionListener = object : MuseConnectionListener() {
@@ -456,6 +578,11 @@ class MuseService(
         }
     }
 
+    /**
+     * Unregisters all listeners for a specific device.
+     * Removes connection, error, and data listeners and cleans up tracking maps.
+     * @param deviceId The device ID to unregister listeners from
+     */
     private fun unregisterDeviceListeners(deviceId: String) {
         try {
             deviceRegistry.get(deviceId)?.unregisterAllListeners()
@@ -468,6 +595,11 @@ class MuseService(
         }
     }
 
+    /**
+     * Performs complete cleanup for a specific device.
+     * Disconnects the device, unregisters all listeners, and removes it from tracking.
+     * @param deviceId The device ID to cleanup
+     */
     private fun cleanupDevice(deviceId: String) {
         try {
             // Cancel any pending connection timeout
@@ -505,6 +637,12 @@ class MuseService(
         }
     }
 
+    /**
+     * Emits scan status events to the Flutter side.
+     * Prefers the AppEvent path when available, falls back to generic event emission.
+     * @param status The scan status (STARTED, STOPPED, etc.)
+     * @param message Human-readable message describing the status
+     */
     private fun emitScanStatus(status: String, message: String) {
         // prefer AppEvent path; adapter in MainActivity bridges to bridge.emit(AppEvent)
         if (emitter is EventEmitterEx) {
@@ -518,6 +656,11 @@ class MuseService(
         }
     }
 
+    /**
+     * Emits device discovery events to the Flutter side.
+     * Sends information about discovered devices including count and scan status.
+     * @param devices List of discovered device information maps
+     */
     private fun emitDiscovery(devices: List<Map<String, Any>>) {
         emitter.emit(Constants.EventTypes.DEVICE_DISCOVERY, mapOf(
             "devices" to devices,
@@ -527,6 +670,13 @@ class MuseService(
         ))
     }
 
+    /**
+     * Emits error events to the Flutter side.
+     * Formats error information with appropriate operation context and timestamp.
+     * @param type The type of error event
+     * @param error The error message
+     * @param details Optional additional error details
+     */
     private fun emitError(type: String, error: String, details: String?) {
         val errorData = mutableMapOf<String, Any>(
             Constants.ErrorPayload.CODE to error,
@@ -544,6 +694,10 @@ class MuseService(
         emitter.emit(type, errorData)
     }
 
+    /**
+     * MuseListener implementation that handles device discovery events.
+     * Processes device list changes and emits discovery events to Flutter.
+     */
     private val museListener = object : MuseListener() {
         override fun museListChanged() {
             try {
@@ -571,7 +725,10 @@ class MuseService(
     // DeviceInfoMapper now provides the mapping
 
     /**
-     * Get comprehensive device information for a specific device
+     * Get comprehensive device information for a specific device.
+     * Returns detailed device information including battery level if available.
+     * @param deviceId Specific device ID or null for first available device
+     * @return Map containing device information or null if device not found
      */
     fun getDeviceInfo(deviceId: String?): Map<String, Any>? {
         return try {
@@ -600,7 +757,9 @@ class MuseService(
     }
 
     /**
-     * Get comprehensive device information for all available devices
+     * Get comprehensive device information for all available devices.
+     * Returns detailed information for all devices in the registry including battery levels.
+     * @return List of device information maps
      */
     fun getAllDeviceInfo(): List<Map<String, Any>> {
         return try {
@@ -618,7 +777,10 @@ class MuseService(
     }
 
     /**
-     * Get device model from Muse configuration
+     * Get device model from Muse configuration.
+     * Extracts the model information from the device's configuration.
+     * @param deviceId The device ID to get model for
+     * @return Device model string or null if not available
      */
     fun getModel(deviceId: String?): String? {
         return try {
@@ -637,7 +799,10 @@ class MuseService(
     }
 
     /**
-     * Get current preset for a device
+     * Get current preset for a device.
+     * Retrieves the currently active preset configuration from the device.
+     * @param deviceId The device ID to get preset for
+     * @return Current preset name or null if not available
      */
     fun getCurrentPreset(deviceId: String?): String? {
         return try {
@@ -655,7 +820,10 @@ class MuseService(
     }
 
     /**
-     * Get supported presets for a device based on its model
+     * Get supported presets for a device based on its model.
+     * Queries the preset configuration to determine which presets are available for the device.
+     * @param deviceId The device ID to get presets for
+     * @return List of supported preset information maps
      */
     fun getSupportedPresets(deviceId: String?): List<Map<String, Any>> {
         return try {
@@ -688,7 +856,11 @@ class MuseService(
     }
 
     /**
-     * Set preset for a device
+     * Set preset for a device.
+     * Applies a specific preset configuration to the device based on preset name.
+     * @param deviceId The device ID to set preset for
+     * @param presetName The name of the preset to apply
+     * @return true if preset was set successfully, false otherwise
      */
     fun setPreset(deviceId: String?, presetName: String?): Boolean {
         return try {     
