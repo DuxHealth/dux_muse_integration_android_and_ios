@@ -294,10 +294,12 @@ class MusePlatformChannel {
     if (deviceId != null) {
       // Enable for specific device
       _opticsQualityService.enableDerivedQuality = true;
+      _setupOpticsQualityProcessing(); // ensure feed is attached
       return true;
     } else {
       // Enable for all devices
       _opticsQualityService.enableDerivedQuality = true;
+      _setupOpticsQualityProcessing(); // ensure feed is attached
       return true;
     }
   }
@@ -614,7 +616,8 @@ class MusePlatformChannel {
   
   /// Emits fNIRS quality data packets. Currently aliased to artifacts stream.
   /// Shape: Same as artifactsStream
-  /// Note: Future enhancement may provide separate fNIRS-specific quality metrics
+  /// Note: This is NOT optics signal quality - it's headband fit/blink/jaw clench detection.
+  /// For optional derived optics quality metrics, use derivedOpticsQualityStream instead.
   Stream<Map<String, dynamic>> get fnirQualityStream => artifactsStream;
 
   /// Emits derived fNIRS quality metrics based on OPTICS signal analysis.
@@ -669,6 +672,8 @@ class MusePlatformChannel {
 
   /// Emits fNIRS quality data packets for a specific device. Currently aliased to artifacts stream.
   /// Shape: Same as artifactsStreamFor
+  /// Note: This is NOT optics signal quality - it's headband fit/blink/jaw clench detection.
+  /// For optional derived optics quality metrics, use derivedOpticsQualityStreamFor instead.
   Stream<Map<String, dynamic>> fnirQualityStreamFor(String deviceId) => artifactsStreamFor(deviceId);
 
   // --- New EEG-Derived Data Streams ---
