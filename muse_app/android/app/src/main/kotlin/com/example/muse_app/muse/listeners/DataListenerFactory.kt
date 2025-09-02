@@ -39,6 +39,10 @@ object DataListenerFactory {
                         MuseDataPacketType.HSI_PRECISION -> buildHsiPrecisionPayload(packet)
                         MuseDataPacketType.IS_PPG_GOOD -> buildPpgQualityPayload(packet)
                         MuseDataPacketType.IS_HEART_GOOD -> buildHeartQualityPayload(packet)
+                        // Alpha band power packet types
+                        MuseDataPacketType.ALPHA_ABSOLUTE -> wrapEegPayload(packet, buildEegChannels(packet))
+                        MuseDataPacketType.ALPHA_RELATIVE -> wrapEegPayload(packet, buildEegChannels(packet))
+                        MuseDataPacketType.ALPHA_SCORE -> wrapEegPayload(packet, buildEegChannels(packet))
                         else -> emptyMap()
                     }
                     onData(deviceId, type, payload)
