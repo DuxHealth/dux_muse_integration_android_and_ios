@@ -2,6 +2,32 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:muse_app/models/muse_data.dart';
 
 void main() {
+  group('HsiPrecision', () {
+    test('should have correct enum values', () {
+      expect(HsiPrecision.values.length, equals(4));
+      expect(HsiPrecision.good.name, equals('good'));
+      expect(HsiPrecision.mediocre.name, equals('mediocre'));
+      expect(HsiPrecision.poor.name, equals('poor'));
+      expect(HsiPrecision.unknown.name, equals('unknown'));
+    });
+
+    test('should have correct integer values', () {
+      expect(HsiPrecision.good.value, equals(1));
+      expect(HsiPrecision.mediocre.value, equals(2));
+      expect(HsiPrecision.poor.value, equals(4));
+      expect(HsiPrecision.unknown.value, equals(-1));
+    });
+
+    test('should create from integer values', () {
+      expect(HsiPrecision.fromValue(1), equals(HsiPrecision.good));
+      expect(HsiPrecision.fromValue(2), equals(HsiPrecision.mediocre));
+      expect(HsiPrecision.fromValue(4), equals(HsiPrecision.poor));
+      expect(HsiPrecision.fromValue(3), equals(HsiPrecision.unknown));
+      expect(HsiPrecision.fromValue(0), equals(HsiPrecision.unknown));
+      expect(HsiPrecision.fromValue(-1), equals(HsiPrecision.unknown));
+    });
+  });
+
   group('MuseData', () {
     test('should create MuseData with required parameters', () {
       final data = MuseData(
@@ -32,6 +58,26 @@ void main() {
       expect(data.isArtifact, isTrue);
     });
 
+    test('should create MuseData with new EEG-derived fields', () {
+      final data = MuseData(
+        timestamp: DateTime(2024, 1, 1, 12, 0, 0),
+        eegData: [1.0, 2.0, 3.0, 4.0],
+        eegQuality: {'EEG1': true, 'EEG2': false, 'EEG3': true, 'EEG4': false},
+        hsiPrecision: {'EEG1': HsiPrecision.good, 'EEG2': HsiPrecision.mediocre, 'EEG3': HsiPrecision.poor, 'EEG4': HsiPrecision.unknown},
+        derivedEegData: {
+          'ALPHA_ABSOLUTE': {'EEG1': 0.5, 'EEG2': 0.6, 'EEG3': 0.4, 'EEG4': 0.7},
+          'BETA_RELATIVE': {'EEG1': 0.3, 'EEG2': 0.4, 'EEG3': 0.2, 'EEG4': 0.5},
+        },
+      );
+      
+      expect(data.eegQuality, equals({'EEG1': true, 'EEG2': false, 'EEG3': true, 'EEG4': false}));
+      expect(data.hsiPrecision, equals({'EEG1': HsiPrecision.good, 'EEG2': HsiPrecision.mediocre, 'EEG3': HsiPrecision.poor, 'EEG4': HsiPrecision.unknown}));
+      expect(data.derivedEegData, equals({
+        'ALPHA_ABSOLUTE': {'EEG1': 0.5, 'EEG2': 0.6, 'EEG3': 0.4, 'EEG4': 0.7},
+        'BETA_RELATIVE': {'EEG1': 0.3, 'EEG2': 0.4, 'EEG3': 0.2, 'EEG4': 0.5},
+      }));
+    });
+
     test('should serialize and deserialize correctly', () {
       final data = MuseData(
         timestamp: DateTime(2024, 1, 1, 12, 0, 0),
@@ -51,6 +97,45 @@ void main() {
       expect(deserialized.isArtifact, equals(data.isArtifact));
     });
 
+    test('should serialize and deserialize EEG-derived fields correctly', () {
+      final data = MuseData(
+        timestamp: DateTime(2024, 1, 1, 12, 0, 0),
+        eegData: [1.0, 2.0, 3.0, 4.0],
+        eegQuality: {'EEG1': true, 'EEG2': false},
+        hsiPrecision: {'EEG1': HsiPrecision.good, 'EEG2': HsiPrecision.mediocre},
+        derivedEegData: {
+          'ALPHA_ABSOLUTE': {'EEG1': 0.5, 'EEG2': 0.6},
+        },
+      );
+      
+      final map = data.toMap();
+      final deserialized = MuseData.fromMap(map);
+      
+      expect(deserialized.eegQuality, equals(data.eegQuality));
+      expect(deserialized.hsiPrecision, equals(data.hsiPrecision));
+      expect(deserialized.derivedEegData, equals(data.derivedEegData));
+    });
+
+    test('should parse HSI precision from integer values', () {
+      final map = {
+        'timestamp': DateTime(2024, 1, 1, 12, 0, 0).millisecondsSinceEpoch,
+        'eegData': [1.0, 2.0, 3.0, 4.0],
+        'hsiPrecision': {
+          'EEG1': 1,  // Should become HsiPrecision.good
+          'EEG2': 2,  // Should become HsiPrecision.mediocre
+          'EEG3': 4,  // Should become HsiPrecision.poor
+          'EEG4': 3,  // Should become HsiPrecision.unknown
+        },
+      };
+      
+      final data = MuseData.fromMap(map);
+      
+      expect(data.hsiPrecision?['EEG1'], equals(HsiPrecision.good));
+      expect(data.hsiPrecision?['EEG2'], equals(HsiPrecision.mediocre));
+      expect(data.hsiPrecision?['EEG3'], equals(HsiPrecision.poor));
+      expect(data.hsiPrecision?['EEG4'], equals(HsiPrecision.unknown));
+    });
+
     test('should handle missing optional fields in fromMap', () {
       final map = {
         'timestamp': DateTime(2024, 1, 1, 12, 0, 0).millisecondsSinceEpoch,
@@ -64,6 +149,9 @@ void main() {
       expect(data.accelerometerData, isNull);
       expect(data.batteryLevel, isNull);
       expect(data.isArtifact, isFalse);
+      expect(data.eegQuality, isNull);
+      expect(data.hsiPrecision, isNull);
+      expect(data.derivedEegData, isNull);
     });
 
     test('should handle null values in fromMap', () {
@@ -194,6 +282,70 @@ void main() {
       );
       
       expect(data.auxChannels, equals({}));
+    });
+
+    test('should get band powers for specific frequency band and type', () {
+      final data = MuseData(
+        timestamp: DateTime(2024, 1, 1, 12, 0, 0),
+        eegData: [1.0, 2.0, 3.0, 4.0],
+        derivedEegData: {
+          'ALPHA_ABSOLUTE': {'EEG1': 0.5, 'EEG2': 0.6, 'EEG3': 0.4, 'EEG4': 0.7},
+          'BETA_RELATIVE': {'EEG1': 0.3, 'EEG2': 0.4, 'EEG3': 0.2, 'EEG4': 0.5},
+        },
+      );
+      
+      final alphaAbsolute = data.getBandPowers('alpha', 'absolute');
+      expect(alphaAbsolute, equals({'EEG1': 0.5, 'EEG2': 0.6, 'EEG3': 0.4, 'EEG4': 0.7}));
+      
+      final betaRelative = data.getBandPowers('beta', 'relative');
+      expect(betaRelative, equals({'EEG1': 0.3, 'EEG2': 0.4, 'EEG3': 0.2, 'EEG4': 0.5}));
+    });
+
+    test('should get alpha band powers', () {
+      final data = MuseData(
+        timestamp: DateTime(2024, 1, 1, 12, 0, 0),
+        eegData: [1.0, 2.0, 3.0, 4.0],
+        derivedEegData: {
+          'ALPHA_ABSOLUTE': {'EEG1': 0.5, 'EEG2': 0.6},
+          'ALPHA_RELATIVE': {'EEG1': 0.3, 'EEG2': 0.4},
+          'BETA_ABSOLUTE': {'EEG1': 0.1, 'EEG2': 0.2},
+        },
+      );
+      
+      final alphaPowers = data.alphaBandPowers;
+      expect(alphaPowers, equals({
+        'ALPHA_ABSOLUTE': {'EEG1': 0.5, 'EEG2': 0.6},
+        'ALPHA_RELATIVE': {'EEG1': 0.3, 'EEG2': 0.4},
+      }));
+    });
+
+    test('should get other EEG-derived data', () {
+      final data = MuseData(
+        timestamp: DateTime(2024, 1, 1, 12, 0, 0),
+        eegData: [1.0, 2.0, 3.0, 4.0],
+        derivedEegData: {
+          'NOTCH_FILTERED_EEG': {'EEG1': 0.5, 'EEG2': 0.6},
+          'VARIANCE_EEG': {'EEG1': 0.1, 'EEG2': 0.2},
+          'ALPHA_ABSOLUTE': {'EEG1': 0.3, 'EEG2': 0.4},
+        },
+      );
+      
+      final otherDerived = data.otherEegDerived;
+      expect(otherDerived, equals({
+        'NOTCH_FILTERED_EEG': {'EEG1': 0.5, 'EEG2': 0.6},
+        'VARIANCE_EEG': {'EEG1': 0.1, 'EEG2': 0.2},
+      }));
+    });
+
+    test('should return null for band powers when no derived data', () {
+      final data = MuseData(
+        timestamp: DateTime(2024, 1, 1, 12, 0, 0),
+        eegData: [1.0, 2.0, 3.0, 4.0],
+      );
+      
+      expect(data.alphaBandPowers, isNull);
+      expect(data.betaBandPowers, isNull);
+      expect(data.derivedEegData, isNull);
     });
   });
 }
