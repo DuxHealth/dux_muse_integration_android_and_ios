@@ -16,6 +16,7 @@ import com.example.muse_app.bridge.events.AppEvent
 /**
  * Core service class for managing Muse device connections, data streaming, and device operations.
  * Handles device discovery, connection lifecycle, data listener registration, and quality monitoring.
+ * Gets an EventEmitter object (dependency injection designpattern), for example a FlutterBridge
  */
 class MuseService(
     private val context: Context,

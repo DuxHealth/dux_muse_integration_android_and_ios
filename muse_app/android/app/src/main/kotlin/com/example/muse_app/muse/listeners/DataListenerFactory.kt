@@ -122,23 +122,15 @@ object DataListenerFactory {
 
     /**
      * Build EEG quality payload from IS_GOOD packet.
-     * Provides per-channel electrode contact quality (treat >0.5 as true).
+     * Provides per-channel electrode contact quality as boolean flags.
      */
     private fun buildEegQualityPayload(packet: MuseDataPacket): Map<String, Any> {
         val channels = linkedMapOf<String, Boolean>()
-        // EEG quality channels
-        channels["EEG1"] = packet.getEegChannelValue(Eeg.EEG1) > 0.5
-        channels["EEG2"] = packet.getEegChannelValue(Eeg.EEG2) > 0.5
-        channels["EEG3"] = packet.getEegChannelValue(Eeg.EEG3) > 0.5
-        channels["EEG4"] = packet.getEegChannelValue(Eeg.EEG4) > 0.5
-        
-        // AUX quality - try all available
-        try { channels["AUX_LEFT"] = packet.getEegChannelValue(Eeg.AUX_LEFT) > 0.5 } catch (_: Throwable) {}
-        try { channels["AUX_RIGHT"] = packet.getEegChannelValue(Eeg.AUX_RIGHT) > 0.5 } catch (_: Throwable) {}
-        try { channels["AUX1"] = packet.getEegChannelValue(Eeg.AUX1) > 0.5 } catch (_: Throwable) {}
-        try { channels["AUX2"] = packet.getEegChannelValue(Eeg.AUX2) > 0.5 } catch (_: Throwable) {}
-        try { channels["AUX3"] = packet.getEegChannelValue(Eeg.AUX3) > 0.5 } catch (_: Throwable) {}
-        try { channels["AUX4"] = packet.getEegChannelValue(Eeg.AUX4) > 0.5 } catch (_: Throwable) {}
+        // EEG quality channels - treat non-zero as good contact
+        channels["EEG1"] = packet.getEegChannelValue(Eeg.EEG1) != 0.0
+        channels["EEG2"] = packet.getEegChannelValue(Eeg.EEG2) != 0.0
+        channels["EEG3"] = packet.getEegChannelValue(Eeg.EEG3) != 0.0
+        channels["EEG4"] = packet.getEegChannelValue(Eeg.EEG4) != 0.0
         
         return mapOf("timestamp" to packet.timestamp(), "channels" to channels)
     }
