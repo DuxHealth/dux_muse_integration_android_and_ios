@@ -8,6 +8,8 @@ import com.choosemuse.libmuse.MuseArtifactPacket
 import com.choosemuse.libmuse.Eeg
 import com.choosemuse.libmuse.Ppg
 import com.choosemuse.libmuse.Optics
+import com.example.muse_app.config.HsiPrecision
+import com.example.muse_app.config.toHsiPrecision
 import com.example.muse_app.utils.DuxMuseLogger as MuseLogger
 
 typealias DataHandler = (deviceId: String, type: MuseDataPacketType, payload: Map<String, Any>) -> Unit
@@ -167,6 +169,24 @@ object DataListenerFactory {
         return mapOf(
             "timestamp" to packet.timestamp(),
             "isHeartSignalGood" to isHeartSignalGood
+        )
+    }
+
+    /**
+     * Build HSI precision payload from HSI_PRECISION packet.
+     * Provides per-channel headband fit quality as HsiPrecision enum values.
+     */
+    private fun buildHsiPrecisionPayload(packet: MuseDataPacket): Map<String, Any> {
+        val channels = linkedMapOf<String, String>()
+        // HSI precision channels - convert values to HsiPrecision enum names
+        channels["EEG1"] = packet.getEegChannelValue(Eeg.EEG1).toHsiPrecision().name
+        channels["EEG2"] = packet.getEegChannelValue(Eeg.EEG2).toHsiPrecision().name
+        channels["EEG3"] = packet.getEegChannelValue(Eeg.EEG3).toHsiPrecision().name
+        channels["EEG4"] = packet.getEegChannelValue(Eeg.EEG4).toHsiPrecision().name
+        
+        return mapOf(
+            "timestamp" to packet.timestamp(),
+            "channels" to channels
         )
     }
 
