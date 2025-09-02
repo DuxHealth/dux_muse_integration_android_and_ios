@@ -43,6 +43,10 @@ object DataListenerFactory {
                         MuseDataPacketType.ALPHA_ABSOLUTE -> wrapEegPayload(packet, buildEegChannels(packet))
                         MuseDataPacketType.ALPHA_RELATIVE -> wrapEegPayload(packet, buildEegChannels(packet))
                         MuseDataPacketType.ALPHA_SCORE -> wrapEegPayload(packet, buildEegChannels(packet))
+                        // Beta band power packet types
+                        MuseDataPacketType.BETA_ABSOLUTE -> wrapEegPayload(packet, buildEegChannels(packet))
+                        MuseDataPacketType.BETA_RELATIVE -> wrapEegPayload(packet, buildEegChannels(packet))
+                        MuseDataPacketType.BETA_SCORE -> wrapEegPayload(packet, buildEegChannels(packet))
                         else -> emptyMap()
                     }
                     onData(deviceId, type, payload)
