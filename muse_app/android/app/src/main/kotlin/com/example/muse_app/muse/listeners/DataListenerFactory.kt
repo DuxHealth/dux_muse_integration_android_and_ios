@@ -30,7 +30,7 @@ object DataListenerFactory {
                     }
                     
                     val payload = when (type) {
-                        MuseDataPacketType.EEG -> buildEegPayload(packet)
+                        MuseDataPacketType.EEG -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = true))
                         MuseDataPacketType.PPG -> buildPpgPayload(packet, muse)
                         MuseDataPacketType.OPTICS -> buildOpticsPayload(packet)
                         MuseDataPacketType.BATTERY -> buildBatteryPayload(packet)
@@ -40,13 +40,29 @@ object DataListenerFactory {
                         MuseDataPacketType.IS_PPG_GOOD -> buildPpgQualityPayload(packet)
                         MuseDataPacketType.IS_HEART_GOOD -> buildHeartQualityPayload(packet)
                         // Alpha band power packet types
-                        MuseDataPacketType.ALPHA_ABSOLUTE -> wrapEegPayload(packet, buildEegChannels(packet))
-                        MuseDataPacketType.ALPHA_RELATIVE -> wrapEegPayload(packet, buildEegChannels(packet))
-                        MuseDataPacketType.ALPHA_SCORE -> wrapEegPayload(packet, buildEegChannels(packet))
+                        MuseDataPacketType.ALPHA_ABSOLUTE -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        MuseDataPacketType.ALPHA_RELATIVE -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        MuseDataPacketType.ALPHA_SCORE -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
                         // Beta band power packet types
-                        MuseDataPacketType.BETA_ABSOLUTE -> wrapEegPayload(packet, buildEegChannels(packet))
-                        MuseDataPacketType.BETA_RELATIVE -> wrapEegPayload(packet, buildEegChannels(packet))
-                        MuseDataPacketType.BETA_SCORE -> wrapEegPayload(packet, buildEegChannels(packet))
+                        MuseDataPacketType.BETA_ABSOLUTE -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        MuseDataPacketType.BETA_RELATIVE -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        MuseDataPacketType.BETA_SCORE -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        // Delta band power packet types
+                        MuseDataPacketType.DELTA_ABSOLUTE -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        MuseDataPacketType.DELTA_RELATIVE -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        MuseDataPacketType.DELTA_SCORE -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        // Gamma band power packet types
+                        MuseDataPacketType.GAMMA_ABSOLUTE -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        MuseDataPacketType.GAMMA_RELATIVE -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        MuseDataPacketType.GAMMA_SCORE -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        // Theta band power packet types
+                        MuseDataPacketType.THETA_ABSOLUTE -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        MuseDataPacketType.THETA_RELATIVE -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        MuseDataPacketType.THETA_SCORE -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        // EEG processing packet types
+                        MuseDataPacketType.NOTCH_FILTERED_EEG -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        MuseDataPacketType.VARIANCE_EEG -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        MuseDataPacketType.VARIANCE_NOTCH_FILTERED_EEG -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
                         else -> emptyMap()
                     }
                     onData(deviceId, type, payload)
@@ -103,11 +119,6 @@ object DataListenerFactory {
     private fun wrapEegPayload(packet: MuseDataPacket, channels: Map<String, Double>): Map<String, Any> =
         mapOf("timestamp" to packet.timestamp(), "channels" to channels)
 
-        
-    private fun buildEegPayload(packet: MuseDataPacket, includeAux: Boolean = false): Map<String, Any> {
-        val channels = buildEegChannels(packet, includeAux = includeAux)
-        return wrapEegPayload(packet, channels)
-    }
 
     private fun buildPpgPayload(packet: MuseDataPacket, muse: Muse): Map<String, Any> {
         val ir = packet.getPpgChannelValue(Ppg.IR)
