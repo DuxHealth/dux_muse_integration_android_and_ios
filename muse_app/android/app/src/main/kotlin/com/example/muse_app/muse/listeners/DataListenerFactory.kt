@@ -65,6 +65,16 @@ object DataListenerFactory {
         channels["EEG2"] = packet.getEegChannelValue(Eeg.EEG2)
         channels["EEG3"] = packet.getEegChannelValue(Eeg.EEG3)
         channels["EEG4"] = packet.getEegChannelValue(Eeg.EEG4)
+        
+        // AUX channels - guard each call in case channel is unsupported for this model/preset
+        try { channels["AUX_LEFT"] = packet.getEegChannelValue(Eeg.AUX_LEFT) } catch (_: Throwable) {}
+        try { channels["AUX_RIGHT"] = packet.getEegChannelValue(Eeg.AUX_RIGHT) } catch (_: Throwable) {}
+        try { channels["AUX1"] = packet.getEegChannelValue(Eeg.AUX1) } catch (_: Throwable) {}
+        try { channels["AUX2"] = packet.getEegChannelValue(Eeg.AUX2) } catch (_: Throwable) {}
+        try { channels["AUX3"] = packet.getEegChannelValue(Eeg.AUX3) } catch (_: Throwable) {}
+        try { channels["AUX4"] = packet.getEegChannelValue(Eeg.AUX4) } catch (_: Throwable) {}
+        
+
         return mapOf(
             "timestamp" to packet.timestamp(),
             "channels" to channels
