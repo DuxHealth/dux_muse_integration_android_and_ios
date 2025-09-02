@@ -36,6 +36,7 @@ object DataListenerFactory {
                         MuseDataPacketType.BATTERY -> buildBatteryPayload(packet)
                         // Quality measurement packet types
                         MuseDataPacketType.IS_GOOD -> buildEegQualityPayload(packet)
+                        MuseDataPacketType.HSI_PRECISION -> buildHsiPrecisionPayload(packet)
                         MuseDataPacketType.IS_PPG_GOOD -> buildPpgQualityPayload(packet)
                         MuseDataPacketType.IS_HEART_GOOD -> buildHeartQualityPayload(packet)
                         else -> emptyMap()
