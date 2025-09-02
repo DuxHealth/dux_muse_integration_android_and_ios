@@ -180,18 +180,19 @@ object DataListenerFactory {
 
     /**
      * Build PPG quality payload from IS_PPG_GOOD packet.
-     * Provides per-channel PPG signal quality (treat >0.5 as true).
+     * Provides per-channel PPG signal quality as booleans.
+     * Order follows Ppg enum: AMBIENT, IR, RED
      */
     private fun buildPpgQualityPayload(packet: MuseDataPacket): Map<String, Any> {
-        // For IS_PPG_GOOD packets, use generic values() list (index order: IR, RED, AMBIENT)
         val vals = try { packet.values() } catch (_: Throwable) { arrayListOf<Double>() }
-        val ir = if (vals.size > 0) vals[0] else 0.0
-        val red = if (vals.size > 1) vals[1] else 0.0
-        val ambient = if (vals.size > 2) vals[2] else 0.0
+        val ambient = if (vals.size > 0) vals[0] else 0.0
+        val ir =      if (vals.size > 1) vals[1] else 0.0
+        val red =     if (vals.size > 2) vals[2] else 0.0
+
         val channels = linkedMapOf<String, Boolean>(
-            "IR" to (ir > 0.5),
-            "RED" to (red > 0.5),
-            "AMBIENT" to (ambient > 0.5)
+            "AMBIENT" to (ambient != 0.0),
+            "IR" to (ir != 0.0),
+            "RED" to (red != 0.0)
         )
         return mapOf(
             "timestamp" to packet.timestamp(),
@@ -201,15 +202,14 @@ object DataListenerFactory {
 
     /**
      * Build heart quality payload from IS_HEART_GOOD packet.
-     * Provides single boolean for heart rate signal quality.
+     * Provides single-channel map for heart rate signal quality as boolean.
      */
     private fun buildHeartQualityPayload(packet: MuseDataPacket): Map<String, Any> {
-        // For IS_HEART_GOOD packets, use first value in values() as boolean-like quality
         val vals = try { packet.values() } catch (_: Throwable) { arrayListOf<Double>() }
-        val isHeartSignalGood = if (vals.isNotEmpty()) vals[0] > 0.5 else true
+        val isGood = if (vals.isNotEmpty()) (vals[0] != 0.0) else true
         return mapOf(
             "timestamp" to packet.timestamp(),
-            "isHeartSignalGood" to isHeartSignalGood
+            "channels" to linkedMapOf("HEART" to isGood)
         )
     }
 
