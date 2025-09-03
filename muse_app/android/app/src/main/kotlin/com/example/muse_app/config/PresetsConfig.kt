@@ -371,6 +371,10 @@ object PresetsConfig {
             "PRESET_50", "PRESET_51", "PRESET_52", "PRESET_53", "PRESET_55",
             "PRESET_60", "PRESET_61", "PRESET_63"
         ),
+        "MU_06" to listOf(  // Add this new entry
+            "PRESET_20", "PRESET_21", "PRESET_22", "PRESET_23",
+            "PRESET_50", "PRESET_51", "PRESET_52", "PRESET_53"
+        ),
         "MS_03" to listOf(
             "PRESET_1021", "PRESET_1022", "PRESET_1025", "PRESET_1026", "PRESET_1027",
             "PRESET_1028", "PRESET_1029", "PRESET_102A", "PRESET_1031", "PRESET_1032",
@@ -394,7 +398,7 @@ object PresetsConfig {
      * Gets all available presets for a specific device model.
      * Returns a list of PresetInfo objects that are compatible with the specified device model.
      * 
-     * @param model The device model (e.g., "MU_05", "MS_03")
+     * @param model The device model (e.g., "MU_05", "MU_06", "MS_03")
      * @return List of PresetInfo objects for the model, empty list if model is null
      */
     fun getPresetsForModel(model: String?): List<PresetInfo> {
