@@ -1,107 +1,571 @@
-# Lib Directory
+# Dart Application Layer Documentation
 
-This directory contains the main Dart source code for the Muse App Flutter application.
+This directory contains the complete Dart/Flutter application layer that provides a clean, reactive API for interacting with Muse EEG devices. The architecture implements a sophisticated clean architecture pattern with clear separation of concerns, comprehensive error handling, and reactive state management.
 
-## Overview
+## 🧠 Overview
 
-The `lib/` directory is the core of the Flutter application, containing all the Dart code that defines the app's functionality, UI, business logic, and data models. The architecture follows a clean separation of concerns with a presentation layer (`main.dart`), controller facade (`MuseController`), and service layer (`MusePlatformChannel`).
+The Dart layer serves as the primary interface for Flutter applications to interact with Muse EEG devices. It provides a high-level, UI-friendly API that abstracts the complexity of the native Muse SDK while maintaining full access to all device capabilities. The architecture emphasizes reactive programming, comprehensive error handling, and clean separation of concerns.
 
-## Directory Structure
+### Key Architectural Principles
+
+- **🎯 Clean Architecture**: Clear separation between presentation, business logic, and data layers
+- **🔄 Reactive Programming**: Stream-based reactive programming with comprehensive state management
+- **🛡️ Error Resilience**: Robust error handling with automatic retry mechanisms and user-friendly messages
+- **📱 UI-First Design**: Optimized for Flutter UI development with reactive streams and state management
+- **🔧 Extensibility**: Modular design that supports easy extension and customization
+- **📊 Performance**: Optimized for real-time data streaming and minimal memory footprint
+
+## 📁 Directory Structure
 
 ```
 lib/
-├── main.dart                    # Pure presentation layer - UI definition and user interactions only
-├── models/                      # Data models and classes
-│   ├── muse_device.dart        # Muse device representation
-│   ├── muse_data.dart          # EEG data structure
-│   ├── device_info.dart        # Comprehensive device information
-│   ├── device_signal_state.dart # Device signal state and capabilities
-│   ├── muse_error_event.dart   # Error event model
-│   ├── muse_status.dart        # Connection status management
-│   └── preset_option.dart      # Preset configuration model
-├── controllers/                 # Application controllers and facades
-│   └── muse_controller.dart     # Main controller facade for all Muse SDK operations
-├── services/                    # Business logic and external service integrations
-│   ├── muse_platform_channel.dart  # Platform channel service for native communication
-│   ├── logging_service.dart    # Centralized logging service
-│   ├── connection_retry_manager.dart # Auto-reconnect and retry logic
-│   ├── connection_state_manager.dart # Connection state management
+├── main.dart                           # 🎨 Pure presentation layer - UI definition and user interactions
+├── models/                             # 📊 Data models and entities
+│   ├── muse_device.dart               # Device representation with connection state
+│   ├── muse_data.dart                 # EEG data structure with channel support
+│   ├── device_info.dart               # Comprehensive device information
+│   ├── device_signal_state.dart       # Device signal state and capabilities
+│   ├── muse_error_event.dart          # Error event model with recovery info
+│   ├── muse_status.dart               # Connection status management
+│   └── preset_option.dart             # Preset configuration model
+├── controllers/                        # 🎮 Application controllers and facades
+│   └── muse_controller.dart           # Main controller facade for all Muse SDK operations
+├── services/                          # ⚙️ Business logic and external service integrations
+│   ├── muse_platform_channel.dart     # Platform channel service for native communication
+│   ├── logging_service.dart           # Centralized logging service
+│   ├── connection_retry_manager.dart  # Auto-reconnect and retry logic
+│   ├── connection_state_manager.dart  # Connection state management
 │   ├── connection_health_monitor.dart # Connection health monitoring
-│   ├── connection_error_handler.dart # Error handling and recovery
-│   └── optics_quality.dart     # Optics quality measurement service
-└── README.md                    # This file
+│   ├── connection_error_handler.dart  # Error handling and recovery
+│   └── optics_quality.dart            # Optics quality measurement service
+└── README.md                          # 📚 This documentation file
 ```
 
-## Contents
+## 🏗️ Architecture Layers
 
-### `main.dart`
-- **Purpose**: Pure presentation layer - UI definition and user interactions only
-- **Architecture**: Clean separation of concerns - no business logic, only UI presentation
-- **Contents**: 
-  - `main()` function that initializes the app
-  - `MyApp` widget (root StatelessWidget with Material Design theme)
-  - `MyHomePage` widget (main StatefulWidget with UI-only logic)
-  - **UI State Management**: Device list, status messages, error display, expansion state
-  - **Widget Building**: All UI component construction and layout
-  - **User Interactions**: Button presses, form submissions, UI toggles
-  - **Controller Integration**: Simple method calls to `MuseController.createDefault()` for all operations
-  - **Presentation Logic**: Showing/hiding components, loading states, UI feedback
-  - **Stream Subscriptions**: Subscribes to `devices$`, `status$`, `errorMessage$`, `signals$`, `scanStatus$`
-  - **UI-Only Responsibilities**: 
-    - Display scan status from `scanStatus$` stream (no retry business logic)
-    - Show preset application state from `signals$` stream (no preset lifecycle management)
-    - Display error messages via SnackBar (no error handling logic)
-    - Toggle UI elements based on controller state (no state mutation)
-- **What's NOT in main.dart**: No direct channel usage, no error handling logic, no business logic, no logging calls, no retry management, no preset lifecycle management
-- **Status**: Clean presentation layer that delegates all operations to `MuseController`
+### 1. Presentation Layer (`main.dart`)
 
-### `models/`
-- **Purpose**: Data models, entities, and data transfer objects
-- **Contents**: 
-  - **MuseDevice**: Complete device representation with ID, name, address, connection status, RSSI, and metadata
-  - **MuseData**: EEG data structure supporting 4-channel data, accelerometer, battery level, and artifact detection
-  - **DeviceInfo**: Comprehensive device information including firmware, configuration, battery, and channel details
-  - **DeviceSignalState**: Device signal state and capabilities tracking (active signals, packet counts, preset support)
-  - **MuseErrorEvent**: Error event model for typed error handling and recovery
-  - **MuseStatus**: Connection state management with device information and error handling
-  - **PresetOption**: Preset configuration model with signal capability information
-  - All models include comprehensive serialization methods (`fromMap`, `toMap`)
+The presentation layer contains only UI logic and user interactions, following the principle of clean architecture.
 
-### `controllers/`
-- **Purpose**: Application controllers and facades that orchestrate business logic
-- **Architecture**: Central facade pattern - single entry point for all Muse SDK operations
-- **Contents**: 
-  - **MuseController**: High-level UI-friendly controller that wraps MusePlatformChannel
-  - **Factory Constructor**: `MuseController.createDefault()` for easy initialization with default dependencies
-  - **Core Operations**: `initialize()`, `startScan()`, `stopScan()`, `connect()`, `disconnect()`
-  - **Signal Control**: `startEeg()`, `stopEeg()`, `startPpg()`, `stopPpg()`, `startFnir()`, `stopFnir()`
-  - **Quality Measurements**: `startEegQuality()`, `stopEegQuality()`, `startPpgQuality()`, `stopPpgQuality()`, `startFnirQuality()`, `stopFnirQuality()`
-  - **Artifacts & EEG-Derived**: `startArtifacts()`, `stopArtifacts()`, `startHsiPrecision()`, `startBandPowers()`, `startEegDerived()`
-  - **Preset Management**: `getSupportedPresets()`, `getCurrentPreset()`, `setPreset()`, `fetchPresetInfo()`
-  - **Preset Lifecycle**: `setPreset()` manages `isApplyingPreset` state and automatically stops unsupported signals
-  - **Signal Validation**: `canStartSignal()`, `getUnsupportedSignalError()` for preset-based signal support checking
-  - **Reactive Streams**: `devices$`, `status$`, `errorMessage$`, `signals$`, `retryAttempts$`, `scanStatus$`
-  - **UI-Ready Streams**: `scanStatus$` provides pre-formatted scan status messages for UI display
-  - **Retry Management**: `getScanRetryStatus()`, `getDeviceRetryStats()`, `getAllRetryStats()` for retry status information
-  - **Error Handling**: Comprehensive error processing, user-friendly messages, and recovery suggestions
-  - **Event Orchestration**: Handles platform events, auto-reconnect, error recovery, and state management
-  - **Integration**: `main.dart` uses `MuseController.createDefault()` for all operations (discovery, connection, signals, presets, retry)
-  - **Complete Separation**: All business logic centralized in controller, UI only handles presentation
-  - **Retry Integration**: Uses `ConnectionRetryManager` for sophisticated auto-reconnect with exponential backoff
+**Responsibilities:**
+- **UI Definition**: Widget construction and layout management
+- **User Interactions**: Button presses, form submissions, UI toggles
+- **State Display**: Showing device lists, status messages, error notifications
+- **Controller Integration**: Simple method calls to `MuseController.createDefault()`
 
-### `services/`
-- **Purpose**: Business logic, external API integrations, and utility services
-- **Architecture**: Service layer providing specialized functionality to the controller
-- **Contents**: 
-  - **MusePlatformChannel**: Low-level platform channel service for direct native Muse SDK communication
-    - **MethodChannel**: All Muse SDK commands (initializeSDK, scanDevices, connectDevice, etc.)
-    - **EventChannel**: Real-time data streaming (device discovery, connection status, EEG/PPG/FNIR data, errors)
-  - **LoggingService**: Centralized logging service for consistent debug output across the app
-  - **ConnectionRetryManager**: Auto-reconnect and retry logic with exponential backoff
-  - **ConnectionStateManager**: Connection state management and tracking
-  - **ConnectionHealthMonitor**: Connection health monitoring and diagnostics
-  - **ConnectionErrorHandler**: Error handling and recovery strategies
-  - **OpticsQuality**: Optics quality measurement service
+**What's NOT in main.dart:**
+- Business logic or error handling
+- Direct platform channel usage
+- Retry management or preset lifecycle
+- Logging calls or data processing
+
+### 2. Controller Layer (`controllers/`)
+
+The controller layer provides a high-level facade that orchestrates business logic and manages application state.
+
+**Key Component: MuseController**
+- **Purpose**: UI-friendly controller that wraps `MusePlatformChannel`
+- **Architecture**: Factory pattern with `MuseController.createDefault()`
+- **State Management**: Reactive streams for real-time UI updates
+- **Error Handling**: User-friendly error messages with recovery suggestions
+- **Auto-Reconnection**: Sophisticated retry logic with exponential backoff
+
+### 3. Service Layer (`services/`)
+
+The service layer provides specialized functionality and handles external integrations.
+
+**Key Services:**
+- **MusePlatformChannel**: Low-level platform channel communication
+- **ConnectionRetryManager**: Auto-reconnect with exponential backoff
+- **ConnectionStateManager**: Connection state tracking and management
+- **ConnectionHealthMonitor**: Connection health monitoring and diagnostics
+- **ConnectionErrorHandler**: Error handling and recovery strategies
+- **LoggingService**: Centralized logging with structured output
+- **OpticsQuality**: Optics quality measurement and analysis
+
+### 4. Model Layer (`models/`)
+
+The model layer defines data structures and entities used throughout the application.
+
+**Key Models:**
+- **MuseDevice**: Complete device representation with connection state
+- **MuseData**: EEG data structure with dynamic channel support
+- **DeviceInfo**: Comprehensive device information and capabilities
+- **DeviceSignalState**: Per-device signal state and capability tracking
+- **MuseErrorEvent**: Error event model with recovery information
+- **MuseStatus**: Connection status management with enum-based states
+- **PresetOption**: Device preset configuration and signal support
+
+## 🎯 Key Classes and Functions
+
+### MuseController - The Main Facade
+
+The `MuseController` is the primary interface for all Muse SDK operations. It provides a high-level, UI-friendly API that abstracts the complexity of the native SDK.
+
+#### Core Operations
+```dart
+// SDK Management
+Future<bool> initialize()                    // Initialize Muse SDK
+Future<void> startScan()                     // Start device discovery
+Future<void> stopScan()                      // Stop device discovery
+Future<void> connect(String deviceId)        // Connect to device
+Future<void> disconnect(String deviceId)     // Disconnect from device
+
+// Factory Constructor
+factory MuseController.createDefault()       // Create with default dependencies
+```
+
+#### Signal Control
+```dart
+// Primary Signals
+Future<bool> startEeg(String deviceId)       // Start EEG signal acquisition
+Future<void> stopEeg(String deviceId)        // Stop EEG signal acquisition
+Future<bool> startPpg(String deviceId)       // Start PPG signal acquisition
+Future<void> stopPpg(String deviceId)        // Stop PPG signal acquisition
+Future<bool> startFnir(String deviceId)      // Start fNIRS signal acquisition
+Future<void> stopFnir(String deviceId)       // Stop fNIRS signal acquisition
+
+// Quality Measurements
+Future<void> startEegQuality(String deviceId)    // Start EEG quality monitoring
+Future<void> startPpgQuality(String deviceId)    // Start PPG quality monitoring
+Future<void> startFnirQuality(String deviceId)   // Start fNIRS quality monitoring
+```
+
+#### Preset Management
+```dart
+Future<List<PresetOption>> getSupportedPresets(String deviceId)  // Get available presets
+Future<String?> getCurrentPreset(String deviceId)               // Get current preset
+Future<bool> setPreset(String deviceId, String presetName)      // Set device preset
+bool canStartSignal(String deviceId, String signalType)         // Check signal support
+```
+
+#### Reactive Streams
+```dart
+Stream<List<MuseDevice>> get devices$           // Device discovery updates
+Stream<String> get status$                      // Status messages
+Stream<String?> get errorMessage$               // Error notifications
+Stream<Map<String, DeviceSignalState>> get signals$  // Signal state updates
+Stream<ConnectionRetryAttempt> get retryAttempts$    // Retry notifications
+Stream<String> get scanStatus$                  // UI-ready scan status
+```
+
+### MusePlatformChannel - Low-Level Platform Bridge
+
+The `MusePlatformChannel` provides direct access to the native platform channels for advanced usage scenarios.
+
+#### Key Features
+- **Singleton Pattern**: Single instance manages all platform communication
+- **Method Channel**: Handles all Flutter-to-native method calls
+- **Event Channel**: Streams real-time data from native to Flutter
+- **Error Handling**: Comprehensive error handling with proper error codes
+- **Type Safety**: Strongly typed method signatures and return values
+
+#### Core Methods
+```dart
+// SDK Operations
+Future<bool> initializeSDK()                   // Initialize native SDK
+Future<void> startDeviceScan()                 // Start device scanning
+Future<void> stopDeviceScan()                  // Stop device scanning
+
+// Device Operations
+Future<void> connectDevice(String deviceId)    // Connect to device
+Future<void> disconnectDevice(String deviceId) // Disconnect from device
+
+// Signal Operations
+Future<void> startEeg(String deviceId)         // Start EEG streaming
+Future<void> stopEeg(String deviceId)          // Stop EEG streaming
+Future<void> startPpg(String deviceId)         // Start PPG streaming
+Future<void> stopPpg(String deviceId)          // Stop PPG streaming
+```
+
+#### Data Streams
+```dart
+Stream<MuseDevice> get deviceDiscoveryStream   // Device discovery events
+Stream<MuseStatus> get connectionStatusStream  // Connection status updates
+Stream<MuseData> get eegStream                 // EEG data packets
+Stream<MuseData> get ppgStream                 // PPG data packets
+Stream<MuseData> get fnirStream                // fNIRS data packets
+Stream<MuseErrorEvent> get errorStream         // Error events
+```
+
+### Data Models
+
+#### MuseDevice
+Complete device representation with connection state and metadata.
+
+```dart
+class MuseDevice {
+  final String id;                    // Device MAC address
+  final String name;                  // Device name
+  final String address;               // Bluetooth address
+  final String connectionState;       // Current connection state
+  final int? rssi;                    // Signal strength
+  final String? model;                // Device model
+  final String? firmwareVersion;      // Firmware version
+  final double? batteryLevel;         // Battery percentage
+  final DateTime? connectionStartTime; // Connection start time
+  final DateTime? lastConnectionTime;  // Last connection time
+  
+  bool get isConnected;               // Connection status check
+}
+```
+
+#### MuseData
+EEG data structure with dynamic channel support and derived data.
+
+```dart
+class MuseData {
+  final int timestamp;                // Data timestamp
+  final Map<String, double>? channels; // Named channel data
+  final List<double>? eegData;        // Legacy EEG data format
+  final List<double>? accelerometer;  // Accelerometer data
+  final double? batteryLevel;         // Battery level
+  final bool? hasArtifacts;           // Artifact detection
+  
+  // Channel access methods
+  List<double> get eegDataList;       // EEG channels only
+  List<double> get allChannelsList;   // All channels (EEG + AUX)
+  Map<String, double> get auxChannels; // AUX channels only
+  bool get hasAuxChannels;            // AUX channel availability
+}
+```
+
+#### DeviceSignalState
+Per-device signal state and capability tracking.
+
+```dart
+class DeviceSignalState {
+  final String deviceId;              // Device identifier
+  final bool isEegActive;             // EEG streaming status
+  final bool isPpgActive;             // PPG streaming status
+  final bool isFnirActive;            // fNIRS streaming status
+  final int eegCount;                 // EEG packet count
+  final int ppgCount;                 // PPG packet count
+  final int fnirCount;                // fNIRS packet count
+  final String? currentPreset;        // Current device preset
+  final List<PresetOption> availablePresets; // Available presets
+  final bool supportsEeg;             // EEG support check
+  final bool supportsPpg;             // PPG support check
+  final bool supportsOptics;          // fNIRS support check
+  final bool isApplyingPreset;        // Preset application status
+}
+```
+
+#### PresetOption
+Device preset configuration with signal capability information.
+
+```dart
+class PresetOption {
+  final String name;                  // Preset name
+  final String description;           // Preset description
+  final bool supportsEeg;             // EEG support
+  final bool supportsPpg;             // PPG support
+  final bool supportsOptics;          // fNIRS support
+  final bool supportsThermistor;      // Thermistor support
+  final bool supportsAccelerometer;   // Accelerometer support
+  final bool supportsGyroscope;       // Gyroscope support
+}
+```
+
+### Service Classes
+
+#### ConnectionRetryManager
+Sophisticated auto-reconnection with exponential backoff and retry logic.
+
+```dart
+class ConnectionRetryManager {
+  // Retry configuration
+  void configureRetry(String deviceId, int maxAttempts, Duration baseDelay);
+  
+  // Retry operations
+  Future<bool> attemptConnection(String deviceId, String targetState);
+  void recordRetryAttempt(String deviceId, String reason);
+  
+  // Status queries
+  Map<String, dynamic> getRetryStats(String deviceId);
+  bool canRetry(String deviceId);
+  Duration? getNextRetryDelay(String deviceId);
+}
+```
+
+#### ConnectionStateManager
+Connection state tracking and management across the application.
+
+```dart
+class ConnectionStateManager {
+  // State management
+  void updateConnectionState(String deviceId, String state);
+  String? getConnectionState(String deviceId);
+  List<String> getConnectedDevices();
+  
+  // State queries
+  bool isDeviceConnected(String deviceId);
+  bool hasConnectedDevices();
+  Map<String, String> getAllConnectionStates();
+}
+```
+
+#### LoggingService
+Centralized logging with structured output and different log levels.
+
+```dart
+class LoggingService {
+  // Logging methods
+  void debug(String message, [String? tag]);
+  void info(String message, [String? tag]);
+  void warning(String message, [String? tag]);
+  void error(String message, [String? tag, dynamic error]);
+  
+  // Configuration
+  void setLogLevel(LogLevel level);
+  void enableConsoleLogging(bool enabled);
+}
+```
+
+## 🚀 Usage Examples
+
+### Basic Setup and Initialization
+
+```dart
+import 'package:muse_app/controllers/muse_controller.dart';
+
+class MuseApp extends StatefulWidget {
+  @override
+  _MuseAppState createState() => _MuseAppState();
+}
+
+class _MuseAppState extends State<MuseApp> {
+  final MuseController _controller = MuseController.createDefault();
+  List<MuseDevice> _devices = [];
+  String _status = 'Not initialized';
+
+  @override
+  void initState() {
+    super.initState();
+    _setupListeners();
+  }
+
+  void _setupListeners() {
+    _controller.devices$.listen((devices) {
+      setState(() => _devices = devices);
+    });
+
+    _controller.status$.listen((status) {
+      setState(() => _status = status);
+    });
+
+    _controller.errorMessage$.listen((error) {
+      if (error != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error)),
+        );
+      }
+    });
+  }
+
+  Future<void> _initializeSDK() async {
+    final success = await _controller.initialize();
+    if (success) {
+      print('SDK initialized successfully');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Muse EEG App')),
+      body: Column(
+        children: [
+          Text('Status: $_status'),
+          ElevatedButton(
+            onPressed: _initializeSDK,
+            child: Text('Initialize SDK'),
+          ),
+          Expanded(
+            child: ListView.builder(
+              itemCount: _devices.length,
+              itemBuilder: (context, index) {
+                final device = _devices[index];
+                return ListTile(
+                  title: Text(device.name),
+                  subtitle: Text('${device.id} - ${device.connectionState}'),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+}
+```
+
+### Signal Acquisition
+
+```dart
+Future<void> startEegAcquisition(String deviceId) async {
+  // Check if device supports EEG
+  if (!_controller.canStartSignal(deviceId, 'eeg')) {
+    final error = _controller.getUnsupportedSignalError(deviceId, 'eeg');
+    print('Cannot start EEG: $error');
+    return;
+  }
+
+  // Start EEG signal acquisition
+  final success = await _controller.startEeg(deviceId);
+  if (success) {
+    print('EEG acquisition started successfully');
+  }
+}
+```
+
+### Preset Management
+
+```dart
+Future<void> configureDevicePreset(String deviceId) async {
+  // Get available presets
+  final presets = await _controller.getSupportedPresets(deviceId);
+  
+  // Find a preset that supports EEG and PPG
+  final eegPpgPreset = presets.firstWhere(
+    (preset) => preset.supportsEeg && preset.supportsPpg,
+    orElse: () => presets.first,
+  );
+
+  // Set the preset
+  final success = await _controller.setPreset(deviceId, eegPpgPreset.name);
+  if (success) {
+    print('Preset ${eegPpgPreset.name} set successfully');
+  }
+}
+```
+
+## 🎯 Best Practices
+
+### 1. Use MuseController for UI Development
+
+```dart
+// ✅ RECOMMENDED: Use MuseController for UI
+final controller = MuseController.createDefault();
+
+// Reactive streams for UI updates
+controller.devices$.listen((devices) => updateDeviceList(devices));
+controller.signals$.listen((signals) => updateSignalStates(signals));
+controller.errorMessage$.listen((error) => showErrorSnackBar(error));
+```
+
+### 2. Check Signal Support Before Starting
+
+```dart
+Future<void> startSignalSafely(String deviceId, String signalType) async {
+  if (!controller.canStartSignal(deviceId, signalType)) {
+    final error = controller.getUnsupportedSignalError(deviceId, signalType);
+    print('Cannot start $signalType: $error');
+    return;
+  }
+
+  // Start the signal
+  switch (signalType) {
+    case 'eeg':
+      await controller.startEeg(deviceId);
+      break;
+    case 'ppg':
+      await controller.startPpg(deviceId);
+      break;
+    case 'optics':
+      await controller.startFnir(deviceId);
+      break;
+  }
+}
+```
+
+### 3. Handle Errors Gracefully
+
+```dart
+void setupErrorHandling() {
+  controller.errorMessage$.listen((errorMessage) {
+    if (errorMessage != null) {
+      showErrorDialog(errorMessage);
+    }
+  });
+
+  controller.retryAttempts$.listen((attempt) {
+    showRetryProgress(attempt);
+  });
+}
+```
+
+### 4. Clean Up Resources
+
+```dart
+@override
+void dispose() {
+  controller.dispose();
+  super.dispose();
+}
+```
+
+## 📚 Related Documentation
+
+### Tutorials
+- **[Connection Tutorial](../docs/tutorials/connection_tutorial.md)**: Complete guide to device discovery, connection, and signal acquisition
+- **[EEG Signals](../docs/tutorials/use_eeg_signals.md)**: Working with brain electrical activity data
+- **[PPG Signals](../docs/tutorials/use_ppg_signals.md)**: Heart rate and pulse monitoring
+- **[fNIRS Signals](../docs/tutorials/use_fNIR_signals.md)**: Optical hemodynamics measurement
+- **[Device Presets](../docs/tutorials/manage_device_presets.md)**: Configuring device signal capabilities
+
+### Architecture Documentation
+- **[Android Layer](../android/app/src/main/kotlin/README.md)**: Kotlin native implementation
+- **[Testing](../test/README.md)**: Testing strategy and test coverage
+- **[Main README](../README.md)**: Project overview and getting started guide
+
+## 🔧 Development Guidelines
+
+### Code Style
+- **Dart Style**: Follows Dart/Flutter style guide with comprehensive documentation
+- **Documentation**: DartDoc-style documentation for all public APIs
+- **Error Handling**: Consistent error handling patterns with user-friendly messages
+- **Testing**: Comprehensive test coverage with descriptive test names
+
+### Performance Considerations
+- **Memory Management**: Efficient memory usage for real-time data streaming
+- **Stream Optimization**: Optimized stream processing for minimal CPU usage
+- **State Management**: Efficient state updates with minimal rebuilds
+- **Resource Cleanup**: Proper disposal of controllers and streams
+
+### Extension Points
+- **Custom Services**: Easy integration of custom service implementations
+- **Signal Types**: Extensible architecture for new signal types
+- **Error Handling**: Customizable error handling and recovery strategies
+- **Data Processing**: Pluggable data processing pipelines
+
+## 🚀 Getting Started
+
+### Quick Start
+1. **Import the controller**: `import 'package:muse_app/controllers/muse_controller.dart';`
+2. **Create instance**: `final controller = MuseController.createDefault();`
+3. **Set up listeners**: Subscribe to reactive streams for UI updates
+4. **Initialize SDK**: `await controller.initialize();`
+5. **Start scanning**: `await controller.startScan();`
+6. **Connect to device**: `await controller.connect(deviceId);`
+7. **Start signals**: `await controller.startEeg(deviceId);`
+
+### Dependencies
+- **Flutter**: 3.0.0+
+- **Dart**: 3.0.0+
+- **Platform Channels**: Built-in Flutter platform channel support
+- **Native SDK**: Muse SDK 8.0.0+ (handled by native layer)
+
+---
+
+**Last Updated**: Dart Application Layer Documentation v1.0.0  
+**Compatible With**: Flutter 3.0.0+, Dart 3.0.0+, Muse SDK 8.0.0+
 
 ## Architecture Overview
 

@@ -3,13 +3,23 @@ package com.example.muse_app.config
 import com.choosemuse.libmuse.MusePreset
 
 /**
- * Configuration for Muse device presets and their signal capabilities.
+ * Configuration object for Muse device presets and their signal capabilities.
+ * Provides predefined configurations for different Muse device models.
  * Based on Muse SDK documentation for different device models.
  */
 object PresetsConfig {
     
     /**
      * Information about a Muse preset including its signal capabilities.
+     * Contains the preset configuration and available signal types for a specific Muse device model.
+     * 
+     * @property preset The MusePreset enum value
+     * @property name Human-readable name of the preset
+     * @property description Detailed description of the preset capabilities
+     * @property supportsEeg Whether this preset supports EEG signals
+     * @property supportsPpg Whether this preset supports PPG signals
+     * @property supportsOptics Whether this preset supports optics/fNIRS signals
+     * @property supportsThermistor Whether this preset supports thermistor data
      */
     data class PresetInfo(
         val preset: MusePreset,
@@ -23,6 +33,7 @@ object PresetsConfig {
     
     /**
      * Hardcoded map of all available presets by preset name.
+     * Contains comprehensive preset configurations for all supported Muse device models.
      * TODO: Fill in all preset entries
      */
     private val allPresetsMap: Map<String, PresetInfo> = mapOf(
@@ -352,6 +363,7 @@ object PresetsConfig {
     
     /**
      * Map of model names to their supported preset names.
+     * Maps device model identifiers to lists of compatible preset names.
      */
     private val modelPresetNames: Map<String, List<String>> = mapOf(
         "MU_05" to listOf(
@@ -369,7 +381,9 @@ object PresetsConfig {
     )
     
     /**
-     * Get default preset names for unknown models.
+     * Gets default preset names for unknown models.
+     * Returns a fallback list of presets when the device model is not recognized.
+     * 
      * @return List of default preset names
      */
     private fun getDefaultPresetNames(): List<String> {
@@ -377,7 +391,9 @@ object PresetsConfig {
     }
     
     /**
-     * Get all available presets for a specific device model.
+     * Gets all available presets for a specific device model.
+     * Returns a list of PresetInfo objects that are compatible with the specified device model.
+     * 
      * @param model The device model (e.g., "MU_05", "MS_03")
      * @return List of PresetInfo objects for the model, empty list if model is null
      */
@@ -392,7 +408,9 @@ object PresetsConfig {
     }
     
     /**
-     * Get preset information by preset name.
+     * Gets preset information by preset name.
+     * Returns detailed information about a specific preset configuration.
+     * 
      * @param name The preset name
      * @return PresetInfo object or null if not found or if name is null
      */
@@ -406,7 +424,9 @@ object PresetsConfig {
     }
 
     /**
-     * Extract sampling frequency from preset description
+     * Extracts sampling frequency from preset description.
+     * Parses the preset description to find the sampling frequency in Hz.
+     * 
      * @param presetName The preset name to extract frequency from
      * @return Sampling frequency in Hz or null if not found
      */
@@ -420,7 +440,9 @@ object PresetsConfig {
     }
 
     /**
-     * Extract sampling frequency from preset description string
+     * Extracts sampling frequency from preset description string.
+     * Uses regex pattern matching to find frequency values in the description.
+     * 
      * @param description Preset description (e.g., "4 EEG @ 256 Hz")
      * @return Sampling frequency in Hz or null if not found
      */

@@ -44,6 +44,7 @@ import 'package:muse_app/models/muse_status.dart';
 import 'package:muse_app/models/device_signal_state.dart';
 import 'package:muse_app/models/preset_option.dart';
 import 'package:muse_app/models/muse_error_event.dart';
+import 'package:muse_app/services/connection_retry_manager.dart';
 ```
 
 ### Initialize the Muse Controller

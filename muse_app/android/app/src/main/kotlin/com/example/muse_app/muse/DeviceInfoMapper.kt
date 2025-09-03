@@ -4,7 +4,18 @@ import com.choosemuse.libmuse.Muse
 import com.example.muse_app.config.Constants
 import com.example.muse_app.config.PresetsConfig
 
+/**
+ * Object responsible for mapping Muse device instances to device information maps.
+ * Provides utilities for building device information in various formats for Flutter communication.
+ */
 object DeviceInfoMapper {
+    /**
+     * Builds basic device information map from a Muse device instance.
+     * 
+     * @param muse The Muse device instance to map
+     * @param includeExtendedInfo Whether to include extended device information
+     * @return Map containing device information
+     */
     fun build(muse: Muse, includeExtendedInfo: Boolean = false): Map<String, Any> {
         val baseInfo = mapOf(
             "id" to muse.macAddress,
@@ -28,7 +39,12 @@ object DeviceInfoMapper {
     }
 
     /**
-     * Build comprehensive device information with all required fields for the Device Info API
+     * Builds comprehensive device information with all required fields for the Device Info API.
+     * Includes firmware information, configuration details, and battery level if available.
+     * 
+     * @param muse The Muse device instance to map
+     * @param batterySnapshot Optional battery level snapshot
+     * @return Map containing comprehensive device information
      */
     fun buildComprehensive(muse: Muse, batterySnapshot: Double? = null): Map<String, Any> {
         val model = muse.getModel()

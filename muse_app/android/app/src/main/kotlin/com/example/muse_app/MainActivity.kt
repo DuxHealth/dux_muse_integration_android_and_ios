@@ -22,36 +22,71 @@ import com.example.muse_app.permissions.PermissionManager
 import com.example.muse_app.bridge.FlutterBridge
 import com.example.muse_app.muse.MuseService
 
+/**
+ * Main activity for the Muse Android application.
+ * 
+ * This activity serves as the primary entry point for the Flutter application and manages
+ * the integration between Flutter and the native Muse SDK. It handles device discovery,
+ * connection management, data streaming, and permission management.
+ * 
+ * Key responsibilities:
+ * - Initialize and manage the Muse SDK
+ * - Handle device scanning and discovery
+ * - Manage device connections and disconnections
+ * - Coordinate data streaming operations
+ * - Handle runtime permissions for Bluetooth and location access
+ * - Bridge Flutter method calls to native Muse SDK operations
+ * 
+ * @constructor Creates a new MainActivity instance
+ */
 class MainActivity : FlutterActivity() {
     
     companion object {
+        /** Log tag for this activity */
         private const val TAG = "MainActivity"
     }
     
     // Muse SDK Components
+    /** Muse SDK manager instance for device operations */
     private lateinit var museManager: MuseManagerAndroid
     
     // Permission management
+    /** Manager for handling runtime permissions */
     private lateinit var permissionManager: PermissionManager
     
     // Flutter bridge
+    /** Bridge for Flutter-native communication */
     private lateinit var bridge: FlutterBridge
     
     // Device maps moved to MuseService/DeviceRegistry
     
+    /** Flag indicating if device scanning is currently active */
     private var isScanning = false
+    /** Flag indicating if the Muse SDK has been initialized */
     private var isSdkInitialized = false
     
     // Muse service (init + scanning delegated here)
+    /** Service for managing Muse device operations */
     private lateinit var museService: MuseService
     
     /**
-     * Utility functions for sending events to Flutter
+     * Sends an event to the Flutter side through the bridge.
+     * 
+     * @param type The event type identifier
+     * @param data The event data payload
      */
     private fun sendEvent(type: String, data: Map<String, Any>) {
         bridge.emit(type, data)
     }
     
+    /**
+     * Sends an error event to the Flutter side with standardized error payload structure.
+     * 
+     * @param type The error event type
+     * @param error The error message
+     * @param details Optional additional error details
+     * @param deviceId Optional device ID associated with the error
+     */
     private fun sendErrorEvent(type: String, error: String, details: String? = null, deviceId: String? = null) {
         val errorData = mutableMapOf<String, Any>(
             Constants.ErrorPayload.CODE to error,
@@ -70,10 +105,22 @@ class MainActivity : FlutterActivity() {
         sendEvent(type, errorData)
     }
     
+    /**
+     * Sends a device-related event to the Flutter side.
+     * 
+     * @param type The event type
+     * @param deviceInfo The device information payload
+     */
     private fun sendDeviceEvent(type: String, deviceInfo: Map<String, Any>) {
         sendEvent(type, deviceInfo)
     }
     
+    /**
+     * Sends a scan status event to the Flutter side.
+     * 
+     * @param status The scan status (e.g., "started", "stopped")
+     * @param message Human-readable message describing the status
+     */
     private fun sendScanEvent(status: String, message: String) {
         sendEvent(Constants.EventTypes.SCAN_STATUS, mapOf(
             "status" to status,
@@ -83,7 +130,11 @@ class MainActivity : FlutterActivity() {
     }
     
     /**
-     * Builds device info map from Muse device
+     * Builds device information map from a Muse device instance.
+     * 
+     * @param muse The Muse device instance
+     * @param includeExtendedInfo Whether to include extended device information
+     * @return Map containing device information
      */
     private fun buildDeviceInfo(muse: Muse, includeExtendedInfo: Boolean = false): Map<String, Any> {
         return com.example.muse_app.muse.DeviceInfoMapper.build(muse, includeExtendedInfo)
@@ -115,17 +166,32 @@ class MainActivity : FlutterActivity() {
         }
     }
     
-    // Permission checking method - now uses PermissionManager
+    /**
+     * Checks if all required permissions are granted.
+     * Delegates to PermissionManager for permission validation.
+     * 
+     * @return true if all required permissions are granted, false otherwise
+     */
     private fun hasRequiredPermissions(): Boolean {
         return permissionManager.hasRequiredPermissions()
     }
     
-    // Permission request method - now uses PermissionManager
+    /**
+     * Requests all required permissions from the user.
+     * Delegates to PermissionManager for permission request handling.
+     */
     private fun requestRequiredPermissions() {
         permissionManager.requestRequiredPermissions(this)
     }
     
-    // Handle permission request results - now uses PermissionManager
+    /**
+     * Handles permission request results from the system.
+     * Delegates to PermissionManager for result processing and emits permission status events.
+     * 
+     * @param requestCode The request code passed to requestPermissions()
+     * @param permissions The requested permissions
+     * @param grantResults The grant results for the corresponding permissions
+     */
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,
@@ -161,7 +227,10 @@ class MainActivity : FlutterActivity() {
         }
     }
     
-    // Report current permission status to Flutter - now uses PermissionManager
+    /**
+     * Reports the current permission status to the Flutter side.
+     * Delegates to PermissionManager for status retrieval and emits permission status events.
+     */
     private fun reportPermissionStatus() {
         val permissionStatus = permissionManager.permissionsStatus()
         val allGranted = permissionStatus.values.all { it }
@@ -173,6 +242,12 @@ class MainActivity : FlutterActivity() {
         ))
     }
     
+    /**
+     * Configures the Flutter engine with method channels and event channels.
+     * Sets up the FlutterBridge with callbacks and initializes the MuseService.
+     * 
+     * @param flutterEngine The Flutter engine to configure
+     */
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         
@@ -402,6 +477,12 @@ class MainActivity : FlutterActivity() {
         bridge.bind()
     }
     
+    /**
+     * Initializes the Muse SDK and sets up the MuseManager.
+     * Handles permission validation and delegates SDK initialization to MuseService.
+     * 
+     * @param result The method channel result to return the initialization status
+     */
     private fun initializeMuseSDK(result: MethodChannel.Result) {
         try {
             if (isSdkInitialized) {
@@ -441,6 +522,12 @@ class MainActivity : FlutterActivity() {
         }
     }
     
+    /**
+     * Starts scanning for available Muse devices.
+     * Validates SDK initialization and delegates to MuseService for scanning operations.
+     * 
+     * @param result The method channel result to return the scan start status
+     */
     private fun startDeviceScan(result: MethodChannel.Result) {
         try {
             if (!isSdkInitialized) {
@@ -473,6 +560,12 @@ class MainActivity : FlutterActivity() {
         }
     }
     
+    /**
+     * Stops the device scanning process.
+     * Validates that scanning is active and delegates to MuseService for scan termination.
+     * 
+     * @param result The method channel result to return the scan stop status
+     */
     private fun stopDeviceScan(result: MethodChannel.Result) {
         try {
             if (!isScanning) {
@@ -500,14 +593,36 @@ class MainActivity : FlutterActivity() {
     
     // connectToDevice / disconnectFromDevice moved to MuseService
     
+    /**
+     * Starts data streaming for the specified device or all connected devices.
+     * Delegates to executeDataStreamingOperation with enable=true.
+     * 
+     * @param deviceId The device ID to start streaming for, or null for all devices
+     * @param result The method channel result to return the operation status
+     */
     private fun startDataStreaming(deviceId: String?, result: MethodChannel.Result) {
         executeDataStreamingOperation(deviceId, result, true)
     }
     
+    /**
+     * Stops data streaming for the specified device or all connected devices.
+     * Delegates to executeDataStreamingOperation with enable=false.
+     * 
+     * @param deviceId The device ID to stop streaming for, or null for all devices
+     * @param result The method channel result to return the operation status
+     */
     private fun stopDataStreaming(deviceId: String?, result: MethodChannel.Result) {
         executeDataStreamingOperation(deviceId, result, false)
     }
     
+    /**
+     * Executes data streaming operations (start/stop) for devices.
+     * Handles both single device and all-device operations with proper validation.
+     * 
+     * @param deviceId The device ID to operate on, or null for all connected devices
+     * @param result The method channel result to return the operation status
+     * @param enable true to start streaming, false to stop streaming
+     */
     private fun executeDataStreamingOperation(
         deviceId: String?,
         result: MethodChannel.Result,
@@ -549,6 +664,14 @@ class MainActivity : FlutterActivity() {
         }
     }
     
+    /**
+     * Ensures required permissions are granted before performing an operation.
+     * Returns false and sends error if permissions are missing.
+     * 
+     * @param operation The operation being performed (for error context)
+     * @param result The method channel result to send error to if permissions are missing
+     * @return true if permissions are granted, false otherwise
+     */
     private fun ensurePermissionsBeforeOperation(operation: String, result: MethodChannel.Result): Boolean {
         if (!hasRequiredPermissions()) {
             MuseLogger.w("Required permissions not granted for operation: $operation", TAG)
@@ -561,7 +684,11 @@ class MainActivity : FlutterActivity() {
     // 4B.1: Device management helper functions
     
     /**
-     * Gets an existing Muse device instance or creates a new one if it doesn't exist
+     * Gets an existing Muse device instance or creates a new one if it doesn't exist.
+     * This is a deprecated method retained temporarily during migration to MuseService.
+     * 
+     * @param deviceId The device ID to get or create
+     * @return The Muse device instance or null if not found/created
      */
     private fun getOrCreateDevice(deviceId: String): Muse? {
         return try {
@@ -575,17 +702,28 @@ class MainActivity : FlutterActivity() {
     }
     
     /**
-     * Gets an existing Muse device instance (null if not found)
+     * Gets an existing Muse device instance (null if not found).
+     * This method is deprecated during migration to MuseService.
+     * 
+     * @param deviceId The device ID to get
+     * @return Always returns null (deprecated method)
      */
     private fun getDevice(deviceId: String): Muse? = null // deprecated during migration
     
     /**
-     * Cleans up a device instance, unregisters listeners, and removes from maps
+     * Cleans up a device instance, unregisters listeners, and removes from maps.
+     * This method has been moved to MuseService during refactoring.
+     * 
+     * @param deviceId The device ID to cleanup
      */
     private fun cleanupDevice(deviceId: String) { /* moved to MuseService */ }
     
     /**
-     * Sends disconnection event for a known device
+     * Sends disconnection event for a known device.
+     * Builds device information and emits connection status event to Flutter.
+     * 
+     * @param deviceId The device ID that disconnected
+     * @param muse The Muse device instance that disconnected
      */
     private fun sendDisconnectionEvent(deviceId: String, muse: Muse) {
         try {
@@ -607,7 +745,10 @@ class MainActivity : FlutterActivity() {
     }
     
     /**
-     * Sends disconnection event for devices not in the instances map
+     * Sends disconnection event for devices not in the instances map.
+     * Creates a minimal device info map for unknown devices and emits connection status event.
+     * 
+     * @param deviceId The device ID that disconnected (unknown device)
      */
     private fun sendDisconnectionEventForUnknownDevice(deviceId: String) {
         try {
@@ -631,8 +772,11 @@ class MainActivity : FlutterActivity() {
     // 4B.2: Additional device instance pooling method
     
     /**
-     * Gets an existing device instance or creates a new one if it doesn't exist
-     * This is the enhanced version for device pooling
+     * Gets an existing device instance or creates a new one if it doesn't exist.
+     * This is the enhanced version for device pooling during migration.
+     * 
+     * @param deviceId The device ID to get or create
+     * @return The Muse device instance or null if not found/created
      */
     private fun getOrCreateDeviceInstance(deviceId: String): Muse? {
         return try {
@@ -647,7 +791,9 @@ class MainActivity : FlutterActivity() {
     // 4B.3: Device validation before operations
     
     /**
-     * Validates that a device exists and is in a valid state for operations
+     * Validates that a device exists and is in a valid state for operations.
+     * Checks device existence and connection state.
+     * 
      * @param deviceId The device ID to validate
      * @return true if device is valid, false otherwise
      */
@@ -665,7 +811,9 @@ class MainActivity : FlutterActivity() {
     }
     
     /**
-     * Validates device and returns appropriate error message if validation fails
+     * Validates device and returns appropriate error message if validation fails.
+     * Sends error to method channel result if validation fails.
+     * 
      * @param deviceId The device ID to validate
      * @param operation The operation being performed (for error context)
      * @param result The method channel result to send error to
@@ -686,11 +834,17 @@ class MainActivity : FlutterActivity() {
 
 
     /**
-     * Unregisters all listeners for a device and cleans up resources
+     * Unregisters all listeners for a device and cleans up resources.
+     * This method has been moved to MuseService during refactoring.
+     * 
      * @param deviceId The device ID to unregister listeners for
      */
     private fun unregisterDeviceListeners(deviceId: String) { /* moved to MuseService */ }
 
+    /**
+     * Called when the activity is being destroyed.
+     * Performs cleanup of MuseService and stops any active scanning.
+     */
     override fun onDestroy() {
         super.onDestroy()
         try {

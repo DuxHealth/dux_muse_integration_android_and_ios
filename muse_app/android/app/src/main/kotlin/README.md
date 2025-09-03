@@ -1,0 +1,511 @@
+# Android Native Layer Documentation
+
+This directory contains the Android native implementation that bridges the Flutter application with the Muse SDK. The Kotlin code provides a robust, production-ready interface for device discovery, connection management, signal acquisition, and real-time data streaming.
+
+## 🏗️ Architecture Overview
+
+The Android native layer follows a clean, modular architecture with clear separation of concerns:
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                    Flutter Layer                            │
+│                  (Dart/Flutter)                             │
+└─────────────────────┬───────────────────────────────────────┘
+                      │ Platform Channels
+                      ▼
+┌─────────────────────────────────────────────────────────────┐
+│                   Bridge Layer                              │
+│                 (FlutterBridge)                             │
+│  • Method Channel Handler                                   │
+│  • Event Channel Management                                 │
+│  • Callback Interface                                       │
+└─────────────────────┬───────────────────────────────────────┘
+                      │
+                      ▼
+┌─────────────────────────────────────────────────────────────┐
+│                   Service Layer                             │
+│                 (MuseService)                               │
+│  • Device Management                                        │
+│  • Connection Lifecycle                                     │
+│  • Signal Control                                           │
+│  • Data Streaming                                           │
+└─────────────────────┬───────────────────────────────────────┘
+                      │
+                      ▼
+┌─────────────────────────────────────────────────────────────┐
+│                   Muse SDK Layer                            │
+│              (libmuse-android.jar)                          │
+│  • Native Muse SDK Integration                              │
+│  • Bluetooth Communication                                  │
+│  • Device Hardware Control                                  │
+└─────────────────────────────────────────────────────────────┘
+```
+
+## 📁 Directory Structure
+
+```
+android/app/src/main/kotlin/com/example/muse_app/
+├── MainActivity.kt                    # Main Flutter activity and entry point
+├── bridge/                           # Flutter platform channel bridge
+│   ├── FlutterBridge.kt              # Main bridge implementation
+│   └── events/                       # Event system
+│       ├── AppEvent.kt               # Typed event definitions
+│       └── EventPayloadMapper.kt     # Event payload mapping
+├── config/                           # Configuration and constants
+│   ├── Constants.kt                  # Application constants
+│   ├── HsiPrecision.kt               # HSI precision configuration
+│   └── PresetsConfig.kt              # Device preset configurations
+├── muse/                             # Muse SDK integration
+│   ├── MuseService.kt                # Core Muse service implementation
+│   ├── DeviceInfoMapper.kt           # Device information mapping
+│   ├── DeviceRegistry.kt             # Device registry and management
+│   └── listeners/                    # Muse SDK listeners
+│       ├── ConnectionListenerFactory.kt  # Connection listener factory
+│       ├── DataListenerFactory.kt        # Data listener factory
+│       └── ErrorListenerFactory.kt       # Error listener factory
+├── permissions/                      # Permission management
+│   └── PermissionManager.kt          # Runtime permission handling
+└── utils/                           # Utility classes
+    ├── MainThread.kt                 # Main thread utilities
+    └── MuseLogger.kt                 # Centralized logging
+```
+
+## 🔧 Core Components
+
+### MainActivity.kt
+
+The main entry point that extends `FlutterActivity` and orchestrates the entire native layer.
+
+**Key Responsibilities:**
+- Flutter engine configuration and platform channel setup
+- Permission management and runtime permission handling
+- Muse SDK initialization and lifecycle management
+- Device scanning and connection orchestration
+- Event emission to Flutter layer
+
+**Key Features:**
+- **Permission Handling**: Automatic runtime permission requests for Bluetooth and location
+- **SDK Lifecycle**: Proper initialization and cleanup of Muse SDK resources
+- **Error Handling**: Comprehensive error handling with user-friendly messages
+- **Event Broadcasting**: Real-time event emission to Flutter via EventChannel
+
+```kotlin
+class MainActivity : FlutterActivity() {
+    private lateinit var museService: MuseService
+    private lateinit var bridge: FlutterBridge
+    private lateinit var permissionManager: PermissionManager
+    
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        // Initialize services and bind platform channels
+    }
+}
+```
+
+### FlutterBridge.kt
+
+The bridge layer that handles all communication between Flutter and the native Android layer.
+
+**Key Responsibilities:**
+- Method channel handling for Flutter-to-native communication
+- Event channel management for native-to-Flutter data streaming
+- Callback interface implementation for method channel operations
+- Event payload mapping and serialization
+
+**Key Features:**
+- **Method Channel**: Handles all Flutter method calls (initialize, scan, connect, etc.)
+- **Event Channel**: Streams real-time data to Flutter (device discovery, data packets, errors)
+- **Type Safety**: Strongly typed callback interface for all operations
+- **Error Handling**: Comprehensive error handling with proper error codes
+
+```kotlin
+class FlutterBridge(
+    private val messenger: BinaryMessenger,
+    private val permissions: PermissionManager,
+    private val callbacks: Callbacks
+) {
+    interface Callbacks {
+        fun initializeSdk(result: MethodChannel.Result)
+        fun startDeviceScan(result: MethodChannel.Result)
+        fun connectDevice(deviceId: String?, result: MethodChannel.Result)
+        // ... other callbacks
+    }
+}
+```
+
+### MuseService.kt
+
+The core service that manages all Muse SDK operations and device interactions.
+
+**Key Responsibilities:**
+- Muse SDK initialization and configuration
+- Device discovery and scanning management
+- Device connection and disconnection lifecycle
+- Signal acquisition control (EEG, PPG, fNIRS)
+- Quality measurement management
+- Preset configuration and management
+- Real-time data streaming and processing
+
+**Key Features:**
+- **Device Management**: Complete device lifecycle management with registry
+- **Signal Control**: Per-signal start/stop operations with validation
+- **Quality Monitoring**: Real-time signal quality assessment
+- **Preset Management**: Dynamic device configuration based on presets
+- **Data Streaming**: High-performance real-time data streaming
+- **Error Recovery**: Automatic error detection and recovery mechanisms
+
+```kotlin
+class MuseService(
+    private val context: Context,
+    private val emitter: EventEmitter
+) {
+    interface EventEmitter {
+        fun emit(type: String, data: Map<String, Any>)
+    }
+    
+    // Core operations
+    fun initialize(): Boolean
+    fun startScan(): Boolean
+    fun connect(deviceId: String?): Boolean
+    fun startEeg(deviceId: String?): Boolean
+    // ... other operations
+}
+```
+
+### DeviceRegistry.kt
+
+Manages device instances and provides centralized device access.
+
+**Key Responsibilities:**
+- Device instance pooling and management
+- Device state tracking and validation
+- Device information caching and retrieval
+- Device lifecycle management
+
+**Key Features:**
+- **Instance Pooling**: Efficient device instance management
+- **State Tracking**: Real-time device state monitoring
+- **Information Caching**: Cached device information for performance
+- **Lifecycle Management**: Proper device cleanup and resource management
+
+### PermissionManager.kt
+
+Handles all runtime permission requirements for the Muse SDK.
+
+**Key Responsibilities:**
+- Runtime permission checking and validation
+- Permission request handling
+- Permission status reporting to Flutter
+- Permission result processing
+
+**Key Features:**
+- **Required Permissions**: Bluetooth, location, and storage permissions
+- **Status Reporting**: Real-time permission status updates
+- **Request Handling**: Automatic permission request flow
+- **Result Processing**: Permission result validation and reporting
+
+```kotlin
+class PermissionManager(
+    private val required: Array<String>,
+    private val requestCode: Int,
+    private val checker: PermissionChecker
+) {
+    fun hasRequiredPermissions(): Boolean
+    fun requestRequiredPermissions(activity: Activity)
+    fun onRequestPermissionsResult(...): PermissionReport?
+}
+```
+
+## 🎯 Key Classes and Functions
+
+### MuseService - Core Operations
+
+#### Device Management
+```kotlin
+// Initialize Muse SDK
+fun initialize(): Boolean
+
+// Device scanning
+fun startScan(): Boolean
+fun stopScan(): Boolean
+
+// Device connection
+fun connect(deviceId: String?): Boolean
+fun disconnect(deviceId: String?): Boolean
+```
+
+#### Signal Control
+```kotlin
+// Primary signals
+fun startEeg(deviceId: String?): Boolean
+fun stopEeg(deviceId: String?): Boolean
+fun startPpg(deviceId: String?): Boolean
+fun stopPpg(deviceId: String?): Boolean
+fun startFnir(deviceId: String?): Boolean
+fun stopFnir(deviceId: String?): Boolean
+
+// Quality measurements
+fun startEegQuality(deviceId: String?): Boolean
+fun startPpgQuality(deviceId: String?): Boolean
+fun startFnirQuality(deviceId: String?): Boolean
+```
+
+#### Device Information
+```kotlin
+// Get device information
+fun getDeviceInfo(deviceId: String?): Map<String, Any>?
+fun getAllDeviceInfo(): List<Map<String, Any>>
+
+// Preset management
+fun getSupportedPresets(deviceId: String?): List<Map<String, Any>>
+fun getCurrentPreset(deviceId: String?): String?
+fun setPreset(deviceId: String?, presetName: String): Boolean
+```
+
+### FlutterBridge - Platform Communication
+
+#### Method Channel Operations
+```kotlin
+interface Callbacks {
+    // SDK operations
+    fun initializeSdk(result: MethodChannel.Result)
+    fun startDeviceScan(result: MethodChannel.Result)
+    fun stopDeviceScan(result: MethodChannel.Result)
+    
+    // Device operations
+    fun connectDevice(deviceId: String?, result: MethodChannel.Result)
+    fun disconnectDevice(deviceId: String?, result: MethodChannel.Result)
+    
+    // Signal operations
+    fun startEeg(deviceId: String?, result: MethodChannel.Result)
+    fun stopEeg(deviceId: String?, result: MethodChannel.Result)
+    // ... other signal operations
+}
+```
+
+#### Event Channel Streaming
+```kotlin
+// Event emission to Flutter
+fun emit(type: String, data: Map<String, Any>)
+fun emitEvent(event: AppEvent)
+
+// Event types
+object EventTypes {
+    const val DEVICE_DISCOVERY = "device_discovery"
+    const val CONNECTION_STATUS = "connection_status"
+    const val DATA_PACKET = "data_packet"
+    const val ERROR = "error"
+    // ... other event types
+}
+```
+
+### DeviceInfoMapper - Device Information
+
+#### Device Information Mapping
+```kotlin
+object DeviceInfoMapper {
+    fun build(muse: Muse, includeExtendedInfo: Boolean = false): Map<String, Any>
+    
+    // Device properties
+    fun getDeviceName(muse: Muse): String
+    fun getDeviceModel(muse: Muse): String
+    fun getFirmwareVersion(muse: Muse): String?
+    fun getBatteryLevel(muse: Muse): Double?
+    fun getEegChannels(muse: Muse): List<String>
+}
+```
+
+## 🔄 Data Flow
+
+### 1. Flutter to Native (Method Calls)
+
+```
+Flutter (Dart) → MethodChannel → FlutterBridge → MuseService → Muse SDK
+```
+
+**Example Flow:**
+1. Flutter calls `museController.startEeg(deviceId)`
+2. Method channel receives call in `FlutterBridge`
+3. Bridge delegates to `MuseService.startEeg()`
+4. Service calls Muse SDK to start EEG streaming
+5. Result returned through method channel to Flutter
+
+### 2. Native to Flutter (Event Streaming)
+
+```
+Muse SDK → MuseService → EventEmitter → FlutterBridge → EventChannel → Flutter (Dart)
+```
+
+**Example Flow:**
+1. Muse SDK emits EEG data packet
+2. `MuseService` receives data via listener
+3. Service processes and formats data
+4. Data emitted via `EventEmitter` to `FlutterBridge`
+5. Bridge streams data via `EventChannel` to Flutter
+6. Flutter receives data in reactive stream
+
+## 🛡️ Error Handling
+
+### Error Categories
+
+#### SDK Errors
+- **SDK_NOT_INITIALIZED**: Muse SDK not properly initialized
+- **SDK_INIT_ERROR**: Failed to initialize Muse SDK
+- **PERMISSION_DENIED**: Required permissions not granted
+
+#### Device Errors
+- **DEVICE_NOT_FOUND**: Device not found in registry
+- **DEVICE_NOT_CONNECTED**: Device not in connected state
+- **DEVICE_VALIDATION_FAILED**: Device validation failed
+- **CONNECTION_ERROR**: Device connection failed
+
+#### Signal Errors
+- **STREAMING_ERROR**: Signal streaming failed
+- **QUALITY_START_ERROR**: Quality measurement start failed
+- **QUALITY_STOP_ERROR**: Quality measurement stop failed
+
+### Error Handling Pattern
+
+```kotlin
+try {
+    val result = museService.startEeg(deviceId)
+    if (result) {
+        result.success(true)
+    } else {
+        result.error(Constants.ErrorCodes.STREAMING_ERROR, "Failed to start EEG", null)
+    }
+} catch (e: Exception) {
+    MuseLogger.e("Error starting EEG for device $deviceId", TAG, e)
+    result.error(Constants.ErrorCodes.STREAMING_ERROR, "Failed to start EEG", e.message)
+}
+```
+
+## 📊 Performance Considerations
+
+### Memory Management
+- **Device Registry**: Efficient device instance pooling
+- **Listener Management**: Proper listener registration and cleanup
+- **Data Streaming**: Optimized data processing and emission
+- **Resource Cleanup**: Proper SDK resource cleanup on app termination
+
+### Threading
+- **Main Thread**: UI operations and Flutter communication
+- **Background Threads**: Muse SDK operations and data processing
+- **Thread Safety**: Proper synchronization for shared resources
+
+### Data Processing
+- **Streaming Optimization**: Efficient real-time data processing
+- **Memory Efficiency**: Minimal memory allocation during data streaming
+- **Battery Optimization**: Efficient power management for continuous operation
+
+## 🔧 Configuration
+
+### Constants.kt
+
+Central configuration file containing all application constants:
+
+```kotlin
+object Constants {
+    // Channel names
+    object Channels {
+        const val METHOD_CHANNEL = "muse_methods"
+        const val EVENT_CHANNEL = "muse_events"
+    }
+    
+    // Error codes
+    object ErrorCodes {
+        const val SDK_NOT_INITIALIZED = "SDK_NOT_INITIALIZED"
+        const val DEVICE_NOT_FOUND = "DEVICE_NOT_FOUND"
+        const val CONNECTION_ERROR = "CONNECTION_ERROR"
+        // ... other error codes
+    }
+    
+    // Event types
+    object EventTypes {
+        const val DEVICE_DISCOVERY = "device_discovery"
+        const val CONNECTION_STATUS = "connection_status"
+        const val DATA_PACKET = "data_packet"
+        // ... other event types
+    }
+}
+```
+
+### Permissions
+
+Required permissions for Muse SDK operation:
+
+```kotlin
+object Permissions {
+    val REQUIRED = arrayOf(
+        Manifest.permission.BLUETOOTH,
+        Manifest.permission.BLUETOOTH_ADMIN,
+        Manifest.permission.ACCESS_FINE_LOCATION,
+        Manifest.permission.ACCESS_COARSE_LOCATION
+    )
+    const val REQUEST_CODE = 1001
+}
+```
+
+## 🧪 Testing
+
+### Unit Testing
+- **Service Testing**: Mock Muse SDK for service layer testing
+- **Bridge Testing**: Mock Flutter channels for bridge testing
+- **Permission Testing**: Mock permission scenarios
+
+### Integration Testing
+- **End-to-End**: Full Flutter-to-native communication testing
+- **Device Testing**: Real device connection and data streaming
+- **Error Scenarios**: Comprehensive error handling testing
+
+### Test Structure
+```
+androidTest/
+├── MuseServiceTest.kt           # Service layer tests
+├── FlutterBridgeTest.kt         # Bridge layer tests
+├── PermissionManagerTest.kt     # Permission handling tests
+└── IntegrationTest.kt           # End-to-end tests
+```
+
+## 🚀 Development Guidelines
+
+### Code Style
+- **Kotlin Style**: Follow Android Kotlin style guide
+- **Documentation**: Comprehensive KDoc documentation for all public APIs
+- **Error Handling**: Consistent error handling patterns
+- **Logging**: Structured logging with appropriate log levels
+
+### Best Practices
+- **Resource Management**: Proper cleanup of SDK resources
+- **Thread Safety**: Safe concurrent access to shared resources
+- **Performance**: Optimized data processing and memory usage
+- **Error Recovery**: Graceful error handling and recovery
+
+### Debugging
+- **Logging**: Comprehensive logging with `MuseLogger`
+- **Error Tracking**: Detailed error information and stack traces
+- **Performance Monitoring**: Memory and CPU usage monitoring
+- **Device State**: Real-time device state tracking and reporting
+
+## 📚 Related Documentation
+
+- **[Flutter Bridge Documentation](bridge/README.md)**: Detailed bridge layer documentation
+- **[Muse SDK Documentation](muse/README.md)**: Muse SDK integration guide
+- **[Permission Management](permissions/README.md)**: Permission handling guide
+- **[Configuration Guide](config/README.md)**: Configuration and constants reference
+
+## 🔄 Migration and Updates
+
+### Version Compatibility
+- **Muse SDK**: Compatible with Muse SDK 8.0.0+
+- **Android API**: Minimum API level 21 (Android 5.0)
+- **Flutter**: Compatible with Flutter 3.0.0+
+
+### Breaking Changes
+- **API Changes**: Documented in release notes
+- **Migration Guide**: Step-by-step migration instructions
+- **Backward Compatibility**: Maintained where possible
+
+---
+
+**Last Updated**: Android Native Layer Documentation v1.0.0  
+**Compatible With**: Muse SDK 8.0.0+, Flutter 3.0.0+, Android API 21+
