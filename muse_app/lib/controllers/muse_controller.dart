@@ -9,7 +9,6 @@ import '../services/muse_platform_channel.dart';
 import '../services/logging_service.dart';
 import '../services/connection_retry_manager.dart';
 import '../models/muse_device.dart';
-
 import '../models/muse_error_event.dart';
 import '../models/device_signal_state.dart';
 
@@ -72,6 +71,10 @@ class MuseController {
 
   /// Stream of retry attempts for auto-reconnect.
   Stream<ConnectionRetryAttempt> get retryAttempts$ => _retryAttemptsController.stream;
+
+  // === Public State Getters ===
+  /// Current scanning state.
+  bool get isScanning => _isScanning;
 
   // === Public Commands ===
   /// Initialize the Muse SDK.
@@ -522,6 +525,145 @@ class MuseController {
         state.isEegDerivedActive = false;
         _signalsController.add(Map.from(_deviceSignals));
       }
+    }
+  }
+
+  // === Preset Management Commands ===
+  /// Get supported presets for a specific device.
+  /// 
+  /// :param deviceId: The unique identifier of the device.
+  /// :return: List of supported preset options.
+  Future<List<PresetOption>> getSupportedPresets(String deviceId) async {
+    try {
+      _log.info('Fetching supported presets for $deviceId');
+      return await _channel.getSupportedPresets(deviceId);
+    } catch (e) {
+      _log.error('Failed to fetch supported presets for device $deviceId: $e');
+      return [];
+    }
+  }
+
+  /// Get current preset for a specific device.
+  /// 
+  /// :param deviceId: The unique identifier of the device.
+  /// :return: Current preset name, or null if not set.
+  Future<String?> getCurrentPreset(String deviceId) async {
+    try {
+      _log.info('Fetching current preset for $deviceId');
+      return await _channel.getCurrentPreset(deviceId);
+    } catch (e) {
+      _log.error('Failed to fetch current preset for device $deviceId: $e');
+      return null;
+    }
+  }
+
+  /// Set preset for a specific device.
+  /// 
+  /// :param deviceId: The unique identifier of the device.
+  /// :param presetName: The name of the preset to set.
+  /// :return: True if successful, false otherwise.
+  Future<bool> setPreset(String deviceId, String presetName) async {
+    try {
+      _log.info('Setting preset $presetName for $deviceId');
+      final success = await _channel.setPreset(deviceId, presetName);
+      
+      if (success) {
+        // Update device signal state
+        final state = _deviceSignals[deviceId];
+        if (state != null) {
+          state.currentPreset = presetName;
+          // Update signal support based on new preset
+          final preset = state.availablePresets.firstWhere(
+            (p) => p.name == presetName,
+            orElse: () => PresetOption.fromMap({}),
+          );
+          state.updateSignalSupport(preset);
+          _signalsController.add(Map.from(_deviceSignals));
+          
+          // Automatically stop unsupported signals
+          await _stopUnsupportedSignals(deviceId, preset);
+        }
+      }
+      
+      return success;
+    } catch (e) {
+      _log.error('Failed to set preset $presetName for device $deviceId: $e');
+      return false;
+    }
+  }
+
+  /// Fetch and update preset information for a device.
+  /// 
+  /// :param deviceId: The unique identifier of the device.
+  Future<void> fetchPresetInfo(String deviceId) async {
+    final state = _deviceSignals[deviceId];
+    if (state == null) return;
+    
+    try {
+      _log.info('Fetching preset info for $deviceId');
+      
+      // Fetch available presets and current preset in parallel
+      final results = await Future.wait([
+        _channel.getSupportedPresets(deviceId),
+        _channel.getCurrentPreset(deviceId),
+      ]);
+      
+      state.availablePresets = results[0] as List<PresetOption>;
+      state.currentPreset = results[1] as String?;
+      state.updateSignalSupport(state.availablePresets.firstWhere(
+        (preset) => preset.name == state.currentPreset,
+        orElse: () => PresetOption.fromMap({}),
+      ));
+      
+      _signalsController.add(Map.from(_deviceSignals));
+    } catch (e) {
+      _log.error('Failed to fetch preset info for device $deviceId: $e');
+    }
+  }
+
+  /// Check if a signal can be started for a device based on current preset.
+  /// 
+  /// :param deviceId: The unique identifier of the device.
+  /// :param signalType: The type of signal to check.
+  /// :return: True if the signal can be started, false otherwise.
+  bool canStartSignal(String deviceId, String signalType) {
+    final state = _deviceSignals[deviceId];
+    if (state == null) return false;
+    
+    return state.isSignalSupported(signalType);
+  }
+
+  // === Private Preset Helper Methods ===
+  /// Automatically stop signals that are no longer supported by the current preset.
+  /// 
+  /// :param deviceId: The unique identifier of the device.
+  /// :param newPreset: The new preset that was just applied.
+  Future<void> _stopUnsupportedSignals(String deviceId, PresetOption newPreset) async {
+    final state = _deviceSignals[deviceId];
+    if (state == null) return;
+
+    try {
+      _log.info('Checking for unsupported signals after preset change to ${newPreset.name} for device $deviceId');
+      
+      // Stop EEG if no longer supported
+      if (state.isEegActive && !newPreset.supportsEeg) {
+        _log.info('Stopping EEG for $deviceId: no longer supported by preset ${newPreset.name}');
+        await stopEeg(deviceId);
+      }
+
+      // Stop PPG if no longer supported
+      if (state.isPpgActive && !newPreset.supportsPpg) {
+        _log.info('Stopping PPG for $deviceId: no longer supported by preset ${newPreset.name}');
+        await stopPpg(deviceId);
+      }
+
+      // Stop FNIR if no longer supported
+      if (state.isFnirActive && !newPreset.supportsOptics) {
+        _log.info('Stopping FNIR for $deviceId: no longer supported by preset ${newPreset.name}');
+        await stopFnir(deviceId);
+      }
+    } catch (e) {
+      _log.error('Failed to stop unsupported signals for device $deviceId: $e');
     }
   }
 

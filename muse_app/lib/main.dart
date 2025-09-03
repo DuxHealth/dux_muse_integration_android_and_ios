@@ -73,7 +73,6 @@ class _MyHomePageState extends State<MyHomePage> {
   final LoggingService _log = LoggingService();
   late final MuseController _controller;
   bool _isInitialized = false;
-  bool _isScanning = false;
   List<MuseDevice> _devices = [];
   String _status = 'Not initialized';
   String _scanStatus = 'Ready to scan';
@@ -95,29 +94,7 @@ class _MyHomePageState extends State<MyHomePage> {
   
   /// Fetch preset information for a device
   Future<void> _fetchPresetInfo(String deviceId) async {
-    final state = _deviceSignals[deviceId];
-    if (state == null) return;
-    
-    try {
-      // Fetch available presets and current preset in parallel
-      final results = await Future.wait([
-        _museChannel.getSupportedPresets(deviceId),
-        _museChannel.getCurrentPreset(deviceId),
-      ]);
-      
-      if (mounted) {
-        setState(() {
-          state.availablePresets = results[0] as List<PresetOption>;
-          state.currentPreset = results[1] as String?;
-          state.updateSignalSupport(state.availablePresets.firstWhere(
-            (preset) => preset.name == state.currentPreset,
-            orElse: () => PresetOption.fromMap({}),
-          ));
-        });
-      }
-    } catch (e) {
-      _log.error('Failed to fetch preset info for device $deviceId: $e');
-    }
+    await _controller.fetchPresetInfo(deviceId);
   }
   
   /// Set preset for a device
@@ -133,28 +110,13 @@ class _MyHomePageState extends State<MyHomePage> {
     });
     
     try {
-      final success = await _museChannel.setPreset(deviceId, presetName);
+      final success = await _controller.setPreset(deviceId, presetName);
       
       if (mounted) {
         if (success) {
           setState(() {
-            state.currentPreset = presetName;
             state.isApplyingPreset = false;
-            state.updateSignalSupport(state.availablePresets.firstWhere(
-              (preset) => preset.name == state.currentPreset,
-              orElse: () => PresetOption.fromMap({}),
-            ));
           });
-          
-          // Automatically stop signals that are no longer supported
-          final newPreset = state.availablePresets.firstWhere(
-            (preset) => preset.name == presetName,
-            orElse: () => PresetOption.fromMap({}),
-          );
-          await _stopUnsupportedSignals(deviceId, newPreset);
-          
-          // Optionally refresh current preset from device
-          _fetchPresetInfo(deviceId);
         } else {
           // Revert on failure
           setState(() {
@@ -163,14 +125,12 @@ class _MyHomePageState extends State<MyHomePage> {
           });
           
           // Show error message
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('Failed to set preset: $presetName'),
-                backgroundColor: Colors.red,
-              ),
-            );
-          }
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Failed to set preset: $presetName'),
+              backgroundColor: Colors.red,
+            ),
+          );
         }
       }
     } catch (e) {
@@ -565,10 +525,7 @@ class _MyHomePageState extends State<MyHomePage> {
 
   /// Validate if a signal can be started for a device based on current preset
   bool _canStartSignal(String deviceId, String signalType) {
-    final state = _deviceSignals[deviceId];
-    if (state == null) return false;
-    
-    return state.isSignalSupported(signalType);
+    return _controller.canStartSignal(deviceId, signalType);
   }
 
   /// Show error message when trying to start an unsupported signal
@@ -587,77 +544,7 @@ class _MyHomePageState extends State<MyHomePage> {
     );
   }
 
-  /// Automatically stop signals that are no longer supported by the current preset
-  Future<void> _stopUnsupportedSignals(String deviceId, PresetOption newPreset) async {
-    final state = _deviceSignals[deviceId];
-    if (state == null) return;
 
-    try {
-      _log.info('Checking for unsupported signals after preset change to ${newPreset.name} for device $deviceId');
-      
-      // Stop EEG if no longer supported
-      if (state.isEegActive && !newPreset.supportsEeg) {
-        _log.info('Stopping EEG for $deviceId: no longer supported by preset ${newPreset.name}');
-        await _museChannel.stopEeg(deviceId);
-        setState(() {
-          state.isEegActive = false;
-        });
-        
-        // Show notification to user
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('EEG stopped: not supported by preset ${newPreset.name}'),
-              backgroundColor: Colors.orange[700],
-              duration: const Duration(seconds: 3),
-            ),
-          );
-        }
-      }
-
-      // Stop PPG if no longer supported
-      if (state.isPpgActive && !newPreset.supportsPpg) {
-        _log.info('Stopping PPG for $deviceId: no longer supported by preset ${newPreset.name}');
-        await _museChannel.stopPpg(deviceId);
-        setState(() {
-          state.isPpgActive = false;
-        });
-        
-        // Show notification to user
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('PPG stopped: not supported by preset ${newPreset.name}'),
-              backgroundColor: Colors.orange[700],
-              duration: const Duration(seconds: 3),
-            ),
-          );
-        }
-      }
-
-      // Stop FNIR if no longer supported
-      if (state.isFnirActive && !newPreset.supportsOptics) {
-        _log.info('Stopping FNIR for $deviceId: no longer supported by preset ${newPreset.name}');
-        await _museChannel.stopFnir(deviceId);
-        setState(() {
-          state.isFnirActive = false;
-        });
-        
-        // Show notification to user
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('FNIR stopped: not supported by preset ${newPreset.name}'),
-              backgroundColor: Colors.orange[700],
-              duration: const Duration(seconds: 3),
-            ),
-          );
-        }
-      }
-    } catch (e) {
-      _log.error('Failed to stop unsupported signals for device $deviceId: $e');
-    }
-  }
 
   @override
   void initState() {
@@ -740,7 +627,7 @@ class _MyHomePageState extends State<MyHomePage> {
     }
 
     try {
-      if (_isScanning) {
+      if (_controller.isScanning) {
         await _controller.stopScan();
       } else {
         await _controller.startScan();
@@ -771,24 +658,6 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   // --- Signal Control Methods ---
-  // Per-device helpers and transmission toggling
-  Future<bool> _ensureTxOn(String deviceId) async {
-    final state = _deviceSignals[deviceId];
-    if (state == null) return false;
-    if (state.dataTxEnabled) return true;
-    final ok = await _museChannel.startDataStream(deviceId);
-    if (ok) setState(() { state.dataTxEnabled = true; });
-    return ok;
-  }
-
-  Future<void> _maybeTxOff(String deviceId) async {
-    final state = _deviceSignals[deviceId];
-    if (state == null) return;
-    if (!state.isEegActive && !state.isPpgActive && !state.isFnirActive && state.dataTxEnabled) {
-      final ok = await _museChannel.stopDataStream(deviceId);
-      if (ok) setState(() { state.dataTxEnabled = false; });
-    }
-  }
 
   Future<void> _startEegFor(String deviceId) async {
     try {
@@ -799,30 +668,14 @@ class _MyHomePageState extends State<MyHomePage> {
         return;
       }
       
-      _log.info('Starting EEG for $deviceId');
-      if (!await _ensureTxOn(deviceId)) return;
-      final ok = await _museChannel.startEeg(deviceId);
-      if (ok) {
-        setState(() {
-          final state = _deviceSignals[deviceId];
-          if (state != null) {
-            state.isEegActive = true;
-            state.eegCount = 0;
-          }
-        });
-      }
+      await _controller.startEeg(deviceId);
     } catch (e) {
       _log.error('Failed to start EEG for device $deviceId: $e');
     }
   }
 
   Future<void> _stopEegFor(String deviceId) async {
-    _log.info('Stopping EEG for $deviceId');
-    final ok = await _museChannel.stopEeg(deviceId);
-    if (ok) {
-      setState(() { _deviceSignals[deviceId]?.isEegActive = false; });
-      await _maybeTxOff(deviceId);
-    }
+    await _controller.stopEeg(deviceId);
   }
 
   Future<void> _startPpgFor(String deviceId) async {
@@ -834,30 +687,14 @@ class _MyHomePageState extends State<MyHomePage> {
         return;
       }
       
-      _log.info('Starting PPG for $deviceId');
-      if (!await _ensureTxOn(deviceId)) return;
-      final ok = await _museChannel.startPpg(deviceId);
-      if (ok) {
-        setState(() {
-          final state = _deviceSignals[deviceId];
-          if (state != null) {
-            state.isPpgActive = true;
-            state.ppgCount = 0;
-          }
-        });
-      }
+      await _controller.startPpg(deviceId);
     } catch (e) {
       _log.error('Failed to start PPG for device $deviceId: $e');
     }
   }
 
   Future<void> _stopPpgFor(String deviceId) async {
-    _log.info('Stopping PPG for $deviceId');
-    final ok = await _museChannel.stopPpg(deviceId);
-    if (ok) {
-      setState(() { _deviceSignals[deviceId]?.isPpgActive = false; });
-      await _maybeTxOff(deviceId);
-    }
+    await _controller.stopPpg(deviceId);
   }
 
   Future<void> _startFnirFor(String deviceId) async {
@@ -869,135 +706,47 @@ class _MyHomePageState extends State<MyHomePage> {
         return;
       }
       
-      _log.info('Starting FNIR for $deviceId');
-      if (!await _ensureTxOn(deviceId)) return;
-      final ok = await _museChannel.startFnir(deviceId);
-      if (ok) {
-        setState(() {
-          final state = _deviceSignals[deviceId];
-          if (state != null) {
-            state.isFnirActive = true;
-            state.fnirCount = 0;
-          }
-        });
-      }
+      await _controller.startFnir(deviceId);
     } catch (e) {
       _log.error('Failed to start FNIR for device $deviceId: $e');
     }
   }
 
   Future<void> _stopFnirFor(String deviceId) async {
-    _log.info('Stopping FNIR for $deviceId');
-    final ok = await _museChannel.stopFnir(deviceId);
-    if (ok) {
-      setState(() { _deviceSignals[deviceId]?.isFnirActive = false; });
-      await _maybeTxOff(deviceId);
-    }
+    await _controller.stopFnir(deviceId);
   }
 
   // --- Quality measurement controls ---
   Future<void> _startEegQualityFor(String deviceId) async {
-    try {
-      _log.info('Starting EEG quality measurement for $deviceId');
-      final ok = await _museChannel.startEegQuality(deviceId);
-      if (ok) {
-        setState(() {
-          final state = _deviceSignals[deviceId];
-          if (state != null) {
-            state.isEegQualityActive = true;
-            state.eegQualityCount = 0;
-          }
-        });
-      }
-    } catch (e) {
-      _log.error('Failed to start EEG quality measurement for device $deviceId: $e');
-    }
+    await _controller.startEegQuality(deviceId);
   }
 
   Future<void> _stopEegQualityFor(String deviceId) async {
-    _log.info('Stopping EEG quality measurement for $deviceId');
-    final ok = await _museChannel.stopEegQuality(deviceId);
-    if (ok) {
-      setState(() { _deviceSignals[deviceId]?.isEegQualityActive = false; });
-    }
+    await _controller.stopEegQuality(deviceId);
   }
 
   Future<void> _startPpgQualityFor(String deviceId) async {
-    try {
-      _log.info('Starting PPG quality measurement for $deviceId');
-      final ok = await _museChannel.startPpgQuality(deviceId);
-      if (ok) {
-        setState(() {
-          final state = _deviceSignals[deviceId];
-          if (state != null) {
-            state.isPpgQualityActive = true;
-            state.ppgQualityCount = 0;
-          }
-        });
-      }
-    } catch (e) {
-      _log.error('Failed to start PPG quality measurement for device $deviceId: $e');
-    }
+    await _controller.startPpgQuality(deviceId);
   }
 
   Future<void> _stopPpgQualityFor(String deviceId) async {
-    _log.info('Stopping PPG quality measurement for $deviceId');
-    final ok = await _museChannel.stopPpgQuality(deviceId);
-    if (ok) {
-      setState(() { _deviceSignals[deviceId]?.isPpgQualityActive = false; });
-    }
+    await _controller.stopPpgQuality(deviceId);
   }
 
   Future<void> _startFnirQualityFor(String deviceId) async {
-    try {
-      _log.info('Starting fNIRS quality measurement for $deviceId');
-      final ok = await _museChannel.startFnirQuality(deviceId);
-      if (ok) {
-        setState(() {
-          final state = _deviceSignals[deviceId];
-          if (state != null) {
-            state.isFnirQualityActive = true;
-            // Note: fNIRS quality is backed by artifacts, so we don't reset artifactsCount
-          }
-        });
-      }
-    } catch (e) {
-      _log.error('Failed to start fNIRS quality measurement for device $deviceId: $e');
-    }
+    await _controller.startFnirQuality(deviceId);
   }
 
   Future<void> _stopFnirQualityFor(String deviceId) async {
-    _log.info('Stopping fNIRS quality measurement for $deviceId');
-    final ok = await _museChannel.stopFnirQuality(deviceId);
-    if (ok) {
-      setState(() { _deviceSignals[deviceId]?.isFnirQualityActive = false; });
-    }
+    await _controller.stopFnirQuality(deviceId);
   }
 
   Future<void> _startArtifactsFor(String deviceId) async {
-    try {
-      _log.info('Starting artifacts detection for $deviceId');
-      final ok = await _museChannel.startArtifacts(deviceId);
-      if (ok) {
-        setState(() {
-          final state = _deviceSignals[deviceId];
-          if (state != null) {
-            state.isArtifactsActive = true;
-            state.artifactsCount = 0;
-          }
-        });
-      }
-    } catch (e) {
-      _log.error('Failed to start artifacts detection for device $deviceId: $e');
-    }
+    await _controller.startArtifacts(deviceId);
   }
 
   Future<void> _stopArtifactsFor(String deviceId) async {
-    _log.info('Stopping artifacts detection for $deviceId');
-    final ok = await _museChannel.stopArtifacts(deviceId);
-    if (ok) {
-      setState(() { _deviceSignals[deviceId]?.isArtifactsActive = false; });
-    }
+    await _controller.stopArtifacts(deviceId);
   }
 
   // --- New EEG-Derived Data Control Methods ---
@@ -1050,25 +799,12 @@ class _MyHomePageState extends State<MyHomePage> {
 
   /// Start other EEG-derived measurements for a specific device
   Future<void> _startEegDerivedFor(String deviceId) async {
-    try {
-      _log.info('Starting EEG-derived measurements for $deviceId');
-      final ok = await _museChannel.startEegDerived(deviceId);
-      if (ok) {
-        setState(() { _deviceSignals[deviceId]?.isEegDerivedActive = true; });
-        _log.info('Started EEG-derived measurements for device $deviceId');
-      }
-    } catch (e) {
-      _log.error('Failed to start EEG-derived measurements for device $deviceId: $e');
-    }
+    await _controller.startEegDerived(deviceId);
   }
 
   /// Stop other EEG-derived measurements for a specific device
   Future<void> _stopEegDerivedFor(String deviceId) async {
-    _log.info('Stopping EEG-derived measurements for $deviceId');
-    final ok = await _museChannel.stopEegDerived(deviceId);
-    if (ok) {
-      setState(() { _deviceSignals[deviceId]?.isEegDerivedActive = false; });
-    }
+    await _controller.stopEegDerived(deviceId);
   }
   
   
@@ -1214,10 +950,10 @@ class _MyHomePageState extends State<MyHomePage> {
                 Expanded(
                   child: ElevatedButton.icon(
                     onPressed: _isInitialized ? _toggleScan : null,
-                    icon: Icon(_isScanning ? Icons.stop : Icons.search),
-                    label: Text(_isScanning ? 'Stop Scan' : 'Start Scan'),
+                    icon: Icon(_controller.isScanning ? Icons.stop : Icons.search),
+                    label: Text(_controller.isScanning ? 'Stop Scan' : 'Start Scan'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: _isScanning ? Colors.red : Colors.blue,
+                      backgroundColor: _controller.isScanning ? Colors.red : Colors.blue,
                       foregroundColor: Colors.white,
                     ),
                   ),

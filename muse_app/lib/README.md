@@ -52,9 +52,11 @@ lib/
   - **MuseController**: Main facade for Muse SDK operations, providing reactive streams and commands
   - **Public API**: `initialize()`, `startScan()`, `stopScan()`, `connect()`, `disconnect()`
   - **Signal Control**: `startEeg()`, `stopEeg()`, `startPpg()`, `stopPpg()`, etc.
+  - **Preset Management**: `getSupportedPresets()`, `getCurrentPreset()`, `setPreset()`, `fetchPresetInfo()`
+  - **Signal Validation**: `canStartSignal()` for preset-based signal support checking
   - **Reactive Streams**: `devices$`, `status$`, `errorMessage$`, `signals$`, `retryAttempts$`
   - **Event Orchestration**: Handles platform events, auto-reconnect, error recovery, and state management
-  - **Integration**: `main.dart` now uses `MuseController` for discovery/connection operations
+  - **Integration**: `main.dart` now uses `MuseController` for all operations (discovery, connection, signals, presets)
 
 ### `services/`
 - **Purpose**: Business logic, external API integrations, and utility services
