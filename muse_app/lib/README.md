@@ -43,9 +43,15 @@ lib/
   - **UI State Management**: Device list, status messages, error display, expansion state
   - **Widget Building**: All UI component construction and layout
   - **User Interactions**: Button presses, form submissions, UI toggles
-  - **Controller Integration**: Simple method calls to `MuseController` for all operations
+  - **Controller Integration**: Simple method calls to `MuseController.createDefault()` for all operations
   - **Presentation Logic**: Showing/hiding components, loading states, UI feedback
-- **What's NOT in main.dart**: No direct channel usage, no error handling logic, no business logic, no logging calls
+  - **Stream Subscriptions**: Subscribes to `devices$`, `status$`, `errorMessage$`, `signals$`, `scanStatus$`
+  - **UI-Only Responsibilities**: 
+    - Display scan status from `scanStatus$` stream (no retry business logic)
+    - Show preset application state from `signals$` stream (no preset lifecycle management)
+    - Display error messages via SnackBar (no error handling logic)
+    - Toggle UI elements based on controller state (no state mutation)
+- **What's NOT in main.dart**: No direct channel usage, no error handling logic, no business logic, no logging calls, no retry management, no preset lifecycle management
 - **Status**: Clean presentation layer that delegates all operations to `MuseController`
 
 ### `models/`
@@ -64,17 +70,20 @@ lib/
 - **Architecture**: Central facade pattern - single entry point for all Muse SDK operations
 - **Contents**: 
   - **MuseController**: Main facade for Muse SDK operations, providing reactive streams and commands
+  - **Factory Constructor**: `MuseController.createDefault()` for easy initialization with default dependencies
   - **Core Operations**: `initialize()`, `startScan()`, `stopScan()`, `connect()`, `disconnect()`
   - **Signal Control**: `startEeg()`, `stopEeg()`, `startPpg()`, `stopPpg()`, `startFnir()`, `stopFnir()`
   - **Quality Measurements**: `startEegQuality()`, `stopEegQuality()`, `startPpgQuality()`, `stopPpgQuality()`, `startFnirQuality()`, `stopFnirQuality()`
   - **Artifacts & EEG-Derived**: `startArtifacts()`, `stopArtifacts()`, `startHsiPrecision()`, `startBandPowers()`, `startEegDerived()`
   - **Preset Management**: `getSupportedPresets()`, `getCurrentPreset()`, `setPreset()`, `fetchPresetInfo()`
+  - **Preset Lifecycle**: `setPreset()` manages `isApplyingPreset` state and automatically stops unsupported signals
   - **Signal Validation**: `canStartSignal()`, `getUnsupportedSignalError()` for preset-based signal support checking
-  - **Reactive Streams**: `devices$`, `status$`, `errorMessage$`, `signals$`, `retryAttempts$`
+  - **Reactive Streams**: `devices$`, `status$`, `errorMessage$`, `signals$`, `retryAttempts$`, `scanStatus$`
+  - **UI-Ready Streams**: `scanStatus$` provides pre-formatted scan status messages for UI display
   - **Retry Management**: `getScanRetryStatus()`, `getDeviceRetryStats()`, `getAllRetryStats()` for retry status information
   - **Error Handling**: Comprehensive error processing, user-friendly messages, and recovery suggestions
   - **Event Orchestration**: Handles platform events, auto-reconnect, error recovery, and state management
-  - **Integration**: `main.dart` uses `MuseController` for all operations (discovery, connection, signals, presets, retry)
+  - **Integration**: `main.dart` uses `MuseController.createDefault()` for all operations (discovery, connection, signals, presets, retry)
   - **Complete Separation**: All business logic centralized in controller, UI only handles presentation
   - **Retry Integration**: Uses `ConnectionRetryManager` for sophisticated auto-reconnect with exponential backoff
 
@@ -147,6 +156,9 @@ Future<void> disconnect(String deviceId)
 
 // State Getters
 bool get isScanning
+
+// Factory Constructor
+factory MuseController.createDefault()  // Creates controller with default dependencies
 ```
 
 #### Signal Control
@@ -182,7 +194,7 @@ Future<void> stopEegDerived(String deviceId)
 ```dart
 Future<List<PresetOption>> getSupportedPresets(String deviceId)
 Future<String?> getCurrentPreset(String deviceId)
-Future<bool> setPreset(String deviceId, String presetName)
+Future<bool> setPreset(String deviceId, String presetName)  // Manages isApplyingPreset lifecycle
 Future<void> fetchPresetInfo(String deviceId)
 bool canStartSignal(String deviceId, String signalType)
 String? getUnsupportedSignalError(String deviceId, String signalType)
@@ -195,6 +207,7 @@ Stream<String> get status$                      // Status messages
 Stream<String?> get errorMessage$               // Error notifications
 Stream<Map<String, DeviceSignalState>> get signals$  // Signal state updates
 Stream<ConnectionRetryAttempt> get retryAttempts$    // Retry attempt notifications
+Stream<String> get scanStatus$                  // UI-ready scan status messages
 ```
 
 #### Retry Management
@@ -207,19 +220,24 @@ Map<String, dynamic> getAllRetryStats()
 ### Usage Example
 
 ```dart
-// Initialize controller
-final controller = MuseController(
-  channel: MusePlatformChannel(),
-  log: LoggingService(),
-);
+// Initialize controller with default dependencies (recommended for UI)
+final controller = MuseController.createDefault();
 
 // Subscribe to reactive streams
 controller.devices$.listen((devices) {
   // Update UI with discovered devices
 });
 
+controller.scanStatus$.listen((scanStatus) {
+  // Update UI with scan status: "Ready to scan", "Retrying scan... (1/3)", etc.
+});
+
 controller.errorMessage$.listen((error) {
   // Display error messages to user
+});
+
+controller.signals$.listen((signals) {
+  // Update UI with signal states including isApplyingPreset
 });
 
 // Perform operations
@@ -227,6 +245,9 @@ await controller.initialize();
 await controller.startScan();
 await controller.connect('AA:BB:CC:DD:EE:FF');
 await controller.startEeg('AA:BB:CC:DD:EE:FF');
+
+// Set preset (controller manages isApplyingPreset lifecycle)
+await controller.setPreset('AA:BB:CC:DD:EE:FF', 'Preset Name');
 
 // Clean up
 await controller.dispose();
@@ -571,12 +592,15 @@ if (deviceInfo != null) {
 
 ## Last Updated
 
-- **Date**: Step 8 Complete - Clean Architecture Implementation
-- **Version**: 8.0.0
+- **Date**: Step 7 Complete - Documentation Update
+- **Version**: 8.1.0
 - **Status**: Complete clean architecture with controller facade and pure presentation layer
 - **Architecture Changes**: 
   - ✅ **Clean Architecture**: Complete separation of presentation, controller, and service layers
   - ✅ **Controller Facade**: `MuseController` as single entry point for all Muse SDK operations
+  - ✅ **Factory Constructor**: `MuseController.createDefault()` for easy UI initialization
+  - ✅ **UI-Ready Streams**: `scanStatus$` provides pre-formatted scan status messages
+  - ✅ **Preset Lifecycle Management**: Controller owns `isApplyingPreset` state and signal resets
   - ✅ **Pure Presentation Layer**: `main.dart` contains only UI logic and user interactions
   - ✅ **Reactive API**: Stream-based reactive programming with comprehensive error handling
   - ✅ **Service Layer**: Specialized services for logging, retry management, and platform communication
