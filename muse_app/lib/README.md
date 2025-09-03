@@ -69,7 +69,7 @@ lib/
 - **Purpose**: Application controllers and facades that orchestrate business logic
 - **Architecture**: Central facade pattern - single entry point for all Muse SDK operations
 - **Contents**: 
-  - **MuseController**: Main facade for Muse SDK operations, providing reactive streams and commands
+  - **MuseController**: High-level UI-friendly controller that wraps MusePlatformChannel
   - **Factory Constructor**: `MuseController.createDefault()` for easy initialization with default dependencies
   - **Core Operations**: `initialize()`, `startScan()`, `stopScan()`, `connect()`, `disconnect()`
   - **Signal Control**: `startEeg()`, `stopEeg()`, `startPpg()`, `stopPpg()`, `startFnir()`, `stopFnir()`
@@ -91,7 +91,7 @@ lib/
 - **Purpose**: Business logic, external API integrations, and utility services
 - **Architecture**: Service layer providing specialized functionality to the controller
 - **Contents**: 
-  - **MusePlatformChannel**: Complete platform channel service for native Muse SDK communication
+  - **MusePlatformChannel**: Low-level platform channel service for direct native Muse SDK communication
     - **MethodChannel**: All Muse SDK commands (initializeSDK, scanDevices, connectDevice, etc.)
     - **EventChannel**: Real-time data streaming (device discovery, connection status, EEG/PPG/FNIR data, errors)
   - **LoggingService**: Centralized logging service for consistent debug output across the app
@@ -102,6 +102,65 @@ lib/
   - **OpticsQuality**: Optics quality measurement service
 
 ## Architecture Overview
+
+### MusePlatformChannel vs MuseController: Key Differences
+
+The application uses two distinct classes for different purposes in the architecture:
+
+#### **MusePlatformChannel** - Low-Level Platform Bridge
+- **Purpose**: Direct interface to native platform code (Android/iOS)
+- **Architecture**: Singleton that manages Flutter platform channels
+- **Responsibilities**:
+  - Raw communication with native Muse SDK
+  - Device discovery and connection management
+  - Signal control (start/stop EEG, PPG, fNIR)
+  - Quality measurement controls
+  - Preset management
+  - Real-time data streaming from native side
+  - Error handling and validation
+- **Usage**: Used internally by MuseController; not recommended for direct UI usage
+
+#### **MuseController** - High-Level Application Facade
+- **Purpose**: UI-friendly controller that manages application state
+- **Architecture**: Regular class that wraps MusePlatformChannel
+- **Responsibilities**:
+  - State management for UI components
+  - Reactive streams for UI updates
+  - Business logic and error handling
+  - Auto-reconnection management
+  - Device signal state tracking
+  - Preset validation and signal compatibility
+  - User-friendly error messages
+- **Usage**: Recommended for all UI components and application logic
+
+#### **When to Use Which**:
+
+**Use MusePlatformChannel when:**
+- Building lower-level services
+- Need direct access to raw data streams
+- Implementing custom business logic
+- Working with platform-specific features
+
+**Use MuseController when:**
+- Building UI components
+- Need reactive state management
+- Want automatic error handling and recovery
+- Need device state tracking
+- Building application features
+
+#### **Example Usage Patterns**:
+
+```dart
+// Direct platform usage (not recommended for UI)
+final channel = MusePlatformChannel();
+await channel.connectDevice(deviceId);
+channel.eegStream.listen((data) => processRawData(data));
+
+// Controller usage (recommended for UI)
+final controller = MuseController.createDefault();
+await controller.connect(deviceId);
+controller.signals$.listen((states) => updateUI(states));
+```
 
 ### Clean Architecture Pattern
 
@@ -125,8 +184,9 @@ The application follows a clean architecture pattern with clear separation of co
 │  • Business Logic Orchestration                             │
 │  • Error Handling & Recovery                                │
 │  • State Management                                         │
-│  • Reactive Streams                                         │
+│  • Reactive Streams (UI-ready)                              │
 │  • Event Processing                                         │
+│  • Auto-reconnection & Retry                                │
 └─────────────────────┬───────────────────────────────────────┘
                       │
                       │ Service Calls
@@ -136,9 +196,64 @@ The application follows a clean architecture pattern with clear separation of co
 │              (MusePlatformChannel, etc.)                    │
 │  • Platform Channel Communication                           │
 │  • Native SDK Integration                                   │
-│  • Data Processing                                          │
+│  • Raw Data Processing                                      │
 │  • Utility Services                                         │
+└─────────────────────┬───────────────────────────────────────┘
+                      │
+                      │ Platform Channels
+                      ▼
+┌─────────────────────────────────────────────────────────────┐
+│                   Native Layer                              │
+│              (Android/iOS Muse SDK)                         │
+│  • Native Muse SDK Integration                              │
+│  • Bluetooth Communication                                  │
+│  • Device Hardware Control                                  │
 └─────────────────────────────────────────────────────────────┘
+```
+
+### API Usage Guidelines
+
+#### **For UI Development: Use MuseController**
+The `MuseController` provides a clean, reactive API optimized for UI development:
+
+```dart
+// ✅ RECOMMENDED: Use MuseController for UI
+final controller = MuseController.createDefault();
+
+// Reactive streams for UI updates
+controller.devices$.listen((devices) => updateDeviceList(devices));
+controller.signals$.listen((signals) => updateSignalStates(signals));
+controller.errorMessage$.listen((error) => showErrorSnackBar(error));
+
+// Business logic with validation
+await controller.connect(deviceId);
+await controller.startEeg(deviceId);
+```
+
+#### **For Service Development: Use MusePlatformChannel**
+The `MusePlatformChannel` provides direct platform access for custom services:
+
+```dart
+// ✅ FOR SERVICES: Use MusePlatformChannel for custom logic
+final channel = MusePlatformChannel();
+
+// Direct platform communication
+await channel.connectDevice(deviceId);
+await channel.startEeg(deviceId);
+
+// Raw data streams
+channel.eegStream.listen((rawData) => processRawEEG(rawData));
+```
+
+#### **Architecture Relationship**
+```
+UI Layer (main.dart)
+    ↓ uses
+MuseController (High-Level)
+    ↓ uses  
+MusePlatformChannel (Low-Level)
+    ↓ uses
+Native Muse SDK
 ```
 
 ### Public API (MuseController)

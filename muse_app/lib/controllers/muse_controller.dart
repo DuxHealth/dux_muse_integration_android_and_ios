@@ -24,11 +24,32 @@ import '../models/muse_device.dart';
 import '../models/muse_error_event.dart';
 import '../models/device_signal_state.dart';
 
-/// Main controller for Muse SDK operations.
+/// High-level UI-friendly controller for Muse SDK operations.
 /// 
-/// This controller serves as the facade between the UI layer and the platform channel.
-/// It manages device discovery, connection, signal control, and provides reactive streams
-/// for UI state updates.
+/// This controller serves as the primary facade between the UI layer and the MusePlatformChannel.
+/// Unlike MusePlatformChannel (which provides low-level platform communication), this controller
+/// adds state management, business logic, error handling, and reactive streams optimized for UI usage.
+/// 
+/// ## Key Differences from MusePlatformChannel:
+/// 
+/// **MusePlatformChannel (Low-Level)**:
+/// - Direct platform channel communication
+/// - Raw data streams from native side
+/// - Technical error messages
+/// - Stateless operations
+/// 
+/// **MuseController (High-Level)**:
+/// - Stateful application management
+/// - UI-ready reactive streams
+/// - User-friendly error messages with recovery suggestions
+/// - Business logic and validation
+/// - Auto-reconnection and retry management
+/// - Device signal state tracking
+/// 
+/// ## Usage Recommendation:
+/// 
+/// Use MuseController for all UI components and application features. Only use MusePlatformChannel
+/// directly when building lower-level services or implementing custom business logic.
 class MuseController {
   /// Creates a new Muse controller with the specified dependencies.
   /// 

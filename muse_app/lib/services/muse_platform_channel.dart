@@ -65,6 +65,100 @@ class PresetOption {
   }
 }
 
+/// Low-level platform channel service for direct Muse EEG device communication.
+/// 
+/// This singleton class serves as the direct interface between Flutter and native platform
+/// code (Android/iOS) for all Muse SDK operations. It provides raw platform channel communication
+/// without state management or business logic.
+/// 
+/// ## Key Differences from MuseController:
+/// 
+/// **MusePlatformChannel (Low-Level)**:
+/// - Direct platform channel communication
+/// - Raw data streams from native side
+/// - Technical error messages
+/// - Stateless operations
+/// - Used internally by MuseController
+/// 
+/// **MuseController (High-Level)**:
+/// - Stateful application management
+/// - UI-ready reactive streams
+/// - User-friendly error messages with recovery suggestions
+/// - Business logic and validation
+/// - Auto-reconnection and retry management
+/// - Device signal state tracking
+/// 
+/// ## Usage Recommendation:
+/// 
+/// Use MuseController for UI components and application features. Only use MusePlatformChannel
+/// directly when building lower-level services or implementing custom business logic.
+/// 
+/// ## Key Responsibilities:
+/// 
+/// **Device Management:**
+/// - SDK initialization and permission handling
+/// - Device discovery and scanning
+/// - Connection establishment and teardown
+/// - Device information retrieval
+/// 
+/// **Signal Control:**
+/// - EEG, PPG, and fNIR signal acquisition start/stop
+/// - Quality measurement controls (electrode contact, signal quality)
+/// - Artifacts detection (blink, jaw clench, headband fit)
+/// - EEG-derived data controls (band powers, HSI precision)
+/// 
+/// **Configuration:**
+/// - Preset management and device configuration
+/// - Device ID validation and error handling
+/// - Auto-reconnection with configurable retry policies
+/// 
+/// **Data Streaming:**
+/// - Real-time data streams for all signal types
+/// - Per-device filtered streams
+/// - Quality assessment streams
+/// - Error event streams with standardized error handling
+/// 
+/// **Advanced Features:**
+/// - Derived optics quality metrics based on signal analysis
+/// - Connection health monitoring
+/// - Comprehensive logging and error reporting
+/// 
+/// ## Usage Pattern:
+/// 
+/// ```dart
+/// final muse = MusePlatformChannel();
+/// 
+/// // Initialize and discover devices
+/// await muse.initializeSDK();
+/// final devices = await muse.scanDevices();
+/// 
+/// // Connect and start data streams
+/// await muse.connectDevice(deviceId);
+/// await muse.startEeg(deviceId);
+/// 
+/// // Listen to real-time data
+/// muse.eegStream.listen((data) => processEegData(data));
+/// muse.eegQualityStream.listen((quality) => updateQualityUI(quality));
+/// ```
+/// 
+/// ## Stream Architecture:
+/// 
+/// The class provides a unified event stream (`eventsStream`) that filters into specialized
+/// streams for different data types. All streams are broadcast streams that can be safely
+/// listened to by multiple subscribers without creating additional native subscriptions.
+/// 
+/// ## Error Handling:
+/// 
+/// All platform method calls include comprehensive error handling with logging. Device ID
+/// validation is performed on the Flutter side before making native calls. Error events
+/// are standardized into `MuseErrorEvent` objects for consistent error handling across
+/// the application.
+/// 
+/// ## Thread Safety:
+/// 
+/// This class is implemented as a singleton and is designed to be thread-safe for typical
+/// Flutter usage patterns. All platform channel operations are asynchronous and return
+/// Futures that can be safely awaited from any isolate.
 class MusePlatformChannel {
   // Channel names - must match native side
   static const MethodChannel _methodChannel = MethodChannel('muse_methods');
