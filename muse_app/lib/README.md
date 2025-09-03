@@ -17,7 +17,8 @@ lib/
 │   ├── device_info.dart        # Comprehensive device information
 │   ├── device_signal_state.dart # Device signal state and capabilities
 │   ├── muse_error_event.dart   # Error event model
-│   └── muse_status.dart        # Connection status management
+│   ├── muse_status.dart        # Connection status management
+│   └── preset_option.dart      # Preset configuration model
 ├── controllers/                 # Application controllers and facades
 │   └── muse_controller.dart     # Main controller facade for all Muse SDK operations
 ├── services/                    # Business logic and external service integrations
@@ -63,6 +64,7 @@ lib/
   - **DeviceSignalState**: Device signal state and capabilities tracking (active signals, packet counts, preset support)
   - **MuseErrorEvent**: Error event model for typed error handling and recovery
   - **MuseStatus**: Connection state management with device information and error handling
+  - **PresetOption**: Preset configuration model with signal capability information
   - All models include comprehensive serialization methods (`fromMap`, `toMap`)
 
 ### `controllers/`

@@ -13,6 +13,7 @@ import 'dart:async';
 import 'controllers/muse_controller.dart';
 import 'models/muse_device.dart';
 import 'models/device_signal_state.dart';
+import 'models/preset_option.dart';
 import 'services/muse_platform_channel.dart';
 
 // Removed: direct EventChannel usage here; handled inside MusePlatformChannel

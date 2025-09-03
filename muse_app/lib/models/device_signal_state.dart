@@ -11,7 +11,7 @@
 library;
 
 import 'dart:async';
-import '../services/muse_platform_channel.dart';
+import 'preset_option.dart';
 
 /// Represents the signal state and capabilities for a specific Muse device.
 /// 

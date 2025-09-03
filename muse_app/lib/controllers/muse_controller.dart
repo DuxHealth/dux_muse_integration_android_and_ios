@@ -18,6 +18,7 @@ library;
 
 import 'dart:async';
 import '../services/muse_platform_channel.dart';
+import '../models/preset_option.dart';
 import '../services/logging_service.dart';
 import '../services/connection_retry_manager.dart';
 import '../models/muse_device.dart';
