@@ -90,6 +90,8 @@ object DataListenerFactory {
                         MuseDataPacketType.NOTCH_FILTERED_EEG -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
                         MuseDataPacketType.VARIANCE_EEG -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
                         MuseDataPacketType.VARIANCE_NOTCH_FILTERED_EEG -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
+                        // QUANTIZATION
+                        MuseDataPacketType.QUANTIZATION -> wrapEegPayload(packet, buildEegChannels(packet, includeAux = false))
                         else -> emptyMap()
                     }
                     onData(deviceId, type, payload)
