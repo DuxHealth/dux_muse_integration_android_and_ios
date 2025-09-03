@@ -155,6 +155,98 @@ void main() {
         // Then
         expect(result, isTrue);
       });
+
+      test('startQuantization method exists and is callable', () async {
+        // Given
+        const deviceId = 'test_device';
+        
+        // Mock the MethodChannel
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('muse_methods'),
+          (MethodCall methodCall) async {
+            expect(methodCall.method, equals('startQuantization'));
+            expect(methodCall.arguments, equals({'deviceId': deviceId}));
+            return true;
+          },
+        );
+
+        // Create platform channel instance
+        final platformChannel = MusePlatformChannel();
+        
+        // When
+        final result = await platformChannel.startQuantization(deviceId);
+
+        // Then
+        expect(result, isTrue);
+      });
+
+      test('stopQuantization method exists and is callable', () async {
+        // Given
+        const deviceId = 'test_device';
+        
+        // Mock the MethodChannel
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('muse_methods'),
+          (MethodCall methodCall) async {
+            expect(methodCall.method, equals('stopQuantization'));
+            expect(methodCall.arguments, equals({'deviceId': deviceId}));
+            return true;
+          },
+        );
+
+        // Create platform channel instance
+        final platformChannel = MusePlatformChannel();
+        
+        // When
+        final result = await platformChannel.stopQuantization(deviceId);
+
+        // Then
+        expect(result, isTrue);
+      });
+
+      test('startQuantization method works without deviceId', () async {
+        // Given
+        // Mock the MethodChannel
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('muse_methods'),
+          (MethodCall methodCall) async {
+            expect(methodCall.method, equals('startQuantization'));
+            expect(methodCall.arguments, isNull);
+            return true;
+          },
+        );
+
+        // Create platform channel instance
+        final platformChannel = MusePlatformChannel();
+        
+        // When
+        final result = await platformChannel.startQuantization();
+
+        // Then
+        expect(result, isTrue);
+      });
+
+      test('stopQuantization method works without deviceId', () async {
+        // Given
+        // Mock the MethodChannel
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('muse_methods'),
+          (MethodCall methodCall) async {
+            expect(methodCall.method, equals('stopQuantization'));
+            expect(methodCall.arguments, isNull);
+            return true;
+          },
+        );
+
+        // Create platform channel instance
+        final platformChannel = MusePlatformChannel();
+        
+        // When
+        final result = await platformChannel.stopQuantization();
+
+        // Then
+        expect(result, isTrue);
+      });
     });
 
     group('Quality Stream Properties', () {
@@ -168,6 +260,7 @@ void main() {
         expect(platformChannel.heartQualityStream, isNotNull);
         expect(platformChannel.artifactsStream, isNotNull);
         expect(platformChannel.fnirQualityStream, isNotNull);
+        expect(platformChannel.quantizationStream, isNotNull);
       });
 
       test('per-device quality stream methods exist', () {
@@ -180,6 +273,7 @@ void main() {
         expect(platformChannel.heartQualityStreamFor, isNotNull);
         expect(platformChannel.artifactsStreamFor, isNotNull);
         expect(platformChannel.fnirQualityStreamFor, isNotNull);
+        expect(platformChannel.quantizationStreamFor, isNotNull);
       });
 
       test('fnirQualityStream and artifactsStream are accessible', () {
@@ -191,6 +285,26 @@ void main() {
         expect(platformChannel.fnirQualityStream, isNotNull);
       });
 
+      test('quantizationStream is accessible and returns correct type', () {
+        // Create platform channel instance
+        final platformChannel = MusePlatformChannel();
+        
+        // Test that the quantization stream is accessible
+        expect(platformChannel.quantizationStream, isNotNull);
+        expect(platformChannel.quantizationStream, isA<Stream<Map<String, dynamic>>>());
+      });
+
+      test('quantizationStreamFor method works with deviceId', () {
+        // Create platform channel instance
+        final platformChannel = MusePlatformChannel();
+        
+        // Test that the per-device quantization stream method works
+        const deviceId = 'test_device';
+        final stream = platformChannel.quantizationStreamFor(deviceId);
+        
+        expect(stream, isNotNull);
+        expect(stream, isA<Stream<Map<String, dynamic>>>());
+      });
 
     });
 
