@@ -1,6 +1,18 @@
 /// Provides a platform-specific interface for interacting with Muse EEG devices.
-/// Uses Flutter's platform channels to communicate with native code for device discovery, connection, data streaming, and error handling.
-/// Implements MethodChannel for commands and EventChannel for real-time data streaming.
+/// 
+/// This service implements the bridge between Flutter and native platform code (Android/iOS)
+/// for all Muse SDK operations. It uses Flutter's platform channels to communicate with
+/// native implementations, providing a unified interface for device discovery, connection
+/// management, signal acquisition, and real-time data streaming.
+/// 
+/// Key features:
+/// - Device discovery and connection management
+/// - Signal acquisition control (EEG, PPG, fNIR)
+/// - Quality measurement and artifacts detection
+/// - Preset configuration and management
+/// - Real-time data streaming via EventChannels
+/// - Error handling and validation
+/// - Auto-reconnection support
 library;
 import 'package:flutter/services.dart';
 import '../models/muse_device.dart';
@@ -13,6 +25,11 @@ import '../services/connection_retry_manager.dart';
 import 'optics_quality.dart';
 
 /// Information about a Muse preset including its signal capabilities.
+/// 
+/// This class represents a preset configuration for a Muse device, which determines
+/// which signals are available for acquisition. Different presets support different
+/// combinations of EEG, PPG, optics, and thermistor signals based on the device
+/// model and firmware capabilities.
 class PresetOption {
   final String name;
   final String description;

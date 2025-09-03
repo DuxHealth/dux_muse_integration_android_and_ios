@@ -1,7 +1,19 @@
 /// Controller facade for Muse SDK operations.
 /// 
-/// Provides a single entry point for UI components to interact with the Muse SDK.
-/// Handles event routing, state management, and orchestrates platform channel operations.
+/// This module provides a high-level entry point to the dart API to the native code.
+/// UI modules should use this facade to interact with the native code.
+/// It implements the facade design pattern (https://en.wikipedia.org/wiki/Facade_pattern) 
+/// to simplify complex SDK operations and provides reactive streams for real-time UI updates. 
+/// The controller manages device discovery, connection lifecycle, signal acquisition, 
+/// and error handling with automatic retry mechanisms.
+/// 
+/// Key responsibilities:
+/// - Device discovery and connection management
+/// - Signal acquisition control (EEG, PPG, fNIR)
+/// - Quality measurement and artifacts detection
+/// - Preset configuration and signal support validation
+/// - Error handling and automatic reconnection
+/// - Reactive state management via streams
 library;
 
 import 'dart:async';
@@ -114,6 +126,15 @@ class MuseController {
   }
 
   /// Start device discovery scan.
+  /// 
+  /// Initiates a Bluetooth scan to discover nearby Muse EEG devices. The scan
+  /// will continue until manually stopped or until devices are found. Discovered
+  /// devices are emitted through the devices$ stream.
+  /// 
+  /// Requires the SDK to be initialized first. Automatically handles retry logic
+  /// for failed scan operations.
+  /// 
+  /// :return: Future that completes when the scan is initiated.
   Future<void> startScan() async {
     if (!_isInitialized) {
       _handleError('Please initialize SDK first', isRecoverable: false);
@@ -129,6 +150,12 @@ class MuseController {
   }
 
   /// Stop device discovery scan.
+  /// 
+  /// Terminates the active device discovery scan and resets the retry counter.
+  /// This should be called when device discovery is no longer needed or when
+  /// switching to a different operation mode.
+  /// 
+  /// :return: Future that completes when the scan is stopped.
   Future<void> stopScan() async {
     try {
       _log.info('Stopping device scan...');
@@ -141,7 +168,16 @@ class MuseController {
 
   /// Connect to a specific device.
   /// 
+  /// Establishes a connection to the specified Muse EEG device. The connection
+  /// process includes state management, automatic retry on failure, and real-time
+  /// status updates through the status$ stream.
+  /// 
+  /// If the connection fails, automatic reconnection will be attempted based on
+  /// the configured retry policy. The device must be in range and not connected
+  /// to another application.
+  /// 
   /// :param deviceId: The unique identifier of the device to connect to.
+  /// :return: Future that completes when the connection attempt is initiated.
   Future<void> connect(String deviceId) async {
     try {
       _log.info('Initiating connection to device: $deviceId');
@@ -679,8 +715,12 @@ class MuseController {
 
   /// Check if a signal can be started for a device based on current preset.
   /// 
+  /// Validates whether a specific signal type can be started for the given device
+  /// based on the current preset configuration. Different presets support different
+  /// signal types (EEG, PPG, fNIR, etc.).
+  /// 
   /// :param deviceId: The unique identifier of the device.
-  /// :param signalType: The type of signal to check.
+  /// :param signalType: The type of signal to check ('eeg', 'ppg', 'optics', etc.).
   /// :return: True if the signal can be started, false otherwise.
   bool canStartSignal(String deviceId, String signalType) {
     final state = _deviceSignals[deviceId];

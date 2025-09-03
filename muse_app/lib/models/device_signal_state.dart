@@ -1,7 +1,13 @@
 /// Model representing the signal state and capabilities for a Muse device.
 /// 
-/// Tracks active signals, data transmission status, packet counts, stream subscriptions,
-/// preset configuration, and signal support based on the current preset.
+/// This model provides comprehensive state management for a single Muse device,
+/// tracking all aspects of signal acquisition, quality measurement, and device
+/// configuration. It maintains stream subscriptions, packet counters, and preset
+/// information to provide real-time status updates to the UI layer.
+/// 
+/// The model automatically manages signal support based on the current preset
+/// configuration and provides validation methods to ensure only supported
+/// signals can be started.
 library;
 
 import 'dart:async';

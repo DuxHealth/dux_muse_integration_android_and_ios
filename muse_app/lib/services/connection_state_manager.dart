@@ -1,5 +1,16 @@
-/// Connection state manager service
-/// Handles state persistence, synchronization, and recovery
+/// Connection state manager service.
+/// 
+/// This service provides comprehensive state management for Muse EEG device connections,
+/// including persistence, synchronization, recovery, and validation. It integrates
+/// with the connection state machine, retry manager, and error handler to provide
+/// a unified state management solution.
+/// 
+/// Features:
+/// - Multi-device state management with persistence
+/// - State validation and recovery mechanisms
+/// - Integration with retry and error handling services
+/// - Comprehensive connection statistics and reporting
+/// - Test mode support for unit testing
 import 'dart:convert';
 import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';

@@ -590,11 +590,64 @@ if (deviceInfo != null) {
   - `ppgStream` (type `PPG`)
   - `fnirStream` (type `OPTICS`)
 
+## Documentation
+
+### Code Documentation Standards
+
+All Dart modules in this project follow comprehensive documentation standards:
+
+- **Class Documentation**: Each class includes a detailed docstring explaining its purpose, responsibilities, and key features
+- **Function Documentation**: All public methods include Sphinx-style docstrings with `:param:` and `:return:` clauses
+- **Library Documentation**: Each file includes a library-level docstring explaining the module's role in the architecture
+- **Inline Comments**: Strategic comments for non-obvious logic and complex algorithms
+
+### Documentation Coverage
+
+- ✅ **main.dart**: Complete class and function documentation for UI components
+- ✅ **controllers/**: Full documentation for MuseController facade and all public methods
+- ✅ **models/**: Comprehensive documentation for all data models and utility classes
+- ✅ **services/**: Complete documentation for all service classes and their methods
+
+### Documentation Examples
+
+#### Class Documentation
+```dart
+/// Controller facade for Muse SDK operations.
+/// 
+/// This module provides a high-level interface between the UI layer and the native Muse SDK.
+/// It implements the facade pattern to simplify complex SDK operations and provides reactive
+/// streams for real-time UI updates. The controller manages device discovery, connection
+/// lifecycle, signal acquisition, and error handling with automatic retry mechanisms.
+class MuseController {
+```
+
+#### Function Documentation
+```dart
+/// Start device discovery scan.
+/// 
+/// Initiates a Bluetooth scan to discover nearby Muse EEG devices. The scan
+/// will continue until manually stopped or until devices are found. Discovered
+/// devices are emitted through the devices$ stream.
+/// 
+/// Requires the SDK to be initialized first. Automatically handles retry logic
+/// for failed scan operations.
+/// 
+/// :return: Future that completes when the scan is initiated.
+Future<void> startScan() async {
+```
+
 ## Last Updated
 
-- **Date**: Step 7 Complete - Documentation Update
-- **Version**: 8.1.0
-- **Status**: Complete clean architecture with controller facade and pure presentation layer
+- **Date**: Documentation Complete - All Dart Modules Documented
+- **Version**: 8.2.0
+- **Status**: Complete clean architecture with comprehensive documentation
+- **Documentation Changes**: 
+  - ✅ **Complete Code Documentation**: All classes and functions documented with Sphinx-style docstrings
+  - ✅ **Library Documentation**: Each module includes comprehensive library-level documentation
+  - ✅ **Parameter Documentation**: All function parameters documented with types and descriptions
+  - ✅ **Return Value Documentation**: All return values documented with types and descriptions
+  - ✅ **Usage Examples**: Key classes include usage examples in documentation
+  - ✅ **Architecture Documentation**: Clear explanation of each module's role in the overall architecture
 - **Architecture Changes**: 
   - ✅ **Clean Architecture**: Complete separation of presentation, controller, and service layers
   - ✅ **Controller Facade**: `MuseController` as single entry point for all Muse SDK operations

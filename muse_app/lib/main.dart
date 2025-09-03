@@ -1,6 +1,11 @@
 /// Main entry point for the Muse EEG app.
-/// Uses Flutter's MaterialApp to create a basic app with a home page that displays the status of the Muse EEG SDK.
-/// Implements platform channel integration for device discovery and connection management.
+/// 
+/// This module provides the Flutter application entry point and UI components for interacting
+/// with Muse EEG devices. It implements a clean separation of concerns where the UI layer
+/// delegates all business logic to the MuseController, maintaining a pure presentation layer.
+/// 
+/// The app uses Flutter's MaterialApp to create a modern UI with device discovery, connection
+/// management, and real-time signal monitoring capabilities.
 library;
 
 import 'package:flutter/material.dart';
@@ -12,6 +17,9 @@ import 'services/muse_platform_channel.dart';
 
 // Removed: direct EventChannel usage here; handled inside MusePlatformChannel
 
+/// Application entry point.
+/// 
+/// Initializes and runs the Flutter application with the MyApp widget as the root.
 void main() {
   runApp(const MyApp());
 }
@@ -24,6 +32,10 @@ void main() {
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
+  /// Builds the MaterialApp widget with theme configuration.
+  /// 
+  /// :param context: The build context for the widget.
+  /// :return: A MaterialApp widget configured with the app theme and home page.
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -79,12 +91,23 @@ class _MyHomePageState extends State<MyHomePage> {
 
 
   
-  /// Fetch preset information for a device
+  /// Fetch preset information for a device.
+  /// 
+  /// Retrieves available presets and current preset configuration for the specified device.
+  /// This information is used to determine which signals are supported by the device.
+  /// 
+  /// :param deviceId: The unique identifier of the device to fetch preset info for.
   Future<void> _fetchPresetInfo(String deviceId) async {
     await _controller.fetchPresetInfo(deviceId);
   }
   
-  /// Set preset for a device
+  /// Set preset for a device.
+  /// 
+  /// Applies the specified preset to the device, which determines which signals
+  /// are available for acquisition. Shows an error message if the operation fails.
+  /// 
+  /// :param deviceId: The unique identifier of the device.
+  /// :param presetName: The name of the preset to apply.
   Future<void> _setPreset(String deviceId, String presetName) async {
     final success = await _controller.setPreset(deviceId, presetName);
     
@@ -101,7 +124,12 @@ class _MyHomePageState extends State<MyHomePage> {
 
 
 
-  /// Toggle the expansion state of a device to show/hide comprehensive details
+  /// Toggle the expansion state of a device to show/hide comprehensive details.
+  /// 
+  /// When expanding a device, automatically fetches preset information to display
+  /// available signal configurations and current preset settings.
+  /// 
+  /// :param deviceId: The unique identifier of the device to toggle expansion for.
   void _toggleDeviceExpansion(String deviceId) {
     setState(() {
       _expandedDevices[deviceId] = !(_expandedDevices[deviceId] ?? false);
@@ -672,7 +700,13 @@ class _MyHomePageState extends State<MyHomePage> {
     );
   }
 
-  /// Initialize the SDK
+  /// Initialize the Muse SDK.
+  /// 
+  /// Attempts to initialize the native Muse SDK and updates the UI state
+  /// based on the initialization result. This must be called before any
+  /// device operations can be performed.
+  /// 
+  /// :return: Future that completes when initialization is finished.
   Future<void> _initializeSDK() async {
     final bool success = await _controller.initialize();
     if (mounted) {

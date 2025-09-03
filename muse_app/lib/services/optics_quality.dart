@@ -2,7 +2,12 @@
 /// 
 /// This service provides optional derived quality metrics that go beyond the basic
 /// artifacts detection (headbandOn status) by analyzing the actual optics signal
-/// characteristics like variance, range, and saturation.
+/// characteristics like variance, range, and saturation. It processes raw OPTICS
+/// data in real-time to generate quality scores and assessments for each channel.
+/// 
+/// The service uses statistical analysis of signal characteristics to determine
+/// quality levels and can identify issues like signal saturation, noise, and
+/// poor contact quality.
 /// 
 /// Usage:
 /// ```dart
@@ -24,7 +29,11 @@ library;
 import 'dart:async';
 import 'dart:math';
 
-/// Quality assessment for a single optics channel
+/// Quality assessment for a single optics channel.
+/// 
+/// This class represents the quality assessment for a single optics channel,
+/// including the quality score, reason for the assessment, and optional
+/// metadata about the signal characteristics that led to the assessment.
 class OpticsChannelQuality {
   /// Channel identifier (e.g., 'OPTICS1', 'OPTICS2')
   final String channel;

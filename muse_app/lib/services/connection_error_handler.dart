@@ -1,5 +1,15 @@
-/// Connection error handler for Muse EEG devices
-/// Categorizes errors and provides recovery strategies
+/// Connection error handler for Muse EEG devices.
+/// 
+/// This service provides comprehensive error handling and recovery strategies for
+/// connection issues with Muse EEG devices. It categorizes errors by type and
+/// severity, tracks error history, and provides recommended recovery actions.
+/// 
+/// Features:
+/// - Error categorization (network, device, permission, timeout, unknown)
+/// - Severity classification (low, medium, high, critical)
+/// - Recovery strategy recommendations
+/// - Error history tracking and statistics
+/// - Automatic vs manual recovery identification
 import '../models/connection_state.dart';
 import 'logging_service.dart';
 
