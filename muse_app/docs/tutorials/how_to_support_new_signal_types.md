@@ -1,25 +1,31 @@
 # How to Add Support for New Muse Signal Types
 
-This tutorial explains how to extend the existing Dart codebase to support new Muse signal types like accelerometer, gyroscope, or other sensor data. You'll learn the three-layer architecture pattern used in this codebase and how to implement each layer consistently.
+This tutorial explains how to extend the existing Dart codebase to support new Muse signal types like accelerometer, gyroscope, or other sensor data. You'll learn the complete implementation process across all layers of the architecture.
 
 ## Table of Contents
 
 1. [Overview](#overview)
 2. [Architecture Overview](#architecture-overview)
-3. [Native Layer Implementation](#native-layer-implementation)
-4. [Dart Logic Layer Implementation](#dart-logic-layer-implementation)
-5. [Dart API Layer Implementation](#dart-api-layer-implementation)
-6. [Preset Configuration](#preset-configuration)
-7. [Complete Example: Accelerometer Support](#complete-example-accelerometer-support)
-8. [Best Practices](#best-practices)
+3. [Complete Implementation Steps](#complete-implementation-steps)
+4. [Native Layer Implementation (Android)](#native-layer-implementation-android)
+5. [Dart Logic Layer Implementation](#dart-logic-layer-implementation)
+6. [Dart API Layer Implementation](#dart-api-layer-implementation)
+7. [UI Implementation](#ui-implementation)
+8. [Testing](#testing)
+9. [Preset Configuration](#preset-configuration)
+10. [Complete Example: Accelerometer Support](#complete-example-accelerometer-support)
+11. [Best Practices](#best-practices)
+12. [Troubleshooting](#troubleshooting)
 
 ## Overview
 
-The Muse SDK supports various signal types beyond the basic EEG, PPG, and fNIR signals. To add support for new signal types like accelerometer, gyroscope, or other sensors, you need to implement changes across three layers:
+The Muse SDK supports various signal types beyond the basic EEG, PPG, and fNIR signals. To add support for new signal types like accelerometer, gyroscope, or other sensors, you need to implement changes across multiple layers:
 
-1. **Native Layer**: Android/iOS platform-specific code
-2. **Dart Logic Layer**: Business logic and state management
-3. **Dart API Layer**: High-level controller interface
+1. **Native Layer**: Android/iOS platform-specific code (6+ files)
+2. **Dart Logic Layer**: Platform channel communication and data streaming
+3. **Dart API Layer**: High-level controller interface and state management
+4. **UI Layer**: User interface controls and display
+5. **Testing**: Unit tests and integration testing
 
 ## Architecture Overview
 
@@ -47,114 +53,210 @@ The codebase follows a layered architecture pattern:
 └─────────────────────────────────────────────────────────────┘
 ```
 
-## Native Layer Implementation
+## Complete Implementation Steps
 
-### Android (Kotlin)
+When adding a new signal type, you must modify the following files in this exact order:
 
-In the Android native code, you'll need to:
+### Native Layer (Android) - 6 Files
+1. `android/app/src/main/kotlin/com/example/muse_app/config/Constants.kt` - Add method constants
+2. `android/app/src/main/kotlin/com/example/muse_app/muse/MuseService.kt` - Add service methods
+3. `android/app/src/main/kotlin/com/example/muse_app/muse/listeners/DataListenerFactory.kt` - Add packet handling
+4. `android/app/src/main/kotlin/com/example/muse_app/bridge/FlutterBridge.kt` - Add bridge interface
+5. `android/app/src/main/kotlin/com/example/muse_app/MainActivity.kt` - Add callback implementations
+6. Build and test the native layer
 
-1. **Add signal type constants**:
+### Dart Logic Layer - 1 File
+7. `lib/services/muse_platform_channel.dart` - Add platform channel methods and streams
+
+### Dart API Layer - 2 Files
+8. `lib/models/device_signal_state.dart` - Add state management
+9. `lib/controllers/muse_controller.dart` - Add controller methods
+
+### UI Layer - 1 File
+10. `lib/main.dart` - Add UI controls
+
+### Testing - 1 File
+11. `test/services/muse_platform_channel_test.dart` - Add unit tests
+
+## Native Layer Implementation (Android)
+
+### Step 1: Add Method Channel Constants
+
+Add the method channel constants in `android/app/src/main/kotlin/com/example/muse_app/config/Constants.kt`:
+
 ```kotlin
-// In your constants file
-object MuseSignalTypes {
-    const val ACCELEROMETER = "ACCELEROMETER"
-    const val GYROSCOPE = "GYROSCOPE"
-    // ... other signal types
-}
-```
-
-2. **Implement signal start/stop methods**:
-```kotlin
-class MuseBridge {
-    fun startAccelerometer(deviceId: String): Boolean {
-        // Implementation using Muse SDK
-        return museDevice?.startAccelerometer() ?: false
-    }
+object Methods {
+    // ... existing methods ...
     
-    fun stopAccelerometer(deviceId: String): Boolean {
-        // Implementation using Muse SDK
-        return museDevice?.stopAccelerometer() ?: false
-    }
+    // New signal type methods
+    const val START_ACCELEROMETER = "startAccelerometer"
+    const val STOP_ACCELEROMETER = "stopAccelerometer"
+    const val START_GYROSCOPE = "startGyroscope"
+    const val STOP_GYROSCOPE = "stopGyroscope"
 }
 ```
 
-3. **Handle data streaming**:
+### Step 2: Implement Service Methods
+
+Add signal control methods in `android/app/src/main/kotlin/com/example/muse_app/muse/MuseService.kt`:
+
 ```kotlin
-// In your data handling code
-private fun onAccelerometerDataReceived(data: AccelerometerData) {
-    val packet = mapOf(
-        "deviceId" to deviceId,
-        "type" to "ACCELEROMETER",
-        "payload" to mapOf(
-            "timestamp" to System.currentTimeMillis(),
-            "channels" to mapOf(
-                "X" to data.x,
-                "Y" to data.y,
-                "Z" to data.z
-            )
-        ),
-        "timestamp" to System.currentTimeMillis()
+// --- New Signal Type Controls ---
+/**
+ * Starts ACCELEROMETER data streaming for specified device(s).
+ * 
+ * @param deviceId Specific device ID or null for all connected devices
+ * @return true if ACCELEROMETER streaming started successfully for all target devices
+ */
+fun startAccelerometer(deviceId: String? = null): Boolean = registerTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.ACCELEROMETER)
+
+/**
+ * Stops ACCELEROMETER data streaming for specified device(s).
+ * 
+ * @param deviceId Specific device ID or null for all connected devices
+ * @return true if ACCELEROMETER streaming stopped successfully for all target devices
+ */
+fun stopAccelerometer(deviceId: String? = null): Boolean = unregisterTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.ACCELEROMETER)
+
+/**
+ * Starts GYROSCOPE data streaming for specified device(s).
+ * 
+ * @param deviceId Specific device ID or null for all connected devices
+ * @return true if GYROSCOPE streaming started successfully for all target devices
+ */
+fun startGyroscope(deviceId: String? = null): Boolean = registerTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.GYROSCOPE)
+
+/**
+ * Stops GYROSCOPE data streaming for specified device(s).
+ * 
+ * @param deviceId Specific device ID or null for all connected devices
+ * @return true if GYROSCOPE streaming stopped successfully for all target devices
+ */
+fun stopGyroscope(deviceId: String? = null): Boolean = unregisterTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.GYROSCOPE)
+```
+
+### Step 3: Update Data Listener Factory
+
+Add packet handling in `android/app/src/main/kotlin/com/example/muse_app/muse/listeners/DataListenerFactory.kt`:
+
+```kotlin
+val payload = when (type) {
+    // ... existing packet types ...
+    
+    // New signal types
+    MuseDataPacketType.ACCELEROMETER -> buildAccelerometerPayload(packet)
+    MuseDataPacketType.GYROSCOPE -> buildGyroscopePayload(packet)
+    
+    else -> emptyMap()
+}
+
+// Add payload builders
+private fun buildAccelerometerPayload(packet: MuseDataPacket): Map<String, Any> {
+    return mapOf(
+        "timestamp" to packet.timestamp(),
+        "channels" to mapOf(
+            "X" to packet.getAccelerometerValue(Accelerometer.X),
+            "Y" to packet.getAccelerometerValue(Accelerometer.Y),
+            "Z" to packet.getAccelerometerValue(Accelerometer.Z)
+        )
     )
+}
+
+private fun buildGyroscopePayload(packet: MuseDataPacket): Map<String, Any> {
+    return mapOf(
+        "timestamp" to packet.timestamp(),
+        "channels" to mapOf(
+            "X" to packet.getGyroscopeValue(Gyroscope.X),
+            "Y" to packet.getGyroscopeValue(Gyroscope.Y),
+            "Z" to packet.getGyroscopeValue(Gyroscope.Z)
+        )
+    )
+}
+```
+
+### Step 4: Update Flutter Bridge Interface
+
+Add callback methods to the interface in `android/app/src/main/kotlin/com/example/muse_app/bridge/FlutterBridge.kt`:
+
+```kotlin
+interface Callbacks {
+    // ... existing callbacks ...
     
-    // Send to Flutter via EventChannel
-    eventSink?.success(packet)
+    fun startAccelerometer(deviceId: String?, result: MethodChannel.Result)
+    fun stopAccelerometer(deviceId: String?, result: MethodChannel.Result)
+    fun startGyroscope(deviceId: String?, result: MethodChannel.Result)
+    fun stopGyroscope(deviceId: String?, result: MethodChannel.Result)
 }
 ```
 
-### iOS (Swift)
+### Step 5: Wire Method Channel Calls
 
-In the iOS native code, implement similar patterns:
+Add method channel handling in the `bind()` method of `FlutterBridge.kt`:
 
-1. **Add signal type constants**:
-```swift
-struct MuseSignalTypes {
-    static let accelerometer = "ACCELEROMETER"
-    static let gyroscope = "GYROSCOPE"
-    // ... other signal types
-}
-```
-
-2. **Implement signal control methods**:
-```swift
-class MuseBridge {
-    func startAccelerometer(deviceId: String) -> Bool {
-        // Implementation using Muse SDK
-        return museDevice?.startAccelerometer() ?? false
+```kotlin
+when (call.method) {
+    // ... existing methods ...
+    
+    Constants.Methods.START_ACCELEROMETER -> {
+        val deviceId = call.argument<String>("deviceId")
+        MuseLogger.d("Calling startAccelerometer with ID: $deviceId", TAG)
+        callbacks.startAccelerometer(deviceId, result)
     }
-    
-    func stopAccelerometer(deviceId: String) -> Bool {
-        // Implementation using Muse SDK
-        return museDevice?.stopAccelerometer() ?? false
+    Constants.Methods.STOP_ACCELEROMETER -> {
+        val deviceId = call.argument<String>("deviceId")
+        MuseLogger.d("Calling stopAccelerometer with ID: $deviceId", TAG)
+        callbacks.stopAccelerometer(deviceId, result)
+    }
+    Constants.Methods.START_GYROSCOPE -> {
+        val deviceId = call.argument<String>("deviceId")
+        MuseLogger.d("Calling startGyroscope with ID: $deviceId", TAG)
+        callbacks.startGyroscope(deviceId, result)
+    }
+    Constants.Methods.STOP_GYROSCOPE -> {
+        val deviceId = call.argument<String>("deviceId")
+        MuseLogger.d("Calling stopGyroscope with ID: $deviceId", TAG)
+        callbacks.stopGyroscope(deviceId, result)
     }
 }
 ```
 
-3. **Handle data streaming**:
-```swift
-// In your data handling code
-func onAccelerometerDataReceived(_ data: AccelerometerData) {
-    let packet: [String: Any] = [
-        "deviceId": deviceId,
-        "type": "ACCELEROMETER",
-        "payload": [
-            "timestamp": Date().timeIntervalSince1970 * 1000,
-            "channels": [
-                "X": data.x,
-                "Y": data.y,
-                "Z": data.z
-            ]
-        ],
-        "timestamp": Date().timeIntervalSince1970 * 1000
-    ]
-    
-    // Send to Flutter via EventChannel
-    eventSink?(packet)
+### Step 6: Implement MainActivity Callbacks
+
+Add implementations in `android/app/src/main/kotlin/com/example/muse_app/MainActivity.kt`:
+
+```kotlin
+override fun startAccelerometer(deviceId: String?, result: MethodChannel.Result) {
+    val ok = museService.startAccelerometer(deviceId)
+    if (ok) result.success(true) else result.error(Constants.ErrorCodes.STREAMING_ERROR, "Failed to start ACCELEROMETER listener", null)
 }
+
+override fun stopAccelerometer(deviceId: String?, result: MethodChannel.Result) {
+    val ok = museService.stopAccelerometer(deviceId)
+    if (ok) result.success(true) else result.error(Constants.ErrorCodes.STREAMING_ERROR, "Failed to stop ACCELEROMETER listener", null)
+}
+
+override fun startGyroscope(deviceId: String?, result: MethodChannel.Result) {
+    val ok = museService.startGyroscope(deviceId)
+    if (ok) result.success(true) else result.error(Constants.ErrorCodes.STREAMING_ERROR, "Failed to start GYROSCOPE listener", null)
+}
+
+override fun stopGyroscope(deviceId: String?, result: MethodChannel.Result) {
+    val ok = museService.stopGyroscope(deviceId)
+    if (ok) result.success(true) else result.error(Constants.ErrorCodes.STREAMING_ERROR, "Failed to stop GYROSCOPE listener", null)
+}
+```
+
+### Step 7: Build and Test Native Layer
+
+After implementing the native layer, build and test:
+
+```bash
+flutter build apk
 ```
 
 ## Dart Logic Layer Implementation
 
-### MusePlatformChannel Extensions
+### Step 8: Add Platform Channel Methods
 
 Add new signal control methods to `lib/services/muse_platform_channel.dart`:
 
@@ -189,7 +291,7 @@ Future<bool> startGyroscope([String? deviceId]) => _invokeSignalControl('startGy
 Future<bool> stopGyroscope([String? deviceId]) => _invokeSignalControl('stopGyroscope', deviceId);
 ```
 
-### Data Streams
+### Step 9: Add Data Streams
 
 Add new data streams for the signal types:
 
@@ -217,7 +319,52 @@ Stream<Map<String, dynamic>> gyroscopeStreamFor(String deviceId) {
 
 ## Dart API Layer Implementation
 
-### MuseController Extensions
+### Step 10: Add State Management
+
+Add new state properties to `lib/models/device_signal_state.dart`:
+
+```dart
+// === New Signal Activity State ===
+/// Whether accelerometer measurement is currently active.
+bool isAccelerometerActive = false;
+
+/// Whether gyroscope measurement is currently active.
+bool isGyroscopeActive = false;
+
+// === New Packet Counters ===
+/// Number of accelerometer packets received.
+int accelerometerCount = 0;
+
+/// Number of gyroscope packets received.
+int gyroscopeCount = 0;
+
+// === New Stream Subscriptions ===
+/// Accelerometer data stream subscription.
+StreamSubscription<Map<String, dynamic>>? accelerometerSub;
+
+/// Gyroscope data stream subscription.
+StreamSubscription<Map<String, dynamic>>? gyroscopeSub;
+```
+
+### Step 11: Update Signal Support
+
+Add signal support checking in the `isSignalSupported` method:
+
+```dart
+bool isSignalSupported(String signalType) {
+  switch (signalType.toLowerCase()) {
+    // ... existing cases ...
+    case 'accelerometer':
+      return supportsAccelerometer; // Add this to preset support
+    case 'gyroscope':
+      return supportsGyroscope; // Add this to preset support
+    default:
+      return false;
+  }
+}
+```
+
+### Step 12: Add Controller Methods
 
 Add new signal control methods to `lib/controllers/muse_controller.dart`:
 
@@ -234,7 +381,6 @@ Future<void> startAccelerometer(String deviceId) async {
       final state = _deviceSignals[deviceId];
       if (state != null) {
         state.isAccelerometerActive = true;
-        state.accelerometerCount = 0;
         _signalsController.add(Map.from(_deviceSignals));
       }
     }
@@ -269,7 +415,6 @@ Future<void> startGyroscope(String deviceId) async {
       final state = _deviceSignals[deviceId];
       if (state != null) {
         state.isGyroscopeActive = true;
-        state.gyroscopeCount = 0;
         _signalsController.add(Map.from(_deviceSignals));
       }
     }
@@ -294,36 +439,9 @@ Future<void> stopGyroscope(String deviceId) async {
 }
 ```
 
-### DeviceSignalState Extensions
+### Step 13: Add Stream Setup
 
-Add new state properties to `lib/models/device_signal_state.dart`:
-
-```dart
-// === New Signal Activity State ===
-/// Whether accelerometer measurement is currently active.
-bool isAccelerometerActive = false;
-
-/// Whether gyroscope measurement is currently active.
-bool isGyroscopeActive = false;
-
-// === New Packet Counters ===
-/// Number of accelerometer packets received.
-int accelerometerCount = 0;
-
-/// Number of gyroscope packets received.
-int gyroscopeCount = 0;
-
-// === New Stream Subscriptions ===
-/// Accelerometer data stream subscription.
-StreamSubscription<Map<String, dynamic>>? accelerometerSub;
-
-/// Gyroscope data stream subscription.
-StreamSubscription<Map<String, dynamic>>? gyroscopeSub;
-```
-
-### Stream Setup in MuseController
-
-Add stream setup logic in the `_setupDeviceSignalStreams` method:
+Add stream setup logic in the `_ensureDeviceSubscriptions` method:
 
 ```dart
 // Setup accelerometer stream
@@ -339,9 +457,9 @@ state.gyroscopeSub ??= _channel.gyroscopeStreamFor(deviceId).listen((data) {
 });
 ```
 
-### Stream Cleanup
+### Step 14: Add Stream Cleanup
 
-Add cleanup logic in the `_cleanupDeviceSignalStreams` method:
+Add cleanup logic in the `_teardownDeviceSubscriptions` method:
 
 ```dart
 // Cleanup accelerometer stream
@@ -353,192 +471,265 @@ state.gyroscopeSub?.cancel();
 state.gyroscopeSub = null;
 ```
 
+## UI Implementation
+
+### Step 15: Add Control Methods
+
+Add signal control methods to `lib/main.dart`:
+
+```dart
+/// Start accelerometer measurements for a specific device
+Future<void> _startAccelerometerFor(String deviceId) async {
+  await _controller.startAccelerometer(deviceId);
+}
+
+/// Stop accelerometer measurements for a specific device
+Future<void> _stopAccelerometerFor(String deviceId) async {
+  await _controller.stopAccelerometer(deviceId);
+}
+
+/// Start gyroscope measurements for a specific device
+Future<void> _startGyroscopeFor(String deviceId) async {
+  await _controller.startGyroscope(deviceId);
+}
+
+/// Stop gyroscope measurements for a specific device
+Future<void> _stopGyroscopeFor(String deviceId) async {
+  await _controller.stopGyroscope(deviceId);
+}
+```
+
+### Step 16: Add UI Controls
+
+Add signal control buttons in the `_buildSignalControls` method:
+
+```dart
+// Accelerometer row
+Row(
+  children: [
+    Expanded(
+      child: Tooltip(
+        message: state.isSignalSupported('accelerometer') 
+          ? 'Start/Stop accelerometer measurements'
+          : 'Accelerometer not supported by current preset: ${state.currentPreset ?? "None"}',
+        child: ElevatedButton.icon(
+          onPressed: state.isSignalSupported('accelerometer') 
+            ? (state.isAccelerometerActive 
+                ? () => _stopAccelerometerFor(device.id) 
+                : () => _startAccelerometerFor(device.id))
+            : () => _showDisabledSignalTooltip(context, 'Accelerometer', state.currentPreset),
+          icon: Icon(state.isAccelerometerActive ? Icons.stop : Icons.sensors),
+          label: Text(state.isAccelerometerActive ? 'Stop Accelerometer' : 'Start Accelerometer'),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: state.isAccelerometerActive 
+              ? Colors.red 
+              : (state.isSignalSupported('accelerometer') ? Colors.blue : Colors.grey),
+            foregroundColor: Colors.white,
+          ),
+        ),
+      ),
+    ),
+    const SizedBox(width: 8),
+    _counterChip('ACCEL', state.accelerometerCount, state.isAccelerometerActive ? Colors.blue : Colors.grey),
+  ],
+),
+
+const SizedBox(height: 10),
+
+// Gyroscope row
+Row(
+  children: [
+    Expanded(
+      child: Tooltip(
+        message: state.isSignalSupported('gyroscope') 
+          ? 'Start/Stop gyroscope measurements'
+          : 'Gyroscope not supported by current preset: ${state.currentPreset ?? "None"}',
+        child: ElevatedButton.icon(
+          onPressed: state.isSignalSupported('gyroscope') 
+            ? (state.isGyroscopeActive 
+                ? () => _stopGyroscopeFor(device.id) 
+                : () => _startGyroscopeFor(device.id))
+            : () => _showDisabledSignalTooltip(context, 'Gyroscope', state.currentPreset),
+          icon: Icon(state.isGyroscopeActive ? Icons.stop : Icons.rotate_right),
+          label: Text(state.isGyroscopeActive ? 'Stop Gyroscope' : 'Start Gyroscope'),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: state.isGyroscopeActive 
+              ? Colors.red 
+              : (state.isSignalSupported('gyroscope') ? Colors.purple : Colors.grey),
+            foregroundColor: Colors.white,
+          ),
+        ),
+      ),
+    ),
+    const SizedBox(width: 8),
+    _counterChip('GYRO', state.gyroscopeCount, state.isGyroscopeActive ? Colors.purple : Colors.grey),
+  ],
+),
+```
+
+## Testing
+
+### Step 17: Add Unit Tests
+
+Add comprehensive tests in `test/services/muse_platform_channel_test.dart`:
+
+```dart
+group('New Signal Type APIs', () {
+  test('startAccelerometer method exists and is callable', () async {
+    // Test method exists
+    expect(platformChannel.startAccelerometer, isNotNull);
+    
+    // Test method call without deviceId
+    when(mockMethodChannel.invokeMethod('startAccelerometer', isNull))
+        .thenAnswer((_) async => true);
+    
+    final result = await platformChannel.startAccelerometer();
+    expect(result, isTrue);
+    verify(mockMethodChannel.invokeMethod('startAccelerometer', isNull)).called(1);
+  });
+
+  test('startAccelerometer method works with deviceId', () async {
+    const deviceId = 'test_device';
+    when(mockMethodChannel.invokeMethod('startAccelerometer', {'deviceId': deviceId}))
+        .thenAnswer((_) async => true);
+    
+    final result = await platformChannel.startAccelerometer(deviceId);
+    expect(result, isTrue);
+    verify(mockMethodChannel.invokeMethod('startAccelerometer', {'deviceId': deviceId})).called(1);
+  });
+
+  test('stopAccelerometer method exists and is callable', () async {
+    expect(platformChannel.stopAccelerometer, isNotNull);
+    
+    when(mockMethodChannel.invokeMethod('stopAccelerometer', isNull))
+        .thenAnswer((_) async => true);
+    
+    final result = await platformChannel.stopAccelerometer();
+    expect(result, isTrue);
+    verify(mockMethodChannel.invokeMethod('stopAccelerometer', isNull)).called(1);
+  });
+
+  test('accelerometerStream is accessible and returns correct type', () {
+    final platformChannel = MusePlatformChannel();
+    expect(platformChannel.accelerometerStream, isNotNull);
+    expect(platformChannel.accelerometerStream, isA<Stream<Map<String, dynamic>>>());
+  });
+
+  test('accelerometerStreamFor method works with deviceId', () {
+    final platformChannel = MusePlatformChannel();
+    const deviceId = 'test_device';
+    final stream = platformChannel.accelerometerStreamFor(deviceId);
+    
+    expect(stream, isNotNull);
+    expect(stream, isA<Stream<Map<String, dynamic>>>());
+  });
+
+  test('gyroscope methods work correctly', () async {
+    // Test startGyroscope
+    when(mockMethodChannel.invokeMethod('startGyroscope', isNull))
+        .thenAnswer((_) async => true);
+    
+    final startResult = await platformChannel.startGyroscope();
+    expect(startResult, isTrue);
+    
+    // Test stopGyroscope
+    when(mockMethodChannel.invokeMethod('stopGyroscope', isNull))
+        .thenAnswer((_) async => true);
+    
+    final stopResult = await platformChannel.stopGyroscope();
+    expect(stopResult, isTrue);
+  });
+});
+```
+
+### Step 18: Run Tests
+
+Test the implementation:
+
+```bash
+flutter test test/services/muse_platform_channel_test.dart
+```
+
 ## Preset Configuration
 
-New signal types need to be configured in the preset system to determine which devices support them. See the [Presets Tutorial](presets.md) for detailed information on how to configure signal support.
+New signal types need to be configured in the preset system to determine which devices support them.
 
-Briefly, you'll need to:
+### Step 19: Update Preset Support
 
-1. **Add signal type constants** to the preset system
-2. **Configure device support** for the new signal types
-3. **Update preset validation** to check signal support
-
-## Complete Example: Accelerometer Support
-
-Here's a complete example showing how to add accelerometer support:
-
-### 1. Native Layer (Android Kotlin)
+Add signal support to `android/app/src/main/kotlin/com/example/muse_app/config/PresetsConfig.kt`:
 
 ```kotlin
-// Add to your MuseBridge class
-fun startAccelerometer(deviceId: String): Boolean {
-    return try {
-        val device = connectedDevices[deviceId]
-        device?.startAccelerometer() ?: false
-    } catch (e: Exception) {
-        Log.e("MuseBridge", "Failed to start accelerometer: $e")
-        false
-    }
-}
-
-fun stopAccelerometer(deviceId: String): Boolean {
-    return try {
-        val device = connectedDevices[deviceId]
-        device?.stopAccelerometer() ?: false
-    } catch (e: Exception) {
-        Log.e("MuseBridge", "Failed to stop accelerometer: $e")
-        false
-    }
-}
-
-// Add to your data handling
-private fun onAccelerometerData(data: AccelerometerData) {
-    val packet = mapOf(
-        "deviceId" to currentDeviceId,
-        "type" to "ACCELEROMETER",
-        "payload" to mapOf(
-            "timestamp" to System.currentTimeMillis(),
-            "channels" to mapOf(
-                "X" to data.x,
-                "Y" to data.y,
-                "Z" to data.z
-            )
-        ),
-        "timestamp" to System.currentTimeMillis()
-    )
-    
-    eventSink?.success(packet)
-}
+data class PresetInfo(
+    val preset: MusePreset,
+    val name: String,
+    val description: String,
+    val supportsEeg: Boolean,
+    val supportsPpg: Boolean,
+    val supportsOptics: Boolean,
+    val supportsThermistor: Boolean,
+    val supportsAccelerometer: Boolean, // Add this
+    val supportsGyroscope: Boolean      // Add this
+)
 ```
 
-### 2. Dart Logic Layer
+### Step 20: Update PresetOption Model
+
+Add support fields to `lib/models/preset_option.dart`:
 
 ```dart
-// Add to MusePlatformChannel
-Future<bool> startAccelerometer([String? deviceId]) => _invokeSignalControl('startAccelerometer', deviceId);
-Future<bool> stopAccelerometer([String? deviceId]) => _invokeSignalControl('stopAccelerometer', deviceId);
+class PresetOption {
+  final String name;
+  final String description;
+  final bool supportsEeg;
+  final bool supportsPpg;
+  final bool supportsOptics;
+  final bool supportsThermistor;
+  final bool supportsAccelerometer; // Add this
+  final bool supportsGyroscope;     // Add this
 
-Stream<Map<String, dynamic>> get accelerometerStream => _signalEventsOf('ACCELEROMETER');
+  const PresetOption({
+    required this.name,
+    required this.description,
+    required this.supportsEeg,
+    required this.supportsPpg,
+    required this.supportsOptics,
+    required this.supportsThermistor,
+    required this.supportsAccelerometer, // Add this
+    required this.supportsGyroscope,     // Add this
+  });
 
-Stream<Map<String, dynamic>> accelerometerStreamFor(String deviceId) {
-  return _dataPacketEvents.where((data) =>
-    data['deviceId'] == deviceId && data['type'] == 'ACCELEROMETER');
-}
-```
-
-### 3. Dart API Layer
-
-```dart
-// Add to MuseController
-Future<void> startAccelerometer(String deviceId) async {
-  try {
-    _log.info('Starting accelerometer measurement for $deviceId');
-    final ok = await _channel.startAccelerometer(deviceId);
-    if (ok) {
-      final state = _deviceSignals[deviceId];
-      if (state != null) {
-        state.isAccelerometerActive = true;
-        state.accelerometerCount = 0;
-        _signalsController.add(Map.from(_deviceSignals));
-      }
-    }
-  } catch (e) {
-    _log.error('Failed to start accelerometer measurement for device $deviceId: $e');
-  }
-}
-
-Future<void> stopAccelerometer(String deviceId) async {
-  _log.info('Stopping accelerometer measurement for $deviceId');
-  final ok = await _channel.stopAccelerometer(deviceId);
-  if (ok) {
-    final state = _deviceSignals[deviceId];
-    if (state != null) {
-      state.isAccelerometerActive = false;
-      _signalsController.add(Map.from(_deviceSignals));
-    }
-  }
-}
-```
-
-### 4. Usage in UI
-
-```dart
-class AccelerometerExample extends StatefulWidget {
-  @override
-  _AccelerometerExampleState createState() => _AccelerometerExampleState();
-}
-
-class _AccelerometerExampleState extends State<AccelerometerExample> {
-  final MuseController _museController = MuseController.createDefault();
-  final MusePlatformChannel _channel = MusePlatformChannel();
-  
-  String? _connectedDeviceId;
-  List<Map<String, dynamic>> _accelerometerData = [];
-
-  @override
-  void initState() {
-    super.initState();
-    _setupAccelerometerListener();
-  }
-
-  void _setupAccelerometerListener() {
-    if (_connectedDeviceId != null) {
-      _channel.accelerometerStreamFor(_connectedDeviceId!).listen((data) {
-        setState(() {
-          _accelerometerData.add(data);
-          if (_accelerometerData.length > 100) {
-            _accelerometerData.removeAt(0);
-          }
-        });
-      });
-    }
-  }
-
-  Future<void> _startAccelerometer() async {
-    if (_connectedDeviceId != null) {
-      await _museController.startAccelerometer(_connectedDeviceId!);
-    }
-  }
-
-  Future<void> _stopAccelerometer() async {
-    if (_connectedDeviceId != null) {
-      await _museController.stopAccelerometer(_connectedDeviceId!);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text('Accelerometer Example')),
-      body: Column(
-        children: [
-          ElevatedButton(
-            onPressed: _startAccelerometer,
-            child: Text('Start Accelerometer'),
-          ),
-          ElevatedButton(
-            onPressed: _stopAccelerometer,
-            child: Text('Stop Accelerometer'),
-          ),
-          Expanded(
-            child: ListView.builder(
-              itemCount: _accelerometerData.length,
-              itemBuilder: (context, index) {
-                final data = _accelerometerData[_accelerometerData.length - 1 - index];
-                final channels = data['payload']['channels'] as Map<String, dynamic>;
-                
-                return ListTile(
-                  title: Text('X: ${channels['X']?.toStringAsFixed(2)}, Y: ${channels['Y']?.toStringAsFixed(2)}, Z: ${channels['Z']?.toStringAsFixed(2)}'),
-                  subtitle: Text('${DateTime.fromMillisecondsSinceEpoch(data['timestamp'])}'),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
+  factory PresetOption.fromMap(Map<String, dynamic> map) {
+    return PresetOption(
+      name: map['name'] as String? ?? '',
+      description: map['description'] as String? ?? '',
+      supportsEeg: map['supportsEeg'] as bool? ?? false,
+      supportsPpg: map['supportsPpg'] as bool? ?? false,
+      supportsOptics: map['supportsOptics'] as bool? ?? false,
+      supportsThermistor: map['supportsThermistor'] as bool? ?? false,
+      supportsAccelerometer: map['supportsAccelerometer'] as bool? ?? false, // Add this
+      supportsGyroscope: map['supportsGyroscope'] as bool? ?? false,         // Add this
     );
   }
 }
+```
+
+## Complete Example: Accelerometer Support
+
+Here's a complete example showing how to add accelerometer support following all the steps above.
+
+### Final Build and Test
+
+After implementing all steps:
+
+```bash
+# Build the app
+flutter build apk
+
+# Run tests
+flutter test test/services/muse_platform_channel_test.dart
+
+# Install and test on device
+flutter install
 ```
 
 ## Best Practices
@@ -582,13 +773,55 @@ class _AccelerometerExampleState extends State<AccelerometerExample> {
 - Include data structure documentation
 - Update relevant tutorials and guides
 
+## Troubleshooting
+
+### Common Issues
+
+1. **Signal not starting**: Check that all native layer files are updated
+2. **No data received**: Verify packet type mapping in DataListenerFactory
+3. **UI not updating**: Ensure state management is properly implemented
+4. **Tests failing**: Check method names match between native and Dart layers
+
+### Debugging Steps
+
+1. **Add logging** to see packet flow:
+```dart
+// In _dataPacketEvents getter
+_log.info('*** DEBUG: Received data packet: type=${packet['type']}, deviceId=${packet['deviceId']}');
+```
+
+2. **Check native logs** for method channel calls
+3. **Verify packet types** match between native and Dart
+4. **Test with known working signals** first
+
+### Verification Checklist
+
+- [ ] Constants added to `Constants.kt`
+- [ ] Service methods added to `MuseService.kt`
+- [ ] Packet handling added to `DataListenerFactory.kt`
+- [ ] Bridge interface updated in `FlutterBridge.kt`
+- [ ] Method channel calls wired in `FlutterBridge.kt`
+- [ ] MainActivity callbacks implemented
+- [ ] Platform channel methods added
+- [ ] Data streams added
+- [ ] State management added to `DeviceSignalState`
+- [ ] Controller methods added
+- [ ] Stream setup and cleanup added
+- [ ] UI controls added
+- [ ] Unit tests added
+- [ ] Preset support configured
+- [ ] Build and test successful
+
 ## Summary
 
-Adding support for new Muse signal types requires implementing changes across three layers:
+Adding support for new Muse signal types requires implementing changes across multiple layers:
 
-1. **Native Layer**: Platform-specific signal control and data handling
+1. **Native Layer**: 6 files to modify for complete Android support
 2. **Dart Logic Layer**: Platform channel communication and data streaming
 3. **Dart API Layer**: High-level controller interface and state management
+4. **UI Layer**: User interface controls and display
+5. **Testing**: Unit tests and integration testing
+6. **Preset Configuration**: Signal support configuration
 
 By following the established patterns in this codebase, you can ensure consistency and maintainability while extending the system's capabilities. Remember to:
 
@@ -597,5 +830,6 @@ By following the established patterns in this codebase, you can ensure consisten
 - Add comprehensive error handling and logging
 - Update the preset system for signal support
 - Provide clear documentation and examples
+- Test thoroughly at each step
 
-For detailed information about preset configuration and signal support, see the [Presets Tutorial](presets.md).
+For detailed information about preset configuration and signal support, see the [Presets Tutorial](manage_device_presets.md).
