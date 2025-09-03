@@ -109,6 +109,9 @@ class DeviceSignalState {
   /// Whether other EEG-derived measurements are active.
   bool isEegDerivedActive = false;
   
+  /// Whether quantization measurement is active.
+  bool isQuantizationActive = false;
+  
   /// Number of HSI precision packets received.
   int hsiPrecisionCount = 0;
   
@@ -117,6 +120,9 @@ class DeviceSignalState {
   
   /// Number of EEG-derived packets received.
   int eegDerivedCount = 0;
+  
+  /// Number of quantization packets received.
+  int quantizationCount = 0;
   
   // === EEG-Derived Stream Subscriptions ===
   /// HSI precision stream subscription.
@@ -127,6 +133,9 @@ class DeviceSignalState {
   
   /// EEG-derived stream subscription.
   StreamSubscription<Map<String, dynamic>>? eegDerivedSub;
+  
+  /// Quantization stream subscription.
+  StreamSubscription<Map<String, dynamic>>? quantizationSub;
   
   // === Preset Management State ===
   /// Available presets for this device.
@@ -193,6 +202,8 @@ class DeviceSignalState {
       case 'band_powers':
       case 'eeg_derived':
         return supportsEegDerived;
+      case 'quantization':
+        return supportsEegDerived; // Quantization is supported when EEG-derived is supported
       default:
         return false;
     }

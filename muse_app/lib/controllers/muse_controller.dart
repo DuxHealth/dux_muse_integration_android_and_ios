@@ -637,6 +637,40 @@ class MuseController {
     }
   }
 
+  /// Start quantization measurements for a specific device.
+  /// 
+  /// The [deviceId] parameter specifies the unique identifier of the device.
+  Future<void> startQuantization(String deviceId) async {
+    try {
+      _log.info('Starting quantization measurements for $deviceId');
+      final ok = await _channel.startQuantization(deviceId);
+      if (ok) {
+        final state = _deviceSignals[deviceId];
+        if (state != null) {
+          state.isQuantizationActive = true;
+          _signalsController.add(Map.from(_deviceSignals));
+        }
+      }
+    } catch (e) {
+      _log.error('Failed to start quantization for $deviceId: $e');
+    }
+  }
+
+  /// Stop quantization measurements for a specific device.
+  /// 
+  /// The [deviceId] parameter specifies the unique identifier of the device.
+  Future<void> stopQuantization(String deviceId) async {
+    _log.info('Stopping quantization measurements for $deviceId');
+    final ok = await _channel.stopQuantization(deviceId);
+    if (ok) {
+      final state = _deviceSignals[deviceId];
+      if (state != null) {
+        state.isQuantizationActive = false;
+        _signalsController.add(Map.from(_deviceSignals));
+      }
+    }
+  }
+
   // === Preset Management Commands ===
   /// Get supported presets for a specific device.
   /// 
@@ -1308,6 +1342,11 @@ class MuseController {
       state.eegDerivedCount++;
       _signalsController.add(Map.from(_deviceSignals));
     });
+    state.quantizationSub ??= _channel.quantizationStreamFor(deviceId).listen((data) {
+      _log.info('Received quantization packet for $deviceId: $data');
+      state.quantizationCount++;
+      _signalsController.add(Map.from(_deviceSignals));
+    });
   }
 
   void _teardownDeviceSubscriptions(DeviceSignalState? state) {
@@ -1334,9 +1373,11 @@ class MuseController {
     state.hsiPrecisionSub?.cancel();
     state.bandPowersSub?.cancel();
     state.eegDerivedSub?.cancel();
+    state.quantizationSub?.cancel();
     state.hsiPrecisionSub = null;
     state.bandPowersSub = null;
     state.eegDerivedSub = null;
+    state.quantizationSub = null;
   }
 
   // === Private Signal Control Helpers ===
