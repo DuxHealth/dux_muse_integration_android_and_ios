@@ -12,12 +12,39 @@ import com.example.muse_app.config.HsiPrecision
 import com.example.muse_app.config.toHsiPrecision
 import com.example.muse_app.utils.DuxMuseLogger as MuseLogger
 
+/**
+ * Type alias for data packet handlers.
+ * 
+ * @param deviceId The ID of the device that sent the data
+ * @param type The type of data packet
+ * @param payload The data payload
+ */
 typealias DataHandler = (deviceId: String, type: MuseDataPacketType, payload: Map<String, Any>) -> Unit
+
+/**
+ * Type alias for connection state checkers.
+ * 
+ * @param deviceId The device ID to check
+ * @return true if the device is connected, false otherwise
+ */
 typealias ConnectionStateChecker = (deviceId: String) -> Boolean
 
+/**
+ * Factory object for creating MuseDataListener instances.
+ * Provides a convenient way to create data listeners with custom data handlers.
+ */
 object DataListenerFactory {
     private const val TAG = "DataListenerFactory"
     
+    /**
+     * Creates a MuseDataListener with a custom data handler.
+     * 
+     * @param deviceId The device ID to associate with this listener
+     * @param type The data packet type to listen for
+     * @param onData The handler to call when data is received
+     * @param isConnected The connection state checker function
+     * @return A configured MuseDataListener instance
+     */
     fun create(deviceId: String, type: MuseDataPacketType, onData: DataHandler, isConnected: ConnectionStateChecker): MuseDataListener {
         return object : MuseDataListener() {
             override fun receiveMuseDataPacket(packet: MuseDataPacket, muse: Muse) {
@@ -88,7 +115,10 @@ object DataListenerFactory {
     /**
      * Helper function to read EEG channels from a packet.
      * Always includes EEG1-EEG4, optionally includes AUX channels.
-     * Returns a map with channel values.
+     * 
+     * @param packet The MuseDataPacket to read from
+     * @param includeAux Whether to include AUX channels
+     * @return Map with channel values
      */
     private fun buildEegChannels(packet: MuseDataPacket, includeAux: Boolean = false): Map<String, Double> {
         val channels = linkedMapOf<String, Double>()
@@ -114,12 +144,22 @@ object DataListenerFactory {
 
     /**
      * Helper function to wrap EEG channel data with consistent payload structure.
-     * Returns a map with timestamp and channels.
+     * 
+     * @param packet The MuseDataPacket to get timestamp from
+     * @param channels The channel data to wrap
+     * @return Map with timestamp and channels
      */
     private fun wrapEegPayload(packet: MuseDataPacket, channels: Map<String, Double>): Map<String, Any> =
         mapOf("timestamp" to packet.timestamp(), "channels" to channels)
 
 
+    /**
+     * Builds PPG payload from a MuseDataPacket.
+     * 
+     * @param packet The MuseDataPacket to read from
+     * @param muse The Muse device instance
+     * @return Map containing PPG data with timestamp and channels
+     */
     private fun buildPpgPayload(packet: MuseDataPacket, muse: Muse): Map<String, Any> {
         val ir = packet.getPpgChannelValue(Ppg.IR)
         val red = packet.getPpgChannelValue(Ppg.RED)
@@ -142,6 +182,12 @@ object DataListenerFactory {
         )
     }
 
+    /**
+     * Builds optics payload from a MuseDataPacket.
+     * 
+     * @param packet The MuseDataPacket to read from
+     * @return Map containing optics data with timestamp and channels
+     */
     private fun buildOpticsPayload(packet: MuseDataPacket): Map<String, Any> {
         val channels = linkedMapOf<String, Double>()
         for (opt in Optics.values()) {
@@ -157,6 +203,12 @@ object DataListenerFactory {
         )
     }
 
+    /**
+     * Builds battery payload from a MuseDataPacket.
+     * 
+     * @param packet The MuseDataPacket to read from
+     * @return Map containing battery data with timestamp and battery level
+     */
     private fun buildBatteryPayload(packet: MuseDataPacket): Map<String, Any> {
         return mapOf(
             "timestamp" to packet.timestamp(),
@@ -165,8 +217,11 @@ object DataListenerFactory {
     }
 
     /**
-     * Build EEG quality payload from IS_GOOD packet.
+     * Builds EEG quality payload from IS_GOOD packet.
      * Provides per-channel electrode contact quality as boolean flags.
+     * 
+     * @param packet The MuseDataPacket to read from
+     * @return Map containing EEG quality data with timestamp and channels
      */
     private fun buildEegQualityPayload(packet: MuseDataPacket): Map<String, Any> {
         val channels = linkedMapOf<String, Boolean>()
@@ -180,9 +235,12 @@ object DataListenerFactory {
     }
 
     /**
-     * Build PPG quality payload from IS_PPG_GOOD packet.
+     * Builds PPG quality payload from IS_PPG_GOOD packet.
      * Provides per-channel PPG signal quality as booleans.
      * Order follows Ppg enum: AMBIENT, IR, RED
+     * 
+     * @param packet The MuseDataPacket to read from
+     * @return Map containing PPG quality data with timestamp and channels
      */
     private fun buildPpgQualityPayload(packet: MuseDataPacket): Map<String, Any> {
         val vals = try { packet.values() } catch (_: Throwable) { arrayListOf<Double>() }
@@ -202,8 +260,11 @@ object DataListenerFactory {
     }
 
     /**
-     * Build heart quality payload from IS_HEART_GOOD packet.
+     * Builds heart quality payload from IS_HEART_GOOD packet.
      * Provides single-channel map for heart rate signal quality as boolean.
+     * 
+     * @param packet The MuseDataPacket to read from
+     * @return Map containing heart quality data with timestamp and channels
      */
     private fun buildHeartQualityPayload(packet: MuseDataPacket): Map<String, Any> {
         val vals = try { packet.values() } catch (_: Throwable) { arrayListOf<Double>() }
@@ -215,8 +276,11 @@ object DataListenerFactory {
     }
 
     /**
-     * Build HSI precision payload from HSI_PRECISION packet.
+     * Builds HSI precision payload from HSI_PRECISION packet.
      * Provides per-channel headband fit quality as HsiPrecision enum values.
+     * 
+     * @param packet The MuseDataPacket to read from
+     * @return Map containing HSI precision data with timestamp and channels
      */
     private fun buildHsiPrecisionPayload(packet: MuseDataPacket): Map<String, Any> {
         val channels = linkedMapOf<String, String>()
@@ -233,8 +297,11 @@ object DataListenerFactory {
     }
 
     /**
-     * Build artifact payload from MuseArtifactPacket.
+     * Builds artifact payload from MuseArtifactPacket.
      * Provides headband fit, blink, and jaw clench detection.
+     * 
+     * @param packet The MuseArtifactPacket to read from
+     * @return Map containing artifact data with timestamp and detection flags
      */
     private fun buildArtifactPayload(packet: MuseArtifactPacket): Map<String, Any> {
         return mapOf(

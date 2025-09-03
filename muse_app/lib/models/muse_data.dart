@@ -1,5 +1,8 @@
 /// Represents the precision level of headband fit quality (HSI_PRECISION).
-/// Based on libmuse SDK documentation: 1 = good, 2 = mediocre, 4 = poor.
+/// 
+/// This enum maps the integer values returned by the Muse SDK for headband fit quality
+/// to meaningful enum values. The values are based on libmuse SDK documentation where
+/// 1 indicates good fit, 2 indicates mediocre fit, and 4 indicates poor fit.
 enum HsiPrecision {
   good(1),       // Value 1: Good headband fit
   mediocre(2),   // Value 2: Mediocre headband fit  
@@ -9,7 +12,14 @@ enum HsiPrecision {
   const HsiPrecision(this.value);
   final int value;
 
-  /// Get enum from integer value
+  /// Get enum from integer value.
+  /// 
+  /// Converts an integer value from the Muse SDK to the corresponding HsiPrecision enum.
+  /// Returns HsiPrecision.unknown for unrecognized values.
+  /// 
+  /// [value] The integer value from the SDK.
+  /// 
+  /// Returns the corresponding HsiPrecision enum value.
   static HsiPrecision fromValue(int value) {
     return HsiPrecision.values.firstWhere(
       (e) => e.value == value,
@@ -19,8 +29,15 @@ enum HsiPrecision {
 }
 
 /// Represents data received from a Muse EEG device.
-/// Provides properties for timestamp, EEG data, accelerometer data, battery level, and data quality indicator.
-/// Includes serialization methods for mapping to and from JSON-like structures.
+/// 
+/// This model encapsulates all types of data that can be received from a Muse EEG device,
+/// including raw EEG signals, accelerometer data, quality measurements, and derived data
+/// like band powers and HSI precision. It provides comprehensive data access methods
+/// and serialization support for platform channel communication.
+/// 
+/// The model supports both legacy EEG data format and the newer channel-based format,
+/// with automatic conversion between formats and convenient accessor methods for
+/// different data types and frequency bands.
 class MuseData {
   final DateTime timestamp;
   final List<double>? eegData; 
@@ -76,10 +93,16 @@ class MuseData {
     };
   }
 
-  /// Get EEG data as a list, optionally including AUX channels
+  /// Get EEG data as a list, excluding AUX channels.
+  /// 
+  /// Returns only the primary EEG channels (EEG1-EEG4) as a list of double values.
+  /// This is the most commonly used format for EEG data processing.
   List<double> get eegDataList => getChannelList(includeAux: false);
   
-  /// Get all channels (EEG + AUX) as a list
+  /// Get all channels (EEG + AUX) as a list.
+  /// 
+  /// Returns all available channels including both primary EEG channels and any
+  /// auxiliary channels that are present in the data.
   List<double> get allChannelsList => getChannelList(includeAux: true);
 
   List<double> getChannelList({bool includeAux = false}) {

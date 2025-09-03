@@ -1,5 +1,16 @@
-/// Connection state manager service
-/// Handles state persistence, synchronization, and recovery
+/// Connection state manager service.
+/// 
+/// This service provides comprehensive state management for Muse EEG device connections,
+/// including persistence, synchronization, recovery, and validation. It integrates
+/// with the connection state machine, retry manager, and error handler to provide
+/// a unified state management solution.
+/// 
+/// Features:
+/// - Multi-device state management with persistence
+/// - State validation and recovery mechanisms
+/// - Integration with retry and error handling services
+/// - Comprehensive connection statistics and reporting
+/// - Test mode support for unit testing
 import 'dart:convert';
 import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -57,8 +68,10 @@ class ConnectionStateManager {
   }
   
   /// Validate that a device exists and is available for operations
-  /// @param deviceId The device ID to validate
-  /// @return true if device is valid and available, false otherwise
+  /// 
+  /// Returns true if device is valid and available, false otherwise.
+  /// 
+  /// The [deviceId] parameter specifies the device ID to validate.
   bool validateDeviceInstance(String deviceId) {
     try {
       // Check if device has a state machine (has been seen before)
@@ -87,9 +100,11 @@ class ConnectionStateManager {
     }
   }
 
-  /// Ensure only one active connection per device
-  /// @param deviceId The device ID to check
-  /// @return true if device can have an active connection, false if already active
+  /// Check if a device can have an active connection
+  /// 
+  /// Returns true if device can have an active connection, false if already active.
+  /// 
+  /// The [deviceId] parameter specifies the device ID to check.
   bool canHaveActiveConnection(String deviceId) {
     try {
       final stateMachine = getDeviceStateMachine(deviceId);
@@ -104,36 +119,62 @@ class ConnectionStateManager {
     }
   }
 
-  /// Get the primary active device (first connected device)
-  /// @return device ID of primary device, or null if none connected
-  String? getPrimaryActiveDevice() {
+  /// Get the primary active device ID
+  /// 
+  /// Returns the device ID of the primary device, or null if none connected.
+  String? get primaryDeviceId {
     final connectedDevices = getConnectedDevices();
     return connectedDevices.isNotEmpty ? connectedDevices.first : null;
   }
-
-  /// Check if device is the primary active device
-  /// @param deviceId The device ID to check
-  /// @return true if device is primary active, false otherwise
+  
+  /// Get the primary active device ID (method version for tests)
+  /// 
+  /// Returns the device ID of the primary device, or null if none connected.
+  String? getPrimaryActiveDevice() {
+    return primaryDeviceId;
+  }
+  
+  /// Check if a device is the primary active device
+  /// 
+  /// Returns true if device is primary active, false otherwise.
+  /// 
+  /// The [deviceId] parameter specifies the device ID to check.
   bool isPrimaryActiveDevice(String deviceId) {
-    final primaryDevice = getPrimaryActiveDevice();
+    final primaryDevice = primaryDeviceId;
     return primaryDevice == deviceId;
   }
 
-  /// Get all devices that can be connected to
-  /// @return List of device IDs that are available for connection
-  List<String> getAvailableDevices() {
+  /// Get list of device IDs that are available for connection
+  /// 
+  /// Returns a list of device IDs that are available for connection.
+  List<String> get availableDeviceIds {
     return _deviceStateMachines.keys
         .where((deviceId) => canHaveActiveConnection(deviceId))
         .toList();
   }
+  
+  /// Get list of device IDs that are available for connection (method version for tests)
+  /// 
+  /// Returns a list of device IDs that are available for connection.
+  List<String> getAvailableDevices() {
+    return availableDeviceIds;
+  }
 
-  /// Get devices that are ready for data streaming
-  /// @return List of device IDs that are connected and ready for data
-  List<String> getDataStreamReadyDevices() {
+  /// Get list of device IDs that are connected and ready for data
+  /// 
+  /// Returns a list of device IDs that are connected and ready for data.
+  List<String> get connectedDeviceIds {
     return _deviceStateMachines.entries
         .where((entry) => entry.value.currentState == ConnectionState.connected)
         .map((entry) => entry.key)
         .toList();
+  }
+  
+  /// Get list of device IDs that are ready for data streaming (method version for tests)
+  /// 
+  /// Returns a list of device IDs that are connected and ready for data.
+  List<String> getDataStreamReadyDevices() {
+    return connectedDeviceIds;
   }
 
   /// Update device connection state

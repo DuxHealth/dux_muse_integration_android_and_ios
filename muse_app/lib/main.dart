@@ -1,22 +1,26 @@
 /// Main entry point for the Muse EEG app.
-/// Uses Flutter's MaterialApp to create a basic app with a home page that displays the status of the Muse EEG SDK.
-/// Implements platform channel integration for device discovery and connection management.
-library;
+/// 
+/// This module provides the Flutter application entry point and UI components for interacting
+/// with Muse EEG devices. It implements a clean separation of concerns where the UI layer
+/// delegates all business logic to the MuseController, maintaining a pure presentation layer.
+/// 
+/// The app uses Flutter's MaterialApp to create a modern UI with device discovery, connection
+/// management, and real-time signal monitoring capabilities.
 
 import 'package:flutter/material.dart';
 import 'dart:async';
-import 'services/muse_platform_channel.dart';
-import 'services/logging_service.dart';
+import 'controllers/muse_controller.dart';
 import 'models/muse_device.dart';
-import 'models/device_info.dart';
-import 'models/muse_error_event.dart';
+import 'models/device_signal_state.dart';
+import 'models/preset_option.dart';
+import 'services/muse_platform_channel.dart';
 
 // Removed: direct EventChannel usage here; handled inside MusePlatformChannel
 
+/// Application entry point.
+/// 
+/// Initializes and runs the Flutter application with the MyApp widget as the root.
 void main() {
-  // Initialize logging service for the app
-  LoggingService().initialize(loggerName: 'MuseEEGApp');
-  
   runApp(const MyApp());
 }
 
@@ -28,6 +32,11 @@ void main() {
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
+  /// Builds the MaterialApp widget with theme configuration.
+  /// 
+  /// [context] The build context for the widget.
+  /// 
+  /// Returns a MaterialApp widget configured with the app theme and home page.
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -67,193 +76,61 @@ class MyHomePage extends StatefulWidget {
 /// Maintains the list of discovered devices, initialization state, and current status message.
 /// 
 class _MyHomePageState extends State<MyHomePage> {
-  final MusePlatformChannel _museChannel = MusePlatformChannel();
-  final LoggingService _log = LoggingService();
+  late final MuseController _controller;
   bool _isInitialized = false;
-  bool _isScanning = false;
   List<MuseDevice> _devices = [];
   String _status = 'Not initialized';
   String _scanStatus = 'Ready to scan';
-  
-  // ADD THESE NEW ERROR HANDLING PROPERTIES:
   String? _lastError;
   DateTime? _lastErrorTime;
-  int _scanRetryCount = 0;
-  static const int _maxScanRetries = 3;
-  bool _isRecovering = false;
-
-  // Auto-reconnect state tracking
-  final Map<String, bool> _autoReconnectActive = {};
-  final Map<String, int> _retryAttempts = {};
-  final Map<String, int> _maxRetryAttempts = {};
-
-  // Deprecated single-device signal state (replaced by per-device state)
-  // Keeping minimal arrays for the legacy summary UI was removed.
 
   // Per-device signal state
-  final Map<String, _DeviceSignalState> _deviceSignals = {};
+  final Map<String, DeviceSignalState> _deviceSignals = {};
 
   // Device expansion state for showing comprehensive details
   final Map<String, bool> _expandedDevices = {};
 
-  void _ensureDeviceSignalState(String deviceId) {
-    _deviceSignals.putIfAbsent(deviceId, () => _DeviceSignalState(deviceId: deviceId));
-    
-    // Fetch preset information for connected devices
-    final device = _devices.firstWhere((d) => d.id == deviceId, orElse: () => throw StateError('Device not found'));
-    if (device.connectionState == 'CONNECTED') {
-      _fetchPresetInfo(deviceId);
-    }
-  }
+
   
-  /// Fetch preset information for a device
+  /// Fetch preset information for a device.
+  /// 
+  /// Retrieves available presets and current preset configuration for the specified device.
+  /// This information is used to determine which signals are supported by the device.
+  /// 
+  /// [deviceId] The unique identifier of the device to fetch preset info for.
   Future<void> _fetchPresetInfo(String deviceId) async {
-    final state = _deviceSignals[deviceId];
-    if (state == null) return;
-    
-    try {
-      // Fetch available presets and current preset in parallel
-      final results = await Future.wait([
-        _museChannel.getSupportedPresets(deviceId),
-        _museChannel.getCurrentPreset(deviceId),
-      ]);
-      
-      if (mounted) {
-        setState(() {
-          state.availablePresets = results[0] as List<PresetOption>;
-          state.currentPreset = results[1] as String?;
-          state.updateSignalSupport(state.availablePresets.firstWhere(
-            (preset) => preset.name == state.currentPreset,
-            orElse: () => PresetOption.fromMap({}),
-          ));
-        });
-      }
-    } catch (e) {
-      _log.error('Failed to fetch preset info for device $deviceId: $e');
-    }
+    await _controller.fetchPresetInfo(deviceId);
   }
   
-  /// Set preset for a device
+  /// Set preset for a device.
+  /// 
+  /// Applies the specified preset to the device, which determines which signals
+  /// are available for acquisition. Shows an error message if the operation fails.
+  /// 
+  /// [deviceId] The unique identifier of the device.
+  /// [presetName] The name of the preset to apply.
   Future<void> _setPreset(String deviceId, String presetName) async {
-    final state = _deviceSignals[deviceId];
-    if (state == null) return;
+    final success = await _controller.setPreset(deviceId, presetName);
     
-    final previousPreset = state.currentPreset;
-    
-    // Optimistically update UI
-    setState(() {
-      state.isApplyingPreset = true;
-    });
-    
-    try {
-      final success = await _museChannel.setPreset(deviceId, presetName);
-      
-      if (mounted) {
-        if (success) {
-          setState(() {
-            state.currentPreset = presetName;
-            state.isApplyingPreset = false;
-            state.updateSignalSupport(state.availablePresets.firstWhere(
-              (preset) => preset.name == state.currentPreset,
-              orElse: () => PresetOption.fromMap({}),
-            ));
-          });
-          
-          // Automatically stop signals that are no longer supported
-          final newPreset = state.availablePresets.firstWhere(
-            (preset) => preset.name == presetName,
-            orElse: () => PresetOption.fromMap({}),
-          );
-          await _stopUnsupportedSignals(deviceId, newPreset);
-          
-          // Optionally refresh current preset from device
-          _fetchPresetInfo(deviceId);
-        } else {
-          // Revert on failure
-          setState(() {
-            state.currentPreset = previousPreset;
-            state.isApplyingPreset = false;
-          });
-          
-          // Show error message
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('Failed to set preset: $presetName'),
-                backgroundColor: Colors.red,
-              ),
-            );
-          }
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          state.currentPreset = previousPreset;
-          state.isApplyingPreset = false;
-        });
-        
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error setting preset: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+    if (!success && mounted) {
+      // Show error message only on failure
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to set preset: $presetName'),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 
-  void _ensureDeviceSubscriptions(String deviceId) {
-    final state = _deviceSignals[deviceId];
-    if (state == null) return;
-    // Avoid duplicate subscriptions
-    state.eegSub ??= _museChannel.eegStreamFor(deviceId).listen((data) {
-      state.eegCount++;
-      setState(() {});
-    });
-    state.ppgSub ??= _museChannel.ppgStreamFor(deviceId).listen((data) {
-      state.ppgCount++;
-      setState(() {});
-    });
-    state.fnirSub ??= _museChannel.fnirStreamFor(deviceId).listen((data) {
-      state.fnirCount++;
-      setState(() {});
-    });
-    
-    // Quality measurement stream subscriptions
-    state.eegQualitySub ??= _museChannel.eegQualityStreamFor(deviceId).listen((data) {
-      state.eegQualityCount++;
-      setState(() {});
-    });
-    state.ppgQualitySub ??= _museChannel.ppgQualityStreamFor(deviceId).listen((data) {
-      state.ppgQualityCount++;
-      setState(() {});
-    });
-    state.heartQualitySub ??= _museChannel.heartQualityStreamFor(deviceId).listen((data) {
-      state.heartQualityCount++;
-      setState(() {});
-    });
-    state.artifactsSub ??= _museChannel.artifactsStreamFor(deviceId).listen((data) {
-      state.artifactsCount++;
-      setState(() {});
-    });
-    
-    // New EEG-derived data stream subscriptions
-    state.hsiPrecisionSub ??= _museChannel.hsiPrecisionStreamFor(deviceId).listen((data) {
-      state.hsiPrecisionCount++;
-      setState(() {});
-    });
-    state.bandPowersSub ??= _museChannel.bandPowersStreamFor(deviceId).listen((data) {
-      state.bandPowersCount++;
-      setState(() {});
-    });
-    state.eegDerivedSub ??= _museChannel.eegDerivedStreamFor(deviceId).listen((data) {
-      state.eegDerivedCount++;
-      setState(() {});
-    });
-  }
 
-  /// Toggle the expansion state of a device to show/hide comprehensive details
+
+  /// Toggle the expansion state of a device to show/hide comprehensive details.
+  /// 
+  /// When expanding a device, automatically fetches preset information to display
+  /// available signal configurations and current preset settings.
+  /// 
+  /// [deviceId] The unique identifier of the device to toggle expansion for.
   void _toggleDeviceExpansion(String deviceId) {
     setState(() {
       _expandedDevices[deviceId] = !(_expandedDevices[deviceId] ?? false);
@@ -265,94 +142,32 @@ class _MyHomePageState extends State<MyHomePage> {
     }
   }
 
-  void _teardownDeviceSubscriptions(String deviceId) {
-    final state = _deviceSignals[deviceId];
-    if (state == null) return;
-    state.eegSub?.cancel();
-    state.ppgSub?.cancel();
-    state.fnirSub?.cancel();
-    state.eegSub = null;
-    state.ppgSub = null;
-    state.fnirSub = null;
-    
-    // Cancel quality measurement stream subscriptions
-    state.eegQualitySub?.cancel();
-    state.ppgQualitySub?.cancel();
-    state.heartQualitySub?.cancel();
-    state.artifactsSub?.cancel();
-    state.eegQualitySub = null;
-    state.ppgQualitySub = null;
-    state.heartQualitySub = null;
-    state.artifactsSub = null;
-    
-    // Cancel new EEG-derived data stream subscriptions
-    state.hsiPrecisionSub?.cancel();
-    state.bandPowersSub?.cancel();
-    state.eegDerivedSub?.cancel();
-    state.hsiPrecisionSub = null;
-    state.bandPowersSub = null;
-    state.eegDerivedSub = null;
-  }
+
 
   /// Build the comprehensive device details widget
   Widget _buildDeviceDetails(MuseDevice device) {
-    return FutureBuilder<DeviceInfo?>(
-      future: _museChannel.getDeviceInfo(device.id),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(
-            child: Padding(
-              padding: EdgeInsets.all(16.0),
-              child: CircularProgressIndicator(),
-            ),
-          );
-        }
-        
-        if (snapshot.hasData && snapshot.data != null) {
-          final deviceInfo = snapshot.data!;
-          return _buildComprehensiveDeviceInfo(deviceInfo, device.id);
-        }
-        
-        return const Padding(
-          padding: EdgeInsets.all(16.0),
-          child: Text('Unable to load device details'),
-        );
-      },
-    );
-  }
-
-  /// Build the comprehensive device information display
-  Widget _buildComprehensiveDeviceInfo(DeviceInfo deviceInfo, String deviceId) {
+    // For now, show basic device info without fetching detailed info
+    // This could be enhanced later by adding device info to the controller
     return Padding(
       padding: const EdgeInsets.all(16.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildInfoSection('Identity', [
-            _buildInfoRow('Device ID', deviceInfo.deviceId),
-            _buildInfoRow('Family', deviceInfo.family),
+          _buildInfoSection('Device Information', [
+            _buildInfoRow('Device ID', device.id),
+            _buildInfoRow('Name', device.name),
+            _buildInfoRow('Address', device.address),
+            _buildInfoRow('Model', device.model ?? 'Unknown'),
+            _buildInfoRow('Firmware', device.firmwareVersion ?? 'Unknown'),
+            _buildInfoRow('Battery', device.batteryLevel != null ? '${device.batteryLevel}%' : 'Unknown'),
           ]),
-          _buildInfoSection('Firmware', [
-            _buildInfoRow('Version', deviceInfo.firmwareVersion ?? 'Unknown'),
-            _buildInfoRow('Build', deviceInfo.firmwareBuild ?? 'Unknown'),
-            _buildInfoRow('Type', deviceInfo.firmwareType ?? 'Unknown'),
-          ]),
-          _buildInfoSection('Configuration', [
-            _buildInfoRow('Serial Number', deviceInfo.serialNumber ?? 'Unknown'),
-            _buildInfoRow('Sampling Rate', '${deviceInfo.samplingFrequencyHz?.toStringAsFixed(0)} Hz'),
-            _buildInfoRow('Gain', deviceInfo.gain?.toStringAsFixed(2) ?? 'Unknown'),
-          ]),
-          _buildPresetSection(deviceId),
-          _buildInfoSection('Battery', [
-            _buildBatteryIndicator(deviceInfo.batteryPercent),
-          ]),
-          _buildInfoSection('EEG Channels', [
-            _buildChannelGrid(deviceInfo.eegChannels),
-          ]),
+          _buildPresetSection(device.id),
         ],
       ),
     );
   }
+
+
 
   /// Build an information section with title and content
   Widget _buildInfoSection(String title, List<Widget> children) {
@@ -402,87 +217,7 @@ class _MyHomePageState extends State<MyHomePage> {
     );
   }
 
-  /// Build a battery indicator widget
-  Widget _buildBatteryIndicator(double? batteryPercent) {
-    if (batteryPercent == null) {
-      return _buildInfoRow('Level', 'Unknown');
-    }
-    
-    final color = batteryPercent > 50 ? Colors.green : 
-                  batteryPercent > 20 ? Colors.orange : Colors.red;
-    
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4.0),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 120,
-            child: Text(
-              'Level',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Row(
-              children: [
-                Icon(
-                  Icons.battery_full,
-                  color: color,
-                  size: 20,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  '${batteryPercent.toStringAsFixed(1)}%',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: color,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 
-  /// Build a channel grid widget
-  Widget _buildChannelGrid(List<String> channels) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4.0),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-            SizedBox(
-              width: 120,
-              child: Text(
-              'Channels',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Wrap(
-              spacing: 8.0,
-              runSpacing: 4.0,
-              children: channels.map((channel) => Chip(
-                label: Text(channel),
-                backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
-                labelStyle: TextStyle(
-                  color: Theme.of(context).colorScheme.onSecondaryContainer,
-                  fontSize: 12,
-                ),
-              )).toList(),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 
   /// Build a preset selection section
   Widget _buildPresetSection(String deviceId) {
@@ -651,13 +386,7 @@ class _MyHomePageState extends State<MyHomePage> {
     );
   }
 
-  /// Validate if a signal can be started for a device based on current preset
-  bool _canStartSignal(String deviceId, String signalType) {
-    final state = _deviceSignals[deviceId];
-    if (state == null) return false;
-    
-    return state.isSignalSupported(signalType);
-  }
+
 
   /// Show error message when trying to start an unsupported signal
   void _showUnsupportedSignalError(BuildContext context, String signalType, String? currentPreset) {
@@ -675,878 +404,189 @@ class _MyHomePageState extends State<MyHomePage> {
     );
   }
 
-  /// Automatically stop signals that are no longer supported by the current preset
-  Future<void> _stopUnsupportedSignals(String deviceId, PresetOption newPreset) async {
-    final state = _deviceSignals[deviceId];
-    if (state == null) return;
-
-    try {
-      _log.info('Checking for unsupported signals after preset change to ${newPreset.name} for device $deviceId');
-      
-      // Stop EEG if no longer supported
-      if (state.isEegActive && !newPreset.supportsEeg) {
-        _log.info('Stopping EEG for $deviceId: no longer supported by preset ${newPreset.name}');
-        await _museChannel.stopEeg(deviceId);
-        setState(() {
-          state.isEegActive = false;
-        });
-        
-        // Show notification to user
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('EEG stopped: not supported by preset ${newPreset.name}'),
-              backgroundColor: Colors.orange[700],
-              duration: const Duration(seconds: 3),
-            ),
-          );
-        }
-      }
-
-      // Stop PPG if no longer supported
-      if (state.isPpgActive && !newPreset.supportsPpg) {
-        _log.info('Stopping PPG for $deviceId: no longer supported by preset ${newPreset.name}');
-        await _museChannel.stopPpg(deviceId);
-        setState(() {
-          state.isPpgActive = false;
-        });
-        
-        // Show notification to user
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('PPG stopped: not supported by preset ${newPreset.name}'),
-              backgroundColor: Colors.orange[700],
-              duration: const Duration(seconds: 3),
-            ),
-          );
-        }
-      }
-
-      // Stop FNIR if no longer supported
-      if (state.isFnirActive && !newPreset.supportsOptics) {
-        _log.info('Stopping FNIR for $deviceId: no longer supported by preset ${newPreset.name}');
-        await _museChannel.stopFnir(deviceId);
-        setState(() {
-          state.isFnirActive = false;
-        });
-        
-        // Show notification to user
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('FNIR stopped: not supported by preset ${newPreset.name}'),
-              backgroundColor: Colors.orange[700],
-              duration: const Duration(seconds: 3),
-            ),
-          );
-        }
-      }
-    } catch (e) {
-      _log.error('Failed to stop unsupported signals for device $deviceId: $e');
-    }
-  }
-
   @override
   void initState() {
     super.initState();
-    _setupEventListeners();
+    _controller = MuseController.createDefault();
+    _setupControllerSubscriptions();
   }
 
-  void _setupEventListeners() {
-    // Enhanced error handling for error events
-    _museChannel.errorEventsStream.listen(
-      (eventString) {
-        _handleError('Platform Error: $eventString');
-      },
-      onError: (error) {
-        _handleError('Stream Error: $error');
-      },
-    );
-
-    // Listen to typed error events for auto-reconnect
-    _museChannel.errorStream.listen(
-      (errorEvent) {
-        _handleTypedError(errorEvent);
-      },
-      onError: (error) {
-        _log.error('Error stream error: $error');
-      },
-    );
-
-    // Listen to all events from the platform
-    _museChannel.eventsStream.listen(
-      (event) {
-        _handleEvent(event);
-      },
-      onError: (error) {
-        _handleError('Event Stream Error: $error');
-      },
-    );
-
-    // Per-device stream subscriptions are managed on connection events
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
 
-  /// Centralized error handling with recovery logic
-  void _handleError(String errorMessage, {bool isRecoverable = true}) {
-    setState(() {
-      _lastError = errorMessage;
-      _lastErrorTime = DateTime.now();
-      _status = errorMessage;
-      
-      // Auto-recovery for scan errors
-      if (isRecoverable && _isScanning && _scanRetryCount < _maxScanRetries) {
-        _scheduleScanRetry();
-      }
-    });
-    
-    // Log error for debugging
-    _log.error('Muse App Error: $errorMessage');
-  }
-
-  /// Handle typed error events for auto-reconnect
-  void _handleTypedError(MuseErrorEvent errorEvent) {
-    final deviceId = errorEvent.deviceId;
-    if (deviceId == null) return;
-
-    // Handle connection-related errors that should trigger auto-reconnect
-    if (errorEvent.operation == 'connect' && 
-        (errorEvent.code == 'CONNECT_TIMEOUT' || errorEvent.code == 'CONNECT_FAILURE')) {
-      
-      // Start auto-reconnect if not already active
-      if (!(_autoReconnectActive[deviceId] ?? false)) {
-        _startAutoReconnect(deviceId);
-      }
-    }
-
-    // Log the error
-    _log.error('Typed Error: ${errorEvent.code} - ${errorEvent.message} for device $deviceId');
-  }
-
-  /// Start auto-reconnect for a device
-  void _startAutoReconnect(String deviceId) {
-    if (_autoReconnectActive[deviceId] ?? false) return;
-
-    setState(() {
-      _autoReconnectActive[deviceId] = true;
-      _retryAttempts[deviceId] = 0;
-      _maxRetryAttempts[deviceId] = 3;
-    });
-
-    // Start auto-reconnect with default config (3 attempts, 1s base delay)
-    _museChannel.startAutoReconnect(deviceId);
-
-    // Listen for retry attempts to update UI attempt counters
-    _museChannel.retryAttemptsStream
-        .where((a) => a.deviceId == deviceId)
-        .listen((attempt) {
-      setState(() {
-        _retryAttempts[deviceId] = attempt.attemptNumber - 1; // button shows +1
-      });
-    });
-    
-    _log.info('Started auto-reconnect for device $deviceId');
-  }
-
-  /// Stop auto-reconnect for a device
-  void _stopAutoReconnect(String deviceId) {
-    if (!(_autoReconnectActive[deviceId] ?? false)) return;
-
-    setState(() {
-      _autoReconnectActive[deviceId] = false;
-      _retryAttempts[deviceId] = 0;
-      _maxRetryAttempts[deviceId] = 0;
-    });
-
-    _museChannel.stopAutoReconnect(deviceId);
-    
-    _log.info('Stopped auto-reconnect for device $deviceId');
-  }
-
-  /// Schedule automatic scan retry with exponential backoff
-  void _scheduleScanRetry() {
-    if (_scanRetryCount >= _maxScanRetries) {
-      _handleError('Scan failed after $_maxScanRetries attempts. Please try manually.', isRecoverable: false);
-      return;
-    }
-
-    setState(() {
-      _isRecovering = true;
-      _scanStatus = 'Retrying scan... (${_scanRetryCount + 1}/$_maxScanRetries)';
-    });
-
-    // Exponential backoff: 1s, 2s, 4s
-    final delay = Duration(seconds: 1 << _scanRetryCount);
-    
-    Future.delayed(delay, () async {
-      if (mounted && _isScanning) {
-        try {
-          await _museChannel.startDeviceScan();
-          _scanRetryCount = 0; // Reset on success
-        } catch (e) {
-          _scanRetryCount++;
-          _scheduleScanRetry();
-        }
-      }
-    });
-  }
-
-  /// Enhanced event handling with error recovery
-  void _handleEvent(dynamic event) {
-    try {
-      if (event is Map) {
-        // Convert Map<Object?, Object?> to Map<String, dynamic> if needed
-        final Map<String, dynamic> safeEvent = event is Map<String, dynamic> 
-            ? event 
-            : Map<String, dynamic>.fromEntries(
-                event.entries.map((entry) => MapEntry(
-                  entry.key.toString(),
-                  entry.value,
-                )),
-              );
-        
-        final eventType = safeEvent['type'] as String?;
-        
-        switch (eventType) {
-          case 'deviceDiscovery':
-            _handleDeviceDiscovery(safeEvent);
-            break;
-            
-          case 'scanStatus':
-            _handleScanStatus(safeEvent);
-            break;
-            
-          case 'connectionStatus':
-            _handleConnectionStatus(safeEvent);
-            break;
-            
-          case 'connectionError':
-          case 'scanError':
-          case 'discoveryError':
-            _handleOperationError(safeEvent);
-            break;
-            
-          case 'dataPacket':
-            // Signal/quality data is handled by stream APIs; ignore here to avoid log spam
-            break;
-            
-          default:
-            _log.warn('Unknown event type: $eventType');
-        }
-      }
-    } catch (e) {
-      _handleError('Event processing error: $e');
-    }
-  }
-
-  /// Handle device discovery events with error recovery
-  void _handleDeviceDiscovery(Map<String, dynamic> event) {
-    try {
-      final data = event['data'];
-      if (data is! Map) {
-        _log.warn('Device discovery data is not a Map: $data');
-        return;
-      }
-      
-      // Convert data to Map<String, dynamic> if needed
-      final Map<String, dynamic> safeData = data is Map<String, dynamic> 
-          ? data 
-          : Map<String, dynamic>.fromEntries(
-              data.entries.map((entry) => MapEntry(
-                entry.key.toString(),
-                entry.value,
-              )),
-            );
-      
-      final devices = safeData['devices'] as List<dynamic>? ?? [];
-      final scanActive = safeData['scanActive'] as bool? ?? false;
-      
-      setState(() {
-        _devices = devices.map((device) {
-          // Convert each device to Map<String, dynamic> before passing to MuseDevice.fromMap
-          if (device is Map<String, dynamic>) {
-            return MuseDevice.fromMap(device);
-          } else if (device is Map) {
-            final safeDevice = Map<String, dynamic>.fromEntries(
-              device.entries.map((entry) => MapEntry(
-                entry.key.toString(),
-                entry.value,
-              )),
-            );
-            return MuseDevice.fromMap(safeDevice);
-          } else {
-            _log.warn('Device is not a Map: $device');
-            return null;
-          }
-        }).where((device) => device != null).cast<MuseDevice>().toList();
-        
-        _isScanning = scanActive;
-        _scanStatus = 'Found ${_devices.length} devices';
-        _scanRetryCount = 0; // Reset retry count on successful discovery
-        _isRecovering = false;
-      });
-    } catch (e) {
-      _handleError('Device discovery processing error: $e');
-    }
-  }
-
-  /// Handle scan status events with error recovery
-  void _handleScanStatus(Map<String, dynamic> event) {
-    try {
-      final data = event['data'];
-      if (data is! Map) {
-        _log.warn('Scan status data is not a Map: $data');
-        return;
-      }
-      
-      // Convert data to Map<String, dynamic> if needed
-      final Map<String, dynamic> safeData = data is Map<String, dynamic> 
-          ? data 
-          : Map<String, dynamic>.fromEntries(
-              data.entries.map((entry) => MapEntry(
-                entry.key.toString(),
-                entry.value,
-              )),
-            );
-      
-      final status = safeData['status'] as String;
-      final message = safeData['message'] as String;
-      
-      setState(() {
-        _isScanning = status == 'started';
-        _scanStatus = message;
-        
-        if (status == 'started') {
-          _scanRetryCount = 0; // Reset retry count when scan starts
-          _isRecovering = false;
-        }
-      });
-    } catch (e) {
-      _handleError('Scan status processing error: $e');
-    }
-  }
-
-  /// Handle connection status events with error recovery
-  void _handleConnectionStatus(Map<String, dynamic> event) {
-    try {
-      // Event already typed as Map<String, dynamic>
-      final Map<String, dynamic> safeEvent = event;
-      
-      final data = safeEvent['data'];
-      if (data is! Map) {
-        _log.warn('Connection status data is not a Map: $data');
-        return;
-      }
-      
-      // Convert data to Map<String, dynamic> if needed
-      final Map<String, dynamic> safeData = data is Map<String, dynamic> 
-          ? data 
-          : Map<String, dynamic>.fromEntries(
-              data.entries.map((entry) => MapEntry(
-                entry.key.toString(),
-                entry.value,
-              )),
-            );
-      
-      final deviceId = safeData['id'] as String;
-      final connectionState = safeData['connectionState'] as String;
-      
-      // Add debug logging
-      _log.info('Connection status received: $connectionState for device $deviceId');
-      _log.info('Raw connection status data: $safeData');
-      
-      setState(() {
-        final deviceIndex = _devices.indexWhere((d) => d.id == deviceId);
-        if (deviceIndex != -1) {
-          _devices[deviceIndex] = _devices[deviceIndex].copyWith(
-            connectionState: connectionState,
-            isConnected: connectionState == 'CONNECTED',
-            // Add connection timestamps
-            connectionStartTime: connectionState == 'CONNECTED' 
-                ? DateTime.now() 
-                : _devices[deviceIndex].connectionStartTime,
-            lastConnectionTime: DateTime.now(),
-          );
-          
-          // Update status message
-          if (connectionState == 'CONNECTED') {
-            _status = 'Connected to ${_devices[deviceIndex].name}';
-            // Stop auto-reconnect when device successfully connects
-            _stopAutoReconnect(deviceId);
-          } else if (connectionState == 'DISCONNECTED') {
-            _status = 'Disconnected from ${_devices[deviceIndex].name}';
-          } else if (connectionState == 'CONNECTING') {
-            _status = 'Connecting to ${_devices[deviceIndex].name}...';
-          } else if (connectionState == 'DISCONNECTING') {
-            _status = 'Disconnecting from ${_devices[deviceIndex].name}...';
-          }
-          
-          _log.info('Device ${_devices[deviceIndex].name} state updated to: $connectionState');
-        } else {
-          _log.warn('Device with ID $deviceId not found in device list');
-        }
-
-        // Maintain per-device signal state and subscriptions
-        if (connectionState == 'CONNECTED') {
-          _ensureDeviceSignalState(deviceId);
-          _ensureDeviceSubscriptions(deviceId);
-        } else if (connectionState == 'DISCONNECTED') {
-          _teardownDeviceSubscriptions(deviceId);
-          _deviceSignals.remove(deviceId);
-        }
-      });
-    } catch (e) {
-      _handleError('Connection status processing error: $e');
-    }
-  }
-
-  /// Handle operation errors with recovery suggestions
-  void _handleOperationError(Map<String, dynamic> event) {
-    try {
-      final dataVal = event['data'];
-      if (dataVal is! Map) {
-        _log.warn('Operation error data is not a Map: $dataVal');
-        return;
-      }
-      final Map<String, dynamic> data = dataVal is Map<String, dynamic>
-          ? dataVal
-          : Map<String, dynamic>.fromEntries(
-              dataVal.entries.map((entry) => MapEntry(
-                    entry.key.toString(),
-                    entry.value,
-                  )),
-            );
-      final error = data['error'] as String? ?? 'Unknown error';
-      final details = data['details'] as String?;
-      
-      String userMessage = error == 'Unknown error'
-          ? 'Error occurred while connecting to the device'
-          : error;
-      
-      // Provide friendlier message for common codes
-      final code = (data['code'] as String?)?.toUpperCase();
-      if (code == 'CONNECT_FAILURE' || code == 'DEVICE_NOT_FOUND') {
-        userMessage = 'Device not found. Please make sure your device is on and in pairing mode';
-      }
-      if (details != null) {
-        userMessage += '\n\nDetails: $details';
-      }
-      
-      // Add recovery suggestions based on error type
-      if (error.toLowerCase().contains('scan')) {
-        userMessage += '\n\nSuggestion: Try stopping and restarting the scan.';
-      } else if (error.toLowerCase().contains('connection')) {
-        userMessage += '\n\nSuggestion: Check if the device is still nearby and try reconnecting.';
-      } else if (error.toLowerCase().contains('permission')) {
-        userMessage += '\n\nSuggestion: Grant the required permissions in device settings.';
-      }
-      
-      _handleError(userMessage, isRecoverable: true);
-    } catch (e) {
-      _handleError('Error processing operation error: $e');
-    }
-  }
-
-  /// Enhanced scan toggle with error recovery
-  Future<void> _toggleScan() async {
-    if (!_isInitialized) {
-      _handleError('Please initialize SDK first', isRecoverable: false);
-      return;
-    }
-
-    try {
-      if (_isScanning) {
-        await _museChannel.stopDeviceScan();
+  void _setupControllerSubscriptions() {
+    // Subscribe to controller streams for UI updates
+    _controller.devices$.listen((devices) {
+      if (mounted) {
         setState(() {
-          _scanRetryCount = 0; // Reset retry count when manually stopping
-          _isRecovering = false;
+          _devices = devices;
         });
-      } else {
-        await _museChannel.startDeviceScan();
       }
-    } catch (e) {
-      _handleError('Scan operation failed: $e');
+    });
+
+    _controller.status$.listen((status) {
+      if (mounted) {
+        setState(() {
+          _status = status;
+        });
+      }
+    });
+
+    _controller.errorMessage$.listen((errorMessage) {
+      if (mounted) {
+        setState(() {
+          _lastError = errorMessage;
+          _lastErrorTime = errorMessage != null ? DateTime.now() : null;
+        });
+      }
+    });
+
+    _controller.signals$.listen((signals) {
+      if (mounted) {
+        setState(() {
+          _deviceSignals.clear();
+          _deviceSignals.addAll(signals);
+        });
+      }
+    });
+
+    _controller.scanStatus$.listen((scanStatus) {
+      if (mounted) {
+        setState(() {
+          _scanStatus = scanStatus;
+        });
+      }
+    });
+  }
+
+
+
+
+
+
+
+
+
+  /// Toggle scan state
+  Future<void> _toggleScan() async {
+    if (_controller.isScanning) {
+      await _controller.stopScan();
+    } else {
+      await _controller.startScan();
     }
   }
 
-  /// Enhanced device connection with error recovery
+  /// Connect to a device
   Future<void> _connectDevice(MuseDevice device) async {
-    try {
-      _log.info('Initiating connection to device: ${device.name} (${device.id})');
-      
-      // Update device state immediately to show connecting
-      setState(() {
-        final deviceIndex = _devices.indexWhere((d) => d.id == device.id);
-        if (deviceIndex != -1) {
-          _devices[deviceIndex] = _devices[deviceIndex].copyWith(
-            connectionState: 'CONNECTING',
-            isConnected: false,
-          );
-        }
-        _status = 'Connecting to ${device.name}...';
-      });
-      
-      _log.info('Calling native connectDevice for device: ${device.id}');
-      await _museChannel.connectDevice(device.id);
-      _log.info('Native connectDevice completed for device: ${device.id}');
-      
-      // Note: Don't update state here - wait for connection status event
-      // The native layer will send the actual connection state
-    } catch (e) {
-      _log.error('Connection failed for device ${device.id}: $e');
-      
-      // Start auto-reconnect for this device
-      _startAutoReconnect(device.id);
-      
-      // Revert to previous state on error
-      setState(() {
-        final deviceIndex = _devices.indexWhere((d) => d.id == device.id);
-        if (deviceIndex != -1) {
-          _devices[deviceIndex] = _devices[deviceIndex].copyWith(
-            connectionState: 'DISCONNECTED',
-            isConnected: false,
-          );
-        }
-      });
-      _handleError('Connection failed: $e\n\nSuggestion: Ensure the device is nearby and not connected to another app.');
-    }
+    await _controller.connect(device.id);
   }
 
-  /// Enhanced device disconnection with error recovery
+  /// Disconnect from a device
   Future<void> _disconnectDevice(MuseDevice device) async {
-    try {
-      // Stop auto-reconnect for this device
-      _stopAutoReconnect(device.id);
-      
-      // Update device state immediately to show disconnecting
-      setState(() {
-        final deviceIndex = _devices.indexWhere((d) => d.id == device.id);
-        if (deviceIndex != -1) {
-          _devices[deviceIndex] = _devices[deviceIndex].copyWith(
-            connectionState: 'DISCONNECTING',
-            isConnected: false,
-          );
-        }
-        _status = 'Disconnecting from ${device.name}...';
-      });
-      
-      await _museChannel.disconnectDevice(device.id);
-      
-      // Note: Don't update state here - wait for connection status event
-    } catch (e) {
-      // Revert to previous state on error
-      setState(() {
-        final deviceIndex = _devices.indexWhere((d) => d.id == device.id);
-        if (deviceIndex != -1) {
-          _devices[deviceIndex] = _devices[deviceIndex].copyWith(
-            connectionState: 'CONNECTED',
-            isConnected: true,
-          );
-        }
-      });
-      _handleError('Disconnection failed: $e\n\nSuggestion: Try force-closing the app if the device remains connected.');
-    }
+    await _controller.disconnect(device.id);
   }
 
   // --- Signal Control Methods ---
-  // Per-device helpers and transmission toggling
-  Future<bool> _ensureTxOn(String deviceId) async {
-    final state = _deviceSignals[deviceId];
-    if (state == null) return false;
-    if (state.dataTxEnabled) return true;
-    final ok = await _museChannel.startDataStream(deviceId);
-    if (ok) setState(() { state.dataTxEnabled = true; });
-    return ok;
-  }
-
-  Future<void> _maybeTxOff(String deviceId) async {
-    final state = _deviceSignals[deviceId];
-    if (state == null) return;
-    if (!state.isEegActive && !state.isPpgActive && !state.isFnirActive && state.dataTxEnabled) {
-      final ok = await _museChannel.stopDataStream(deviceId);
-      if (ok) setState(() { state.dataTxEnabled = false; });
-    }
-  }
 
   Future<void> _startEegFor(String deviceId) async {
-    try {
-      // Validate signal support before starting
-      if (!_canStartSignal(deviceId, 'eeg')) {
-        final state = _deviceSignals[deviceId];
-        _showUnsupportedSignalError(context, 'EEG', state?.currentPreset);
-        return;
-      }
-      
-      _log.info('Starting EEG for $deviceId');
-      if (!await _ensureTxOn(deviceId)) return;
-      final ok = await _museChannel.startEeg(deviceId);
-      if (ok) {
-        setState(() {
-          final state = _deviceSignals[deviceId];
-          if (state != null) {
-            state.isEegActive = true;
-            state.eegCount = 0;
-          }
-        });
-      }
-    } catch (e) {
-      _log.error('Failed to start EEG for device $deviceId: $e');
+    final success = await _controller.startEeg(deviceId);
+    if (!success && mounted) {
+      _showUnsupportedSignalError(context, 'EEG', _deviceSignals[deviceId]?.currentPreset);
     }
   }
 
   Future<void> _stopEegFor(String deviceId) async {
-    _log.info('Stopping EEG for $deviceId');
-    final ok = await _museChannel.stopEeg(deviceId);
-    if (ok) {
-      setState(() { _deviceSignals[deviceId]?.isEegActive = false; });
-      await _maybeTxOff(deviceId);
-    }
+    await _controller.stopEeg(deviceId);
   }
 
   Future<void> _startPpgFor(String deviceId) async {
-    try {
-      // Validate signal support before starting
-      if (!_canStartSignal(deviceId, 'ppg')) {
-        final state = _deviceSignals[deviceId];
-        _showUnsupportedSignalError(context, 'PPG', state?.currentPreset);
-        return;
-      }
-      
-      _log.info('Starting PPG for $deviceId');
-      if (!await _ensureTxOn(deviceId)) return;
-      final ok = await _museChannel.startPpg(deviceId);
-      if (ok) {
-        setState(() {
-          final state = _deviceSignals[deviceId];
-          if (state != null) {
-            state.isPpgActive = true;
-            state.ppgCount = 0;
-          }
-        });
-      }
-    } catch (e) {
-      _log.error('Failed to start PPG for device $deviceId: $e');
+    final success = await _controller.startPpg(deviceId);
+    if (!success && mounted) {
+      _showUnsupportedSignalError(context, 'PPG', _deviceSignals[deviceId]?.currentPreset);
     }
   }
 
   Future<void> _stopPpgFor(String deviceId) async {
-    _log.info('Stopping PPG for $deviceId');
-    final ok = await _museChannel.stopPpg(deviceId);
-    if (ok) {
-      setState(() { _deviceSignals[deviceId]?.isPpgActive = false; });
-      await _maybeTxOff(deviceId);
-    }
+    await _controller.stopPpg(deviceId);
   }
 
   Future<void> _startFnirFor(String deviceId) async {
-    try {
-      // Validate signal support before starting
-      if (!_canStartSignal(deviceId, 'optics')) {
-        final state = _deviceSignals[deviceId];
-        _showUnsupportedSignalError(context, 'FNIR (Optics)', state?.currentPreset);
-        return;
-      }
-      
-      _log.info('Starting FNIR for $deviceId');
-      if (!await _ensureTxOn(deviceId)) return;
-      final ok = await _museChannel.startFnir(deviceId);
-      if (ok) {
-        setState(() {
-          final state = _deviceSignals[deviceId];
-          if (state != null) {
-            state.isFnirActive = true;
-            state.fnirCount = 0;
-          }
-        });
-      }
-    } catch (e) {
-      _log.error('Failed to start FNIR for device $deviceId: $e');
+    final success = await _controller.startFnir(deviceId);
+    if (!success && mounted) {
+      _showUnsupportedSignalError(context, 'FNIR (Optics)', _deviceSignals[deviceId]?.currentPreset);
     }
   }
 
   Future<void> _stopFnirFor(String deviceId) async {
-    _log.info('Stopping FNIR for $deviceId');
-    final ok = await _museChannel.stopFnir(deviceId);
-    if (ok) {
-      setState(() { _deviceSignals[deviceId]?.isFnirActive = false; });
-      await _maybeTxOff(deviceId);
-    }
+    await _controller.stopFnir(deviceId);
   }
 
   // --- Quality measurement controls ---
   Future<void> _startEegQualityFor(String deviceId) async {
-    try {
-      _log.info('Starting EEG quality measurement for $deviceId');
-      final ok = await _museChannel.startEegQuality(deviceId);
-      if (ok) {
-        setState(() {
-          final state = _deviceSignals[deviceId];
-          if (state != null) {
-            state.isEegQualityActive = true;
-            state.eegQualityCount = 0;
-          }
-        });
-      }
-    } catch (e) {
-      _log.error('Failed to start EEG quality measurement for device $deviceId: $e');
-    }
+    await _controller.startEegQuality(deviceId);
   }
 
   Future<void> _stopEegQualityFor(String deviceId) async {
-    _log.info('Stopping EEG quality measurement for $deviceId');
-    final ok = await _museChannel.stopEegQuality(deviceId);
-    if (ok) {
-      setState(() { _deviceSignals[deviceId]?.isEegQualityActive = false; });
-    }
+    await _controller.stopEegQuality(deviceId);
   }
 
   Future<void> _startPpgQualityFor(String deviceId) async {
-    try {
-      _log.info('Starting PPG quality measurement for $deviceId');
-      final ok = await _museChannel.startPpgQuality(deviceId);
-      if (ok) {
-        setState(() {
-          final state = _deviceSignals[deviceId];
-          if (state != null) {
-            state.isPpgQualityActive = true;
-            state.ppgQualityCount = 0;
-          }
-        });
-      }
-    } catch (e) {
-      _log.error('Failed to start PPG quality measurement for device $deviceId: $e');
-    }
+    await _controller.startPpgQuality(deviceId);
   }
 
   Future<void> _stopPpgQualityFor(String deviceId) async {
-    _log.info('Stopping PPG quality measurement for $deviceId');
-    final ok = await _museChannel.stopPpgQuality(deviceId);
-    if (ok) {
-      setState(() { _deviceSignals[deviceId]?.isPpgQualityActive = false; });
-    }
+    await _controller.stopPpgQuality(deviceId);
   }
 
   Future<void> _startFnirQualityFor(String deviceId) async {
-    try {
-      _log.info('Starting fNIRS quality measurement for $deviceId');
-      final ok = await _museChannel.startFnirQuality(deviceId);
-      if (ok) {
-        setState(() {
-          final state = _deviceSignals[deviceId];
-          if (state != null) {
-            state.isFnirQualityActive = true;
-            // Note: fNIRS quality is backed by artifacts, so we don't reset artifactsCount
-          }
-        });
-      }
-    } catch (e) {
-      _log.error('Failed to start fNIRS quality measurement for device $deviceId: $e');
-    }
+    await _controller.startFnirQuality(deviceId);
   }
 
   Future<void> _stopFnirQualityFor(String deviceId) async {
-    _log.info('Stopping fNIRS quality measurement for $deviceId');
-    final ok = await _museChannel.stopFnirQuality(deviceId);
-    if (ok) {
-      setState(() { _deviceSignals[deviceId]?.isFnirQualityActive = false; });
-    }
+    await _controller.stopFnirQuality(deviceId);
   }
 
   Future<void> _startArtifactsFor(String deviceId) async {
-    try {
-      _log.info('Starting artifacts detection for $deviceId');
-      final ok = await _museChannel.startArtifacts(deviceId);
-      if (ok) {
-        setState(() {
-          final state = _deviceSignals[deviceId];
-          if (state != null) {
-            state.isArtifactsActive = true;
-            state.artifactsCount = 0;
-          }
-        });
-      }
-    } catch (e) {
-      _log.error('Failed to start artifacts detection for device $deviceId: $e');
-    }
+    await _controller.startArtifacts(deviceId);
   }
 
   Future<void> _stopArtifactsFor(String deviceId) async {
-    _log.info('Stopping artifacts detection for $deviceId');
-    final ok = await _museChannel.stopArtifacts(deviceId);
-    if (ok) {
-      setState(() { _deviceSignals[deviceId]?.isArtifactsActive = false; });
-    }
+    await _controller.stopArtifacts(deviceId);
   }
 
   // --- New EEG-Derived Data Control Methods ---
 
   /// Start HSI precision measurement for a specific device
   Future<void> _startHsiPrecisionFor(String deviceId) async {
-    try {
-      _log.info('Starting HSI precision measurement for $deviceId');
-      final ok = await _museChannel.startHsiPrecision(deviceId);
-      if (ok) {
-        setState(() { _deviceSignals[deviceId]?.isHsiPrecisionActive = true; });
-        _log.info('Started HSI precision measurement for device $deviceId');
-      }
-    } catch (e) {
-      _log.error('Failed to start HSI precision measurement for device $deviceId: $e');
-    }
+    await _controller.startHsiPrecision(deviceId);
   }
 
   /// Stop HSI precision measurement for a specific device
   Future<void> _stopHsiPrecisionFor(String deviceId) async {
-    _log.info('Stopping HSI precision measurement for $deviceId');
-    final ok = await _museChannel.stopHsiPrecision(deviceId);
-    if (ok) {
-      setState(() { _deviceSignals[deviceId]?.isHsiPrecisionActive = false; });
-    }
+    await _controller.stopHsiPrecision(deviceId);
   }
 
   /// Start band powers measurement for a specific device
   Future<void> _startBandPowersFor(String deviceId) async {
-    try {
-      _log.info('Starting band powers measurement for $deviceId');
-      final ok = await _museChannel.startBandPowers(deviceId);
-      if (ok) {
-        setState(() { _deviceSignals[deviceId]?.isBandPowersActive = true; });
-        _log.info('Started band powers measurement for device $deviceId');
-      }
-    } catch (e) {
-      _log.error('Failed to start band powers measurement for device $deviceId: $e');
-    }
+    await _controller.startBandPowers(deviceId);
   }
 
   /// Stop band powers measurement for a specific device
   Future<void> _stopBandPowersFor(String deviceId) async {
-    _log.info('Stopping band powers measurement for $deviceId');
-    final ok = await _museChannel.stopBandPowers(deviceId);
-    if (ok) {
-      setState(() { _deviceSignals[deviceId]?.isBandPowersActive = false; });
-    }
+    await _controller.stopBandPowers(deviceId);
   }
 
   /// Start other EEG-derived measurements for a specific device
   Future<void> _startEegDerivedFor(String deviceId) async {
-    try {
-      _log.info('Starting EEG-derived measurements for $deviceId');
-      final ok = await _museChannel.startEegDerived(deviceId);
-      if (ok) {
-        setState(() { _deviceSignals[deviceId]?.isEegDerivedActive = true; });
-        _log.info('Started EEG-derived measurements for device $deviceId');
-      }
-    } catch (e) {
-      _log.error('Failed to start EEG-derived measurements for device $deviceId: $e');
-    }
+    await _controller.startEegDerived(deviceId);
   }
 
   /// Stop other EEG-derived measurements for a specific device
   Future<void> _stopEegDerivedFor(String deviceId) async {
-    _log.info('Stopping EEG-derived measurements for $deviceId');
-    final ok = await _museChannel.stopEegDerived(deviceId);
-    if (ok) {
-      setState(() { _deviceSignals[deviceId]?.isEegDerivedActive = false; });
-    }
+    await _controller.stopEegDerived(deviceId);
   }
   
   
@@ -1600,43 +640,7 @@ class _MyHomePageState extends State<MyHomePage> {
                 ),
               ),
             ],
-            if (_isRecovering) ...[
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(Colors.blue[400]!),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    (() {
-                      // Show attempt number if any auto-reconnect is active
-                      String label = 'Attempting automatic reconnection...';
-                      final activeIds = _autoReconnectActive.entries
-                          .where((e) => e.value)
-                          .map((e) => e.key)
-                          .toList();
-                      if (activeIds.isNotEmpty) {
-                        final id = activeIds.first;
-                        final currentAttempt = (_retryAttempts[id] ?? 0) + 1;
-                        final maxAttempts = _maxRetryAttempts[id] ?? 3;
-                        // TODO: (low) Connection attempts are not updated in the UI. Need to check they really happen.
-                        label = 'Attempting automatic reconnection...';
-                      }
-                      return label;
-                    })(),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Colors.blue[700],
-                    ),
-                  ),
-                ],
-              ),
-            ],
+
           ],
         ),
       ),
@@ -1695,30 +699,20 @@ class _MyHomePageState extends State<MyHomePage> {
     );
   }
 
-  /// Initializes the Muse EEG SDK.
+  /// Initialize the Muse SDK.
   /// 
-  /// Sets the status to initializing and calls the initializeSDK method from the MusePlatformChannel.
-  /// Updates the state of the app in response to the initialization result.
+  /// Attempts to initialize the native Muse SDK and updates the UI state
+  /// based on the initialization result. This must be called before any
+  /// device operations can be performed.
+  /// 
+  /// Returns a Future that completes when initialization is finished.
   Future<void> _initializeSDK() async {
-    setState(() {
-      _status = 'Initializing...';
-    });
-
-    final bool success = await _museChannel.initializeSDK();
-    
-    if (!success) {
+    final bool success = await _controller.initialize();
+    if (mounted) {
       setState(() {
-        _status = 'Waiting for permissions...';
+        _isInitialized = success;
       });
-      // The native side will request permissions and re-initialize automatically
-      // We'll wait for the user to grant permissions
-      return;
     }
-    
-    setState(() {
-      _isInitialized = success;
-      _status = success ? 'SDK Initialized' : 'Initialization Failed';
-    });
   }
 
   /// Builds the scan control section
@@ -1741,10 +735,10 @@ class _MyHomePageState extends State<MyHomePage> {
                 Expanded(
                   child: ElevatedButton.icon(
                     onPressed: _isInitialized ? _toggleScan : null,
-                    icon: Icon(_isScanning ? Icons.stop : Icons.search),
-                    label: Text(_isScanning ? 'Stop Scan' : 'Start Scan'),
+                    icon: Icon(_controller.isScanning ? Icons.stop : Icons.search),
+                    label: Text(_controller.isScanning ? 'Stop Scan' : 'Start Scan'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: _isScanning ? Colors.red : Colors.blue,
+                      backgroundColor: _controller.isScanning ? Colors.red : Colors.blue,
                       foregroundColor: Colors.white,
                     ),
                   ),
@@ -1889,50 +883,7 @@ class _MyHomePageState extends State<MyHomePage> {
               );
             },
           ),
-          // Retry status indicator
-          if (_autoReconnectActive.values.any((active) => active)) ...[
-            const Divider(),
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Auto-Reconnect Status',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: Colors.orange[700],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  ..._devices.where((device) => _autoReconnectActive[device.id] ?? false).map((device) {
-                    final currentAttempt = _retryAttempts[device.id] ?? 0;
-                    final maxAttempts = _maxRetryAttempts[device.id] ?? 3;
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4.0),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.sync,
-                            size: 16,
-                            color: Colors.orange[700],
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              '${device.name}: Retrying... (${currentAttempt + 1}/$maxAttempts)',
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                color: Colors.orange[700],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }).toList(),
-                ],
-              ),
-            ),
-          ],
+
         ],
       ),
     );
@@ -1946,7 +897,7 @@ class _MyHomePageState extends State<MyHomePage> {
 
     return Column(
       children: connected.map((device) {
-        final state = _deviceSignals[device.id] ?? _DeviceSignalState(deviceId: device.id);
+        final state = _deviceSignals[device.id] ?? DeviceSignalState(deviceId: device.id);
         return Card(
           margin: const EdgeInsets.all(16.0),
           child: Padding(
@@ -2355,11 +1306,6 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   void Function()? _getButtonOnPressed(MuseDevice device) {
-    // Disable button during auto-reconnect
-    if (_autoReconnectActive[device.id] ?? false) {
-      return null;
-    }
-    
     if (device.connectionState == 'CONNECTED') {
       return () { _disconnectDevice(device); };
     } else if (device.connectionState == 'CONNECTING' ||
@@ -2371,14 +1317,6 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   ButtonStyle _getButtonStyle(MuseDevice device) {
-    // Check if auto-reconnect is active for this device
-    if (_autoReconnectActive[device.id] ?? false) {
-      return ElevatedButton.styleFrom(
-        backgroundColor: Colors.orange[700],
-        foregroundColor: Colors.white,
-      );
-    }
-    
     if (device.connectionState == 'CONNECTED') {
       return ElevatedButton.styleFrom(
         backgroundColor: Colors.red,
@@ -2403,13 +1341,6 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   String _getButtonText(MuseDevice device) {
-    // Check if auto-reconnect is active for this device
-    if (_autoReconnectActive[device.id] ?? false) {
-      final currentAttempt = _retryAttempts[device.id] ?? 0;
-      final maxAttempts = _maxRetryAttempts[device.id] ?? 3;
-      return 'Retrying... (${currentAttempt + 1}/$maxAttempts)';
-    }
-    
     switch (device.connectionState) {
       case 'CONNECTED':
         return 'Disconnect';
@@ -2443,101 +1374,6 @@ class _MyHomePageState extends State<MyHomePage> {
       return '${duration.inMinutes}m';
     } else {
       return '${duration.inSeconds}s';
-    }
-  }
-}
-
-class _DeviceSignalState {
-  _DeviceSignalState({required this.deviceId});
-  final String deviceId;
-  bool isEegActive = false;
-  bool isPpgActive = false;
-  bool isFnirActive = false;
-  bool dataTxEnabled = false;
-  int eegCount = 0;
-  int ppgCount = 0;
-  int fnirCount = 0;
-  StreamSubscription<Map<String, dynamic>>? eegSub;
-  StreamSubscription<Map<String, dynamic>>? ppgSub;
-  StreamSubscription<Map<String, dynamic>>? fnirSub;
-  
-  // Quality measurement state
-  bool isEegQualityActive = false;
-  bool isPpgQualityActive = false;
-  bool isFnirQualityActive = false;
-  bool isArtifactsActive = false;
-  int eegQualityCount = 0;
-  int ppgQualityCount = 0;
-  int heartQualityCount = 0;
-  int artifactsCount = 0;
-  
-  // New EEG-derived data state
-  bool isHsiPrecisionActive = false;
-  bool isBandPowersActive = false;
-  bool isEegDerivedActive = false;
-  int hsiPrecisionCount = 0;
-  int bandPowersCount = 0;
-  int eegDerivedCount = 0;
-  
-  // Quality measurement stream subscriptions
-  StreamSubscription<Map<String, dynamic>>? eegQualitySub;
-  StreamSubscription<Map<String, dynamic>>? ppgQualitySub;
-  StreamSubscription<Map<String, dynamic>>? heartQualitySub;
-  StreamSubscription<Map<String, dynamic>>? artifactsSub;
-  
-  // New EEG-derived data stream subscriptions
-  StreamSubscription<Map<String, dynamic>>? hsiPrecisionSub;
-  StreamSubscription<Map<String, dynamic>>? bandPowersSub;
-  StreamSubscription<Map<String, dynamic>>? eegDerivedSub;
-  
-  // Preset management state
-  List<PresetOption> availablePresets = [];
-  String? currentPreset;
-  bool isApplyingPreset = false;
-  
-  // Signal support tracking based on current preset
-  bool supportsEeg = true;  // Default to true as most presets support EEG
-  bool supportsPpg = false;
-  bool supportsOptics = false;
-  bool supportsThermistor = false;
-  
-  // EEG-derived data is always supported when EEG is supported
-  bool get supportsEegDerived => supportsEeg;
-  
-  /// Update signal support based on the current preset
-  void updateSignalSupport(PresetOption? preset) {
-    if (preset == null) {
-      // Default to basic EEG support if no preset is selected
-      supportsEeg = true;
-      supportsPpg = false;
-      supportsOptics = false;
-      supportsThermistor = false;
-    } else {
-      supportsEeg = preset.supportsEeg;
-      supportsPpg = preset.supportsPpg;
-      supportsOptics = preset.supportsOptics;
-      supportsThermistor = preset.supportsThermistor;
-    }
-  }
-  
-  /// Check if a specific signal type is supported by the current preset
-  bool isSignalSupported(String signalType) {
-    switch (signalType.toLowerCase()) {
-      case 'eeg':
-        return supportsEeg;
-      case 'ppg':
-        return supportsPpg;
-      case 'fnir':
-      case 'optics':
-        return supportsOptics;
-      case 'thermistor':
-        return supportsThermistor;
-      case 'hsi_precision':
-      case 'band_powers':
-      case 'eeg_derived':
-        return supportsEegDerived;
-      default:
-        return false;
     }
   }
 }

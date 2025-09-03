@@ -1,11 +1,27 @@
-/// Connection health monitor for Muse EEG devices
-/// Tracks connection quality, performance metrics, and health status
+/// Connection health monitor for Muse EEG devices.
+/// 
+/// This service monitors and tracks the health and quality of connections to Muse EEG
+/// devices, providing comprehensive metrics, trend analysis, and health alerts.
+/// It calculates quality scores based on signal strength, latency, packet loss,
+/// and data transfer rates.
+/// 
+/// Features:
+/// - Real-time connection quality monitoring
+/// - Health status classification (excellent, good, fair, poor, critical)
+/// - Trend analysis and performance tracking
+/// - Health alerts for status changes
+/// - Configurable health thresholds
+/// - Comprehensive health reporting
 import 'dart:async';
 import 'dart:math' as math;
 import '../models/connection_state.dart';
 import 'logging_service.dart';
 
-/// Connection quality metrics
+/// Connection quality metrics.
+/// 
+/// This class encapsulates various metrics that contribute to connection quality
+/// assessment, including signal strength, latency, packet loss, and data transfer
+/// rates. It provides a calculated quality score based on these metrics.
 class ConnectionMetrics {
   final double signalStrength;      // RSSI value (-100 to 0, higher is better)
   final int latency;                // Connection latency in milliseconds

@@ -31,9 +31,11 @@ class DeviceInfo {
     required this.eegChannels,
   });
 
-  /// Creates a DeviceInfo instance from a map representation.
-  /// @param map The map containing device information fields
-  /// @return DeviceInfo instance or null if required fields are missing
+  /// Creates a DeviceInfo instance from a map of device information.
+  /// 
+  /// Returns a DeviceInfo instance or null if required fields are missing.
+  /// 
+  /// The [map] parameter contains the device information fields.
   static DeviceInfo? fromMap(Map<String, dynamic> map) {
     try {
       // Required fields
@@ -69,8 +71,9 @@ class DeviceInfo {
     }
   }
 
-  /// Converts the DeviceInfo to a map representation.
-  /// @return Map containing all device information fields
+  /// Converts the DeviceInfo instance to a map.
+  /// 
+  /// Returns a map containing all device information fields.
   Map<String, dynamic> toMap() {
     return {
       'deviceId': deviceId,

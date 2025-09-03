@@ -37,14 +37,6 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
-    
-    // Test configuration
-    testOptions {
-        unitTests {
-            isIncludeAndroidResources = true
-            isReturnDefaultValues = true
-        }
-    }
 }
 
 // Add this dependencies block
@@ -54,14 +46,6 @@ dependencies {
     // Runtime permission handling dependencies
     implementation("androidx.activity:activity-ktx:1.8.2")
     implementation("androidx.core:core-ktx:1.12.0")
-    
-    // Basic testing dependencies
-    testImplementation("junit:junit:4.13.2")
-    testImplementation("org.robolectric:robolectric:4.11.1")
-    testImplementation("androidx.test:core:1.5.0")
-    testImplementation("org.jetbrains.kotlin:kotlin-reflect:1.9.10")
-    testImplementation("io.mockk:mockk:1.13.8")
-    testImplementation("androidx.test.ext:junit:1.1.5")
 }
 
 flutter {

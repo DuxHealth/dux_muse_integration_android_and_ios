@@ -10,6 +10,15 @@ import com.example.muse_app.bridge.events.AppEvent
 import com.example.muse_app.bridge.events.EventPayloadMapper
 import com.example.muse_app.utils.MainThread
 
+/**
+ * Bridge class for Flutter-native communication in the Muse Android app.
+ * Handles method channel calls from Flutter and event channel emissions to Flutter.
+ * Manages the communication layer between Flutter UI and native Muse SDK operations.
+ * 
+ * @param messenger The binary messenger for Flutter communication
+ * @param permissions The permission manager for handling runtime permissions
+ * @param callbacks The callbacks interface for handling method channel calls
+ */
 class FlutterBridge(
     private val messenger: BinaryMessenger,
     private val permissions: PermissionManager,
@@ -17,42 +26,78 @@ class FlutterBridge(
 ) {
     companion object { private const val TAG = "FlutterBridge" }
 
+    /**
+     * Interface defining callbacks for handling method channel calls from Flutter.
+     * Each method corresponds to a specific Muse SDK operation that can be invoked from Flutter.
+     */
     interface Callbacks {
+        /** Initializes the Muse SDK */
         fun initializeSdk(result: MethodChannel.Result)
+        /** Starts scanning for available Muse devices */
         fun startDeviceScan(result: MethodChannel.Result)
+        /** Stops the device scanning process */
         fun stopDeviceScan(result: MethodChannel.Result)
+        /** Connects to a specific Muse device */
         fun connectDevice(deviceId: String?, result: MethodChannel.Result)
+        /** Disconnects from a specific Muse device */
         fun disconnectDevice(deviceId: String?, result: MethodChannel.Result)
+        /** Starts data streaming for a device */
         fun startDataStream(deviceId: String?, result: MethodChannel.Result)
+        /** Stops data streaming for a device */
         fun stopDataStream(deviceId: String?, result: MethodChannel.Result)
         // Per-signal controls
+        /** Starts EEG data streaming for a device */
         fun startEeg(deviceId: String?, result: MethodChannel.Result)
+        /** Stops EEG data streaming for a device */
         fun stopEeg(deviceId: String?, result: MethodChannel.Result)
+        /** Starts PPG data streaming for a device */
         fun startPpg(deviceId: String?, result: MethodChannel.Result)
+        /** Stops PPG data streaming for a device */
         fun stopPpg(deviceId: String?, result: MethodChannel.Result)
+        /** Starts fNIRS data streaming for a device */
         fun startFnir(deviceId: String?, result: MethodChannel.Result)
+        /** Stops fNIRS data streaming for a device */
         fun stopFnir(deviceId: String?, result: MethodChannel.Result)
         // Quality measurement controls
+        /** Starts EEG quality measurement for a device */
         fun startEegQuality(deviceId: String?, result: MethodChannel.Result)
+        /** Stops EEG quality measurement for a device */
         fun stopEegQuality(deviceId: String?, result: MethodChannel.Result)
+        /** Starts PPG quality measurement for a device */
         fun startPpgQuality(deviceId: String?, result: MethodChannel.Result)
+        /** Stops PPG quality measurement for a device */
         fun stopPpgQuality(deviceId: String?, result: MethodChannel.Result)
+        /** Starts fNIRS quality measurement for a device */
         fun startFnirQuality(deviceId: String?, result: MethodChannel.Result)
+        /** Stops fNIRS quality measurement for a device */
         fun stopFnirQuality(deviceId: String?, result: MethodChannel.Result)
+        /** Starts artifacts detection for a device */
         fun startArtifacts(deviceId: String?, result: MethodChannel.Result)
+        /** Stops artifacts detection for a device */
         fun stopArtifacts(deviceId: String?, result: MethodChannel.Result)
         // EEG-derived data controls
+        /** Starts HSI precision measurement for a device */
         fun startHsiPrecision(deviceId: String?, result: MethodChannel.Result)
+        /** Stops HSI precision measurement for a device */
         fun stopHsiPrecision(deviceId: String?, result: MethodChannel.Result)
+        /** Starts band powers measurement for a device */
         fun startBandPowers(deviceId: String?, result: MethodChannel.Result)
+        /** Stops band powers measurement for a device */
         fun stopBandPowers(deviceId: String?, result: MethodChannel.Result)
+        /** Starts EEG-derived measurements for a device */
         fun startEegDerived(deviceId: String?, result: MethodChannel.Result)
+        /** Stops EEG-derived measurements for a device */
         fun stopEegDerived(deviceId: String?, result: MethodChannel.Result)
+        /** Gets device information for a specific device */
         fun getDeviceInfo(deviceId: String?, result: MethodChannel.Result)
+        /** Gets device information for all devices */
         fun getAllDeviceInfo(result: MethodChannel.Result)
         // Preset management
+        /** Gets supported presets for a device */
         fun getSupportedPresets(deviceId: String?, result: MethodChannel.Result)
+        /** Gets current preset for a device */
         fun getCurrentPreset(deviceId: String?, result: MethodChannel.Result)
+        /** Sets preset for a device */
         fun setPreset(deviceId: String?, presetName: String?, result: MethodChannel.Result)
     }
 
@@ -60,6 +105,11 @@ class FlutterBridge(
     private var eventChannel: EventChannel? = null
     private var sink: EventChannel.EventSink? = null
 
+    /**
+     * Binds the Flutter bridge by setting up method and event channels.
+     * Configures method call handlers and event stream handlers for Flutter communication.
+     * Reports initial permission status to Flutter upon binding.
+     */
     fun bind() {
         MuseLogger.d("Binding FlutterBridge", TAG)
         
@@ -264,6 +314,13 @@ class FlutterBridge(
         MuseLogger.d("FlutterBridge binding complete", TAG)
     }
 
+    /**
+     * Emits an event to the Flutter side through the event channel.
+     * Wraps the event data with type information and posts to main thread.
+     * 
+     * @param type The event type identifier
+     * @param data The event data payload
+     */
     fun emit(type: String, data: Map<String, Any>) {
         try {
             MuseLogger.d("Emitting event: $type with data: $data", TAG)
@@ -274,6 +331,12 @@ class FlutterBridge(
         }
     }
 
+    /**
+     * Emits a typed AppEvent to the Flutter side.
+     * Converts the AppEvent to type and payload format before emitting.
+     * 
+     * @param event The AppEvent to emit
+     */
     fun emit(event: AppEvent) {
         val (type, data) = EventPayloadMapper.toTypeAndPayload(event)
         emit(type, data)

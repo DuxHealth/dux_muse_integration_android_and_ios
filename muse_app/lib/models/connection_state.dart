@@ -1,6 +1,11 @@
-/// Connection state management for Muse EEG devices
-/// Defines the possible connection states and provides utilities for state transitions
-library;
+/// Connection state management for Muse EEG devices.
+/// 
+/// This module defines the possible connection states for Muse EEG devices and provides
+/// comprehensive utilities for state transitions, validation, and UI representation.
+/// It includes extension methods for convenient state checking and display formatting.
+/// 
+/// The connection states follow a clear lifecycle from disconnected through connecting
+/// to connected, with support for error states and reconnection scenarios.
 
 /// Represents the current connection state of a Muse device
 enum ConnectionState {

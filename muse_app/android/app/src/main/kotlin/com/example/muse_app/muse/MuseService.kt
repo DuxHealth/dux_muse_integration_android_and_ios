@@ -16,46 +16,77 @@ import com.example.muse_app.bridge.events.AppEvent
 /**
  * Core service class for managing Muse device connections, data streaming, and device operations.
  * Handles device discovery, connection lifecycle, data listener registration, and quality monitoring.
- * Gets an EventEmitter object (dependency injection designpattern), for example a FlutterBridge
+ * Gets an EventEmitter object (dependency injection design pattern), for example a FlutterBridge.
+ * 
+ * @property context The Android context for SDK operations
+ * @property emitter The event emitter for sending events to Flutter
  */
 class MuseService(
     private val context: Context,
     private val emitter: EventEmitter
 ) {
 
+    /**
+     * Interface for emitting events to Flutter.
+     * Provides a contract for sending events with type and data payload.
+     */
     interface EventEmitter {
+        /**
+         * Emits an event with the specified type and data.
+         * 
+         * @param type The event type identifier
+         * @param data The event data payload
+         */
         fun emit(type: String, data: Map<String, Any>)
     }
 
-    // Optional extended emitter to send typed AppEvent directly
+    /**
+     * Extended event emitter interface for sending typed AppEvent objects directly.
+     * Provides type-safe event emission with structured AppEvent objects.
+     */
     interface EventEmitterEx : EventEmitter {
+        /**
+         * Emits a typed AppEvent object directly.
+         * 
+         * @param event The AppEvent to emit
+         */
         fun emitEvent(event: com.example.muse_app.bridge.events.AppEvent)
     }
 
-    companion object { private const val TAG = "MuseService" }
+    companion object { 
+        /** Tag for logging */
+        private const val TAG = "MuseService" 
+    }
 
+    /** The Muse SDK manager instance */
     private lateinit var museManager: MuseManagerAndroid
+    /** Registry for managing device instances */
     private val deviceRegistry = DeviceRegistry()
+    /** Whether the Muse SDK has been initialized */
     private var isInitialized: Boolean = false
+    /** Whether device scanning is currently active */
     private var isScanning: Boolean = false
     
-    // Listener instances per device (for future connect/disconnect steps)
+    /** Map of device IDs to their connection listeners */
     private val connectionListeners = mutableMapOf<String, MuseConnectionListener>()
+    /** Map of device IDs to their error listeners */
     private val errorListeners = mutableMapOf<String, MuseErrorListener>()
+    /** Map of device IDs to their data listeners by packet type */
     private val dataListeners = mutableMapOf<String, MutableMap<com.choosemuse.libmuse.MuseDataPacketType, com.choosemuse.libmuse.MuseDataListener>>()
     
-    // Battery snapshot tracking per device
+    /** Map of device IDs to their last known battery levels */
     private val batterySnapshots = mutableMapOf<String, Double>()
     
-    // Connection timeout tracking per device
+    /** Map of device IDs to their connection timeout timers */
     private val connectionTimeouts = mutableMapOf<String, java.util.Timer>()
     
-    // Track app-initiated disconnections to distinguish from unexpected disconnections
+    /** Set of device IDs that were disconnected by the app (not unexpected disconnections) */
     private val appInitiatedDisconnections = mutableSetOf<String>()
 
     /**
      * Initializes the Muse SDK and sets up the MuseManager instance.
      * Must be called before any other operations can be performed.
+     * 
      * @return true if initialization successful, false otherwise
      */
     fun initialize(): Boolean {
@@ -77,6 +108,7 @@ class MuseService(
     /**
      * Starts scanning for available Muse devices in the vicinity.
      * Begins listening for device advertisements and discovery events.
+     * 
      * @return true if scanning started successfully, false otherwise
      */
     fun startScan(): Boolean {
@@ -98,6 +130,7 @@ class MuseService(
     /**
      * Stops the device scanning process.
      * Ceases listening for device advertisements and discovery events.
+     * 
      * @return true if scanning stopped successfully, false otherwise
      */
     fun stopScan(): Boolean {
@@ -144,6 +177,7 @@ class MuseService(
     /**
      * Attempts to connect to a specific Muse device by its ID.
      * Registers listeners and starts the connection process asynchronously.
+     * 
      * @param deviceId The unique identifier of the device to connect to
      * @return true if connection process started successfully, false otherwise
      */
@@ -169,6 +203,7 @@ class MuseService(
     /**
      * Disconnects from one or all connected devices.
      * Marks disconnections as app-initiated to distinguish from unexpected disconnections.
+     * 
      * @param deviceId Specific device ID to disconnect, or null to disconnect all devices
      * @return true if disconnection process started successfully, false otherwise
      */
@@ -234,6 +269,7 @@ class MuseService(
     /**
      * Registers a data listener for a specific data packet type on a device.
      * Creates and registers the listener with the Muse device for real-time data streaming.
+     * 
      * @param deviceId The device ID to register the listener on
      * @param type The type of data packet to listen for
      */
@@ -259,6 +295,7 @@ class MuseService(
     /**
      * Unregisters all data listeners for a specific device.
      * Cleans up all registered data listeners and removes them from tracking.
+     * 
      * @param deviceId The device ID to unregister listeners from
      */
     fun unregisterDataListeners(deviceId: String) {
@@ -278,6 +315,7 @@ class MuseService(
     
     /**
      * Starts EEG data streaming for specified device(s).
+     * 
      * @param deviceId Specific device ID or null for all connected devices
      * @return true if EEG streaming started successfully for all target devices
      */
@@ -285,6 +323,7 @@ class MuseService(
     
     /**
      * Stops EEG data streaming for specified device(s).
+     * 
      * @param deviceId Specific device ID or null for all connected devices
      * @return true if EEG streaming stopped successfully for all target devices
      */
@@ -292,6 +331,7 @@ class MuseService(
 
     /**
      * Starts PPG data streaming for specified device(s).
+     * 
      * @param deviceId Specific device ID or null for all connected devices
      * @return true if PPG streaming started successfully for all target devices
      */
@@ -299,6 +339,7 @@ class MuseService(
     
     /**
      * Stops PPG data streaming for specified device(s).
+     * 
      * @param deviceId Specific device ID or null for all connected devices
      * @return true if PPG streaming stopped successfully for all target devices
      */
@@ -306,6 +347,7 @@ class MuseService(
 
     /**
      * Starts fNIRS data streaming for specified device(s).
+     * 
      * @param deviceId Specific device ID or null for all connected devices
      * @return true if fNIRS streaming started successfully for all target devices
      */
@@ -313,6 +355,7 @@ class MuseService(
     
     /**
      * Stops fNIRS data streaming for specified device(s).
+     * 
      * @param deviceId Specific device ID or null for all connected devices
      * @return true if fNIRS streaming stopped successfully for all target devices
      */
@@ -322,6 +365,7 @@ class MuseService(
     /**
      * Start EEG quality measurement for specified device(s).
      * Registers IS_GOOD packet type to monitor electrode contact quality per channel.
+     * 
      * @param deviceId Specific device ID or null for all connected devices
      * @return true if registration successful for all target devices
      */
@@ -330,6 +374,7 @@ class MuseService(
     /**
      * Stop EEG quality measurement for specified device(s).
      * Unregisters IS_GOOD packet type.
+     * 
      * @param deviceId Specific device ID or null for all connected devices
      * @return true if unregistration successful for all target devices
      */
@@ -338,6 +383,7 @@ class MuseService(
     /**
      * Start PPG quality measurement for specified device(s).
      * Registers both IS_PPG_GOOD and IS_HEART_GOOD packet types for comprehensive PPG monitoring.
+     * 
      * @param deviceId Specific device ID or null for all connected devices
      * @return true if registration successful for all target devices
      */
@@ -351,6 +397,7 @@ class MuseService(
     /**
      * Stop PPG quality measurement for specified device(s).
      * Unregisters both IS_PPG_GOOD and IS_HEART_GOOD packet types.
+     * 
      * @param deviceId Specific device ID or null for all connected devices
      * @return true if unregistration successful for all target devices
      */
@@ -366,6 +413,7 @@ class MuseService(
      * Note: Currently registers ARTIFACTS packet type (headbandOn status) as the primary quality indicator.
      * The LibMuse SDK does not provide explicit "optics quality" packets for fNIRS.
      * Future enhancement: May derive quality metrics from signal characteristics.
+     * 
      * @param deviceId Specific device ID or null for all connected devices
      * @return true if registration successful for all target devices
      */
@@ -374,6 +422,7 @@ class MuseService(
     /**
      * Stop fNIRS quality measurement for specified device(s).
      * Unregisters ARTIFACTS packet type.
+     * 
      * @param deviceId Specific device ID or null for all connected devices
      * @return true if unregistration successful for all target devices
      */
@@ -383,6 +432,7 @@ class MuseService(
      * Start artifacts detection for specified device(s).
      * Registers ARTIFACTS packet type to monitor headbandOn, blink, and jawClench events.
      * Can be used independently of fNIRS quality measurement.
+     * 
      * @param deviceId Specific device ID or null for all connected devices
      * @return true if registration successful for all target devices
      */
@@ -391,6 +441,7 @@ class MuseService(
     /**
      * Stop artifacts detection for specified device(s).
      * Unregisters ARTIFACTS packet type.
+     * 
      * @param deviceId Specific device ID or null for all connected devices
      * @return true if unregistration successful for all target devices
      */
@@ -400,6 +451,7 @@ class MuseService(
     /**
      * Start HSI precision measurement for specified device(s).
      * Registers HSI_PRECISION packet type to monitor headband fit quality per channel.
+     * 
      * @param deviceId Specific device ID or null for all connected devices
      * @return true if registration successful for all target devices
      */
@@ -408,6 +460,7 @@ class MuseService(
     /**
      * Stop HSI precision measurement for specified device(s).
      * Unregisters HSI_PRECISION packet type.
+     * 
      * @param deviceId Specific device ID or null for all connected devices
      * @return true if unregistration successful for all target devices
      */
@@ -417,6 +470,7 @@ class MuseService(
     /**
      * Start band powers measurement for specified device(s).
      * Registers all 15 band power packet types (ALPHA/BETA/DELTA/GAMMA/THETA × ABSOLUTE/RELATIVE/SCORE).
+     * 
      * @param deviceId Specific device ID or null for all connected devices
      * @return true if registration successful for all target devices
      */
@@ -434,6 +488,7 @@ class MuseService(
     /**
      * Stop band powers measurement for specified device(s).
      * Unregisters all 15 band power packet types.
+     * 
      * @param deviceId Specific device ID or null for all connected devices
      * @return true if unregistration successful for all target devices
      */
@@ -482,6 +537,7 @@ class MuseService(
     /**
      * Registers a data packet type listener for one or more devices.
      * Creates and registers the appropriate data listener for the specified packet type.
+     * 
      * @param deviceId Specific device ID or null for all connected devices
      * @param type The data packet type to register
      * @return true if registration successful for all target devices
@@ -522,6 +578,7 @@ class MuseService(
     /**
      * Unregisters a data packet type listener for one or more devices.
      * Removes the specified data packet type listener from all target devices.
+     * 
      * @param deviceId Specific device ID or null for all devices
      * @param type The data packet type to unregister
      * @return true if unregistration successful for all target devices
@@ -540,6 +597,7 @@ class MuseService(
     /**
      * Unregisters a specific data packet type listener from a single device.
      * Removes the listener and cleans up the tracking map.
+     * 
      * @param deviceId The device ID to unregister from
      * @param type The data packet type to unregister
      * @return true if unregistration successful, false otherwise
@@ -665,6 +723,7 @@ class MuseService(
     /**
      * Unregisters all listeners for a specific device.
      * Removes connection, error, and data listeners and cleans up tracking maps.
+     * 
      * @param deviceId The device ID to unregister listeners from
      */
     private fun unregisterDeviceListeners(deviceId: String) {
@@ -724,6 +783,7 @@ class MuseService(
     /**
      * Emits scan status events to the Flutter side.
      * Prefers the AppEvent path when available, falls back to generic event emission.
+     * 
      * @param status The scan status (STARTED, STOPPED, etc.)
      * @param message Human-readable message describing the status
      */
@@ -743,6 +803,7 @@ class MuseService(
     /**
      * Emits device discovery events to the Flutter side.
      * Sends information about discovered devices including count and scan status.
+     * 
      * @param devices List of discovered device information maps
      */
     private fun emitDiscovery(devices: List<Map<String, Any>>) {
@@ -757,6 +818,7 @@ class MuseService(
     /**
      * Emits error events to the Flutter side.
      * Formats error information with appropriate operation context and timestamp.
+     * 
      * @param type The type of error event
      * @param error The error message
      * @param details Optional additional error details

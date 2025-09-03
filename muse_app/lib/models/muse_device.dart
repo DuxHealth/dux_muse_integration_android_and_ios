@@ -1,6 +1,13 @@
 /// Represents a Muse EEG device discovered or connected via Bluetooth.
-/// Provides properties for device identification, connection status, signal strength, and optional metadata.
-/// Includes serialization methods and string representation for debugging.
+/// 
+/// This model encapsulates all information about a Muse device including its
+/// identity, connection state, signal strength, and optional metadata like firmware
+/// version and battery level. It provides serialization methods for platform channel
+/// communication and includes connection timestamps for session tracking.
+/// 
+/// The device model supports both string-based connection states (for compatibility)
+/// and enum-based states (for type safety) and includes comprehensive metadata
+/// for device management and debugging.
 import 'connection_state.dart';
 
 class MuseDevice {
@@ -42,6 +49,15 @@ class MuseDevice {
     this.lastConnectionDuration,
   });
 
+  /// Creates a MuseDevice instance from a map representation.
+  /// 
+  /// Parses device information from a map (typically received from platform channels)
+  /// and creates a MuseDevice instance. Handles type conversion and provides default
+  /// values for missing or invalid data.
+  /// 
+  /// [map] Map containing device information with string keys.
+  /// 
+  /// Returns a MuseDevice instance with parsed data.
   factory MuseDevice.fromMap(Map<String, dynamic> map) {
     return MuseDevice(
       id: map['id']?.toString() ?? '',
@@ -73,7 +89,14 @@ class MuseDevice {
     );
   }
 
-  // Add this helper method after the fromMap method
+  /// Helper method to safely parse integer values from dynamic data.
+  /// 
+  /// Handles various input types (int, String, double) and safely converts them
+  /// to integers, returning null for invalid or unparseable values.
+  /// 
+  /// [value] The dynamic value to parse as an integer.
+  /// 
+  /// Returns the parsed integer value or null if parsing fails.
   static int? _parseIntOrNull(dynamic value) {
     if (value == null) return null;
     if (value is int) return value;

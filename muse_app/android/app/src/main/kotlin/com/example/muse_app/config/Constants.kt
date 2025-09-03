@@ -2,12 +2,24 @@ package com.example.muse_app.config
 
 import android.Manifest
 
+/**
+ * Object containing all constants used throughout the Muse Android app.
+ * Centralizes string constants, error codes, event types, and configuration values.
+ */
 object Constants {
+    /**
+     * Flutter platform channel names for communication.
+     */
     object Channels {
+        /** Method channel name for Flutter-native method calls */
         const val METHODS = "muse_methods"
+        /** Event channel name for Flutter-native event streaming */
         const val EVENTS = "muse_events"
     }
 
+    /**
+     * Method names for Flutter platform channel calls.
+     */
     object Methods {
         const val INITIALIZE_SDK = "initializeSDK"
         const val START_DEVICE_SCAN = "startDeviceScan"
@@ -48,6 +60,9 @@ object Constants {
         const val SET_PRESET = "setPreset"
     }
 
+    /**
+     * Operation names for error reporting and logging.
+     */
     object Operations {
         const val START_DATA_STREAMING = "startDataStreaming"
         const val STOP_DATA_STREAMING = "stopDataStreaming"
@@ -61,6 +76,9 @@ object Constants {
         const val UNKNOWN_OPERATION = "unknown"
     }
 
+    /**
+     * Event type names for Flutter event channel communication.
+     */
     object EventTypes {
         const val DEVICE_DISCOVERY = "deviceDiscovery"
         const val SCAN_STATUS = "scanStatus"
@@ -73,31 +91,57 @@ object Constants {
         const val DATA_PACKET = "dataPacket"
     }
 
+    /**
+     * Scan status values for device scanning operations.
+     */
     object ScanStatus {
         const val STARTED = "started"
         const val STOPPED = "stopped"
     }
 
+    /**
+     * Device connection state values.
+     */
     object ConnectionStates {
+        /** Device is disconnected */
         const val DISCONNECTED = "DISCONNECTED"
     }
 
+    /**
+     * Connection-related configuration values.
+     */
     object Connection {
+        /** Connection timeout in milliseconds */
         const val TIMEOUT_MS = 10000
+        /** Reconnection delay in milliseconds */
         const val RECONNECT_DELAY_MS = 1000
     }
 
+    /**
+     * Listener type identifiers for Muse SDK listeners.
+     */
     object ListenerTypes {
+        /** Connection listener type */
         const val CONNECTION = "connection"
+        /** Error listener type */
         const val ERROR = "error"
     }
 
+    /**
+     * Status values for various operations and states.
+     */
     object Status {
+        /** Permissions are required but not yet granted */
         const val PERMISSIONS_REQUIRED = "permissions_required"
+        /** Operation or permission granted */
         const val GRANTED = "granted"
+        /** Operation or permission denied */
         const val DENIED = "denied"
     }
 
+    /**
+     * Error codes for various failure scenarios in the Muse app.
+     */
     object ErrorCodes {
         const val SDK_NOT_INITIALIZED = "SDK_NOT_INITIALIZED"
         const val ALREADY_SCANNING = "ALREADY_SCANNING"
@@ -128,7 +172,7 @@ object Constants {
     }
 
     /**
-     * Canonical error payload structure for all error events
+     * Canonical error payload structure for all error events.
      * Shape: { code: String, message: String, operation: String, deviceId?: String, details?: String, timestamp: Long }
      */
     object ErrorPayload {
@@ -140,18 +184,29 @@ object Constants {
         const val TIMESTAMP = "timestamp"
     }
 
+    /**
+     * Default values used throughout the app when actual values are not available.
+     */
     object Defaults {
+        /** Default value for unknown or unavailable data */
         const val UNKNOWN = "Unknown"
+        /** Default RSSI value for device signal strength */
         const val DEFAULT_RSSI = -50
+        /** Default sampling frequency in Hz for EEG data */
         const val DEFAULT_SAMPLING_FREQUENCY = 256.0
     }
 
+    /**
+     * Permission-related constants for runtime permission handling.
+     */
     object Permissions {
+        /** Array of required permissions for Muse device operations */
         val REQUIRED = arrayOf(
             Manifest.permission.BLUETOOTH_SCAN,
             Manifest.permission.BLUETOOTH_CONNECT,
             Manifest.permission.ACCESS_FINE_LOCATION
         )
+        /** Request code for permission requests */
         const val REQUEST_CODE = 1001
     }
 }

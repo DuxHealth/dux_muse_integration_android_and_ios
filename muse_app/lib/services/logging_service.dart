@@ -1,6 +1,15 @@
-/// Centralized logging service for the Muse EEG app
-/// Provides structured logging with configurable levels and formatting
-library;
+/// Centralized logging service for the Muse EEG app.
+/// 
+/// This service provides comprehensive logging capabilities with structured output,
+/// configurable levels, and multiple output formats. It integrates with both the
+/// standard dart:developer logging and a pretty-printed logger for development.
+/// 
+/// Features:
+/// - Configurable log levels (DEBUG, INFO, WARN, ERROR)
+/// - Structured logging with timestamps and context
+/// - Pretty-printed output for development
+/// - Platform channel call/response logging
+/// - Device event and user action logging
 
 import 'dart:developer' as developer;
 import 'package:logging/logging.dart';
@@ -24,7 +33,13 @@ class LoggingService {
     initialize(); // Call public initialize with defaults
   }
   
-  /// Initialize the logging service
+  /// Initialize the logging service with custom configuration.
+  /// 
+  /// Sets up both the standard dart:developer logger and a pretty-printed logger
+  /// for development. Configures log levels and output formatting.
+  /// 
+  /// [loggerName] Name identifier for the logger instance.
+  /// [level] Minimum log level to output (DEBUG, INFO, WARN, ERROR).
   void initialize({String loggerName = 'MuseApp', Level level = Level.INFO}) {
     if (_isInitialized) return; // Prevent double initialization
     

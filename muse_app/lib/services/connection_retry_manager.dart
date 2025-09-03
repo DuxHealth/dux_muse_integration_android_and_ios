@@ -1,5 +1,16 @@
-/// Connection retry manager for Muse EEG devices
-/// Implements exponential backoff and smart retry strategies
+/// Connection retry manager for Muse EEG devices.
+/// 
+/// This service implements intelligent retry logic for connection failures with
+/// exponential backoff, configurable retry policies, and automatic reconnection
+/// capabilities. It provides comprehensive retry statistics and handles the
+/// Muse SDK's specific reconnection requirements.
+/// 
+/// Features:
+/// - Exponential backoff with configurable parameters
+/// - Automatic reconnection on connection failures
+/// - Per-device retry configuration and statistics
+/// - Muse SDK race condition handling
+/// - Retry attempt tracking and reporting
 import 'dart:async';
 import 'dart:math';
 import '../models/connection_state.dart';
@@ -7,7 +18,10 @@ import 'logging_service.dart';
 import 'package:muse_app/models/muse_error_event.dart';
 import 'package:muse_app/models/muse_status.dart';
 
-/// Represents a connection retry attempt
+/// Represents a connection retry attempt.
+/// 
+/// This class encapsulates information about a single retry attempt, including
+/// timing, target state, and optional metadata for debugging and statistics.
 class ConnectionRetryAttempt {
   final String deviceId;
   final int attemptNumber;

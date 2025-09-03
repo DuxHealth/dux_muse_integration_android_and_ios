@@ -2,7 +2,18 @@ package com.example.muse_app.bridge.events
 
 import com.example.muse_app.config.Constants
 
+/**
+ * Object responsible for converting AppEvent instances to type and payload format for Flutter communication.
+ * Maps typed AppEvent objects to the generic event format expected by the Flutter bridge.
+ */
 object EventPayloadMapper {
+    /**
+     * Converts an AppEvent to a type and payload pair for Flutter communication.
+     * Maps each AppEvent type to its corresponding event type string and data payload.
+     * 
+     * @param event The AppEvent to convert
+     * @return Pair of event type string and data payload map
+     */
     fun toTypeAndPayload(event: AppEvent): Pair<String, Map<String, Any>> = when (event) {
         is AppEvent.PermissionStatus -> Constants.EventTypes.PERMISSION_STATUS to mapOf(
             "status" to if (event.allGranted) Constants.Status.GRANTED else Constants.Status.DENIED,
