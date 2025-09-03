@@ -37,7 +37,7 @@ lib/
 │   ├── connection_state_manager.dart  # Connection state management
 │   ├── connection_health_monitor.dart # Connection health monitoring
 │   ├── connection_error_handler.dart  # Error handling and recovery
-│   └── optics_quality.dart            # Optics quality measurement service
+
 └── README.md                          # 📚 This documentation file
 ```
 
@@ -81,7 +81,7 @@ The service layer provides specialized functionality and handles external integr
 - **ConnectionHealthMonitor**: Connection health monitoring and diagnostics
 - **ConnectionErrorHandler**: Error handling and recovery strategies
 - **LoggingService**: Centralized logging with structured output
-- **OpticsQuality**: Optics quality measurement and analysis
+
 
 ### 4. Model Layer (`models/`)
 

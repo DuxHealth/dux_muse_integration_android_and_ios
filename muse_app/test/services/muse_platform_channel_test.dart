@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:muse_app/services/muse_platform_channel.dart';
-import 'package:muse_app/services/optics_quality.dart';
+
 
 void main() {
   group('MusePlatformChannel Quality APIs', () {
@@ -191,67 +191,10 @@ void main() {
         expect(platformChannel.fnirQualityStream, isNotNull);
       });
 
-      test('derived optics quality streams are accessible', () {
-        // Create platform channel instance
-        final platformChannel = MusePlatformChannel();
-        
-        // Test that the derived optics quality stream getters exist and are accessible
-        expect(platformChannel.derivedOpticsQualityStream, isNotNull);
-        expect(platformChannel.derivedOpticsQualityStreamFor, isNotNull);
-      });
+
     });
 
-    group('Derived Optics Quality Controls', () {
-      test('enableDerivedOpticsQuality works without deviceId', () async {
-        // Given
-        // Create platform channel instance
-        final platformChannel = MusePlatformChannel();
 
-        // When
-        final result = await platformChannel.enableDerivedOpticsQuality();
-
-        // Then
-        expect(result, isTrue);
-      });
-
-      test('enableDerivedOpticsQuality works with deviceId', () async {
-        // Given
-        const deviceId = 'test_device';
-        // Create platform channel instance
-        final platformChannel = MusePlatformChannel();
-
-        // When
-        final result = await platformChannel.enableDerivedOpticsQuality(deviceId);
-
-        // Then
-        expect(result, isTrue);
-      });
-
-      test('disableDerivedOpticsQuality works without deviceId', () async {
-        // Given
-        // Create platform channel instance
-        final platformChannel = MusePlatformChannel();
-
-        // When
-        final result = await platformChannel.disableDerivedOpticsQuality();
-
-        // Then
-        expect(result, isTrue);
-      });
-
-      test('disableDerivedOpticsQuality works with deviceId', () async {
-        // Given
-        const deviceId = 'test_device';
-        // Create platform channel instance
-        final platformChannel = MusePlatformChannel();
-
-        // When
-        final result = await platformChannel.disableDerivedOpticsQuality(deviceId);
-
-        // Then
-        expect(result, isTrue);
-      });
-    });
 
     tearDown(() {
       // Clean up after each test

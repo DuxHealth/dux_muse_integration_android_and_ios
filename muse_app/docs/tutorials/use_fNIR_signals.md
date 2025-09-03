@@ -22,7 +22,7 @@ fNIR (functional Near-Infrared Spectroscopy) is a non-invasive optical technique
 |-------------|-------------|---------------|----------|
 | **OPTICS** | Raw fNIRS/optics data | 64 Hz | OPTICS1, OPTICS2, OPTICS3, OPTICS4+ |
 | **ARTIFACTS** | Headband fit and motion artifacts | ~1 Hz | headbandOn, blink, jawClench |
-| **Derived Quality** | Advanced optics quality metrics | Variable | Per-channel quality scores |
+
 
 ### Optics Channels Explained
 
@@ -179,35 +179,14 @@ void setupFnirQualityListener(String deviceId) {
 }
 ```
 
-### Advanced Quality Monitoring (Derived Quality)
 
-Enable advanced optics quality metrics based on signal analysis:
-
-```dart
-void setupAdvancedFnirQualityMonitoring(String deviceId) {
-  final channel = MusePlatformChannel();
-  
-  // Enable derived optics quality metrics
-  channel.enableDerivedOpticsQuality();
-  
-  // Listen to derived quality assessments
-  channel.derivedOpticsQualityStreamFor(deviceId).listen((qualityAssessment) {
-    print('Advanced fNIR/Optics Quality Assessment:');
-    print('  Overall Quality Score: ${(qualityAssessment.overallQualityScore * 100).toStringAsFixed(1)}%');
-    
-    qualityAssessment.channels.forEach((channelName, quality) {
-      print('  $channelName: ${(quality.qualityScore * 100).toStringAsFixed(1)}% - ${quality.reason}');
-    });
-  });
-}
-```
 
 ### Comprehensive fNIR/Optics Quality Monitoring
 
 ```dart
 class FnirQualityMonitor {
   final Map<String, List<bool>> _headbandFitHistory = {};
-  final Map<String, List<Map<String, dynamic>>> _derivedQualityHistory = {};
+
   
   void updateHeadbandFit(String deviceId, bool headbandOn) {
     _headbandFitHistory.putIfAbsent(deviceId, () => []);
@@ -226,27 +205,7 @@ class FnirQualityMonitor {
     print('Device $deviceId Headband Fit: ${fitPercentage.toStringAsFixed(1)}%');
   }
   
-  void updateDerivedQuality(String deviceId, Map<String, dynamic> qualityData) {
-    _derivedQualityHistory.putIfAbsent(deviceId, () => []);
-    _derivedQualityHistory[deviceId]!.add(qualityData);
-    
-    // Keep only last 50 samples
-    if (_derivedQualityHistory[deviceId]!.length > 50) {
-      _derivedQualityHistory[deviceId]!.removeRange(0, _derivedQualityHistory[deviceId]!.length - 50);
-    }
-    
-    // Analyze quality trends
-    _analyzeQualityTrends(deviceId);
-  }
-  
-  void _analyzeQualityTrends(String deviceId) {
-    final recentQuality = _derivedQualityHistory[deviceId]!.takeLast(10);
-    final averageQuality = recentQuality
-        .map((q) => q['overallQualityScore'] as double)
-        .reduce((a, b) => a + b) / recentQuality.length;
-    
-    print('Device $deviceId Recent Average Quality: ${(averageQuality * 100).toStringAsFixed(1)}%');
-  }
+
 }
 ```
 
@@ -369,7 +328,7 @@ class _FnirSignalExampleState extends State<FnirSignalExample> {
   Map<String, DeviceSignalState> _deviceSignals = {};
   List<Map<String, dynamic>> _opticsDataHistory = [];
   List<Map<String, dynamic>> _artifactsHistory = [];
-  List<Map<String, dynamic>> _derivedQualityHistory = [];
+
 
   @override
   void initState() {
@@ -409,26 +368,7 @@ class _FnirSignalExampleState extends State<FnirSignalExample> {
         });
       });
 
-      // Listen to derived quality data
-      _channel.derivedOpticsQualityStreamFor(_connectedDeviceId!).listen((qualityAssessment) {
-        final qualityData = {
-          'timestamp': DateTime.now().millisecondsSinceEpoch,
-          'overallQualityScore': qualityAssessment.overallQualityScore,
-          'channels': qualityAssessment.channels.map((k, v) => MapEntry(k, {
-            'qualityScore': v.qualityScore,
-            'reason': v.reason,
-          })),
-        };
-        
-        _qualityMonitor.updateDerivedQuality(_connectedDeviceId!, qualityData);
-        
-        setState(() {
-          _derivedQualityHistory.add(qualityData);
-          if (_derivedQualityHistory.length > 50) {
-            _derivedQualityHistory.removeAt(0);
-          }
-        });
-      });
+
     }
   }
 
@@ -437,9 +377,7 @@ class _FnirSignalExampleState extends State<FnirSignalExample> {
     
     // Start fNIR/Optics signal acquisition
     await _museController.startFnir(_connectedDeviceId!);
-    
-    // Enable derived quality metrics
-    _channel.enableDerivedOpticsQuality();
+
   }
 
   Future<void> _stopFnirAcquisition() async {
@@ -576,45 +514,7 @@ class _FnirSignalExampleState extends State<FnirSignalExample> {
                   
                   SizedBox(width: 16),
                   
-                  // Derived Quality Data
-                  Expanded(
-                    child: Card(
-                      child: Padding(
-                        padding: EdgeInsets.all(16.0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Derived Quality', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                            SizedBox(height: 8),
-                            Expanded(
-                              child: ListView.builder(
-                                itemCount: _derivedQualityHistory.length,
-                                itemBuilder: (context, index) {
-                                  final packet = _derivedQualityHistory[_derivedQualityHistory.length - 1 - index];
-                                  final channels = packet['channels'] as Map<String, dynamic>;
-                                  
-                                  return Card(
-                                    child: Padding(
-                                      padding: EdgeInsets.all(8.0),
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text('Overall: ${(packet['overallQualityScore'] * 100).toStringAsFixed(1)}%'),
-                                          ...channels.entries.map((entry) => 
-                                            Text('${entry.key}: ${(entry.value['qualityScore'] * 100).toStringAsFixed(1)}% - ${entry.value['reason']}')
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+
                 ],
               ),
             ),
@@ -668,19 +568,6 @@ Future<void> startOpticsWithDeviceHandling(String deviceId) async {
     // MU_05 supports direct fNIR/Optics acquisition
     await museController.startFnir(deviceId);
   }
-}
-```
-
-### 3. Monitor Signal Quality Continuously
-
-```dart
-void setupComprehensiveFnirMonitoring(String deviceId) {
-  // Start basic quality monitoring
-  // Note: Artifacts monitoring is automatic when fNIR is started
-  
-  // Enable advanced quality metrics
-  final channel = MusePlatformChannel();
-  channel.enableDerivedOpticsQuality();
 }
 ```
 
