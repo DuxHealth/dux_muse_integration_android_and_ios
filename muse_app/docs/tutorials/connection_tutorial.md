@@ -59,25 +59,6 @@ final museController = MuseController(
 );
 ```
 
-### Architecture Overview
-
-The Muse SDK Dart API uses a two-layer architecture:
-
-**MuseController (High-Level - Recommended for UI)**:
-- Stateful application management
-- UI-ready reactive streams
-- User-friendly error messages with recovery suggestions
-- Business logic and validation
-- Auto-reconnection and retry management
-- Device signal state tracking
-
-**MusePlatformChannel (Low-Level - For Advanced Usage)**:
-- Direct platform channel communication
-- Raw data streams from native side
-- Technical error messages
-- Stateless operations
-- Used internally by MuseController
-
 ## SDK Initialization
 
 Before performing any operations with Muse devices, you must initialize the SDK.
