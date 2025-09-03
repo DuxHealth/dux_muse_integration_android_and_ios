@@ -53,8 +53,8 @@ import '../models/device_signal_state.dart';
 class MuseController {
   /// Creates a new Muse controller with the specified dependencies.
   /// 
-  /// :param channel: The platform channel for native SDK communication.
-  /// :param log: The logging service for debug output.
+  /// The [channel] parameter provides the platform channel for native SDK communication.
+  /// The [log] parameter provides the logging service for debug output.
   MuseController({
     required MusePlatformChannel channel,
     required LoggingService log,
@@ -226,7 +226,7 @@ class MuseController {
 
   /// Disconnect from a specific device.
   /// 
-  /// :param deviceId: The unique identifier of the device to disconnect from.
+  /// The [deviceId] parameter specifies the unique identifier of the device to disconnect from.
   Future<void> disconnect(String deviceId) async {
     try {
       // Stop auto-reconnect for this device
@@ -282,7 +282,7 @@ class MuseController {
 
   /// Stop EEG signal acquisition for a specific device.
   /// 
-  /// :param deviceId: The unique identifier of the device.
+  /// The [deviceId] parameter specifies the unique identifier of the device.
   Future<void> stopEeg(String deviceId) async {
     _log.info('Stopping EEG for $deviceId');
     final ok = await _channel.stopEeg(deviceId);
@@ -331,7 +331,7 @@ class MuseController {
 
   /// Stop PPG signal acquisition for a specific device.
   /// 
-  /// :param deviceId: The unique identifier of the device.
+  /// The [deviceId] parameter specifies the unique identifier of the device.
   Future<void> stopPpg(String deviceId) async {
     _log.info('Stopping PPG for $deviceId');
     final ok = await _channel.stopPpg(deviceId);
@@ -380,7 +380,7 @@ class MuseController {
 
   /// Stop fNIR signal acquisition for a specific device.
   /// 
-  /// :param deviceId: The unique identifier of the device.
+  /// The [deviceId] parameter specifies the unique identifier of the device.
   Future<void> stopFnir(String deviceId) async {
     _log.info('Stopping fNIR for $deviceId');
     final ok = await _channel.stopFnir(deviceId);
@@ -397,7 +397,7 @@ class MuseController {
   // === Quality Measurement Commands ===
   /// Start EEG quality measurement for a specific device.
   /// 
-  /// :param deviceId: The unique identifier of the device.
+  /// The [deviceId] parameter specifies the unique identifier of the device.
   Future<void> startEegQuality(String deviceId) async {
     try {
       _log.info('Starting EEG quality measurement for $deviceId');
@@ -417,7 +417,7 @@ class MuseController {
 
   /// Stop EEG quality measurement for a specific device.
   /// 
-  /// :param deviceId: The unique identifier of the device.
+  /// The [deviceId] parameter specifies the unique identifier of the device.
   Future<void> stopEegQuality(String deviceId) async {
     _log.info('Stopping EEG quality measurement for $deviceId');
     final ok = await _channel.stopEegQuality(deviceId);
@@ -432,7 +432,7 @@ class MuseController {
 
   /// Start PPG quality measurement for a specific device.
   /// 
-  /// :param deviceId: The unique identifier of the device.
+  /// The [deviceId] parameter specifies the unique identifier of the device.
   Future<void> startPpgQuality(String deviceId) async {
     try {
       _log.info('Starting PPG quality measurement for $deviceId');
@@ -452,7 +452,7 @@ class MuseController {
 
   /// Stop PPG quality measurement for a specific device.
   /// 
-  /// :param deviceId: The unique identifier of the device.
+  /// The [deviceId] parameter specifies the unique identifier of the device.
   Future<void> stopPpgQuality(String deviceId) async {
     _log.info('Stopping PPG quality measurement for $deviceId');
     final ok = await _channel.stopPpgQuality(deviceId);
@@ -467,7 +467,7 @@ class MuseController {
 
   /// Start fNIR quality measurement for a specific device.
   /// 
-  /// :param deviceId: The unique identifier of the device.
+  /// The [deviceId] parameter specifies the unique identifier of the device.
   Future<void> startFnirQuality(String deviceId) async {
     try {
       _log.info('Starting fNIR quality measurement for $deviceId');
@@ -486,7 +486,7 @@ class MuseController {
 
   /// Stop fNIR quality measurement for a specific device.
   /// 
-  /// :param deviceId: The unique identifier of the device.
+  /// The [deviceId] parameter specifies the unique identifier of the device.
   Future<void> stopFnirQuality(String deviceId) async {
     _log.info('Stopping fNIR quality measurement for $deviceId');
     final ok = await _channel.stopFnirQuality(deviceId);
@@ -501,7 +501,7 @@ class MuseController {
 
   /// Start artifacts detection for a specific device.
   /// 
-  /// :param deviceId: The unique identifier of the device.
+  /// The [deviceId] parameter specifies the unique identifier of the device.
   Future<void> startArtifacts(String deviceId) async {
     try {
       _log.info('Starting artifacts detection for $deviceId');
@@ -521,7 +521,7 @@ class MuseController {
 
   /// Stop artifacts detection for a specific device.
   /// 
-  /// :param deviceId: The unique identifier of the device.
+  /// The [deviceId] parameter specifies the unique identifier of the device.
   Future<void> stopArtifacts(String deviceId) async {
     _log.info('Stopping artifacts detection for $deviceId');
     final ok = await _channel.stopArtifacts(deviceId);
@@ -537,7 +537,7 @@ class MuseController {
   // === EEG-Derived Data Commands ===
   /// Start HSI precision measurement for a specific device.
   /// 
-  /// :param deviceId: The unique identifier of the device.
+  /// The [deviceId] parameter specifies the unique identifier of the device.
   Future<void> startHsiPrecision(String deviceId) async {
     try {
       _log.info('Starting HSI precision measurement for $deviceId');
@@ -556,7 +556,7 @@ class MuseController {
 
   /// Stop HSI precision measurement for a specific device.
   /// 
-  /// :param deviceId: The unique identifier of the device.
+  /// The [deviceId] parameter specifies the unique identifier of the device.
   Future<void> stopHsiPrecision(String deviceId) async {
     _log.info('Stopping HSI precision measurement for $deviceId');
     final ok = await _channel.stopHsiPrecision(deviceId);
@@ -571,7 +571,7 @@ class MuseController {
 
   /// Start band powers measurement for a specific device.
   /// 
-  /// :param deviceId: The unique identifier of the device.
+  /// The [deviceId] parameter specifies the unique identifier of the device.
   Future<void> startBandPowers(String deviceId) async {
     try {
       _log.info('Starting band powers measurement for $deviceId');
@@ -590,7 +590,7 @@ class MuseController {
 
   /// Stop band powers measurement for a specific device.
   /// 
-  /// :param deviceId: The unique identifier of the device.
+  /// The [deviceId] parameter specifies the unique identifier of the device.
   Future<void> stopBandPowers(String deviceId) async {
     _log.info('Stopping band powers measurement for $deviceId');
     final ok = await _channel.stopBandPowers(deviceId);
@@ -605,7 +605,7 @@ class MuseController {
 
   /// Start EEG-derived measurements for a specific device.
   /// 
-  /// :param deviceId: The unique identifier of the device.
+  /// The [deviceId] parameter specifies the unique identifier of the device.
   Future<void> startEegDerived(String deviceId) async {
     try {
       _log.info('Starting EEG-derived measurements for $deviceId');
@@ -624,7 +624,7 @@ class MuseController {
 
   /// Stop EEG-derived measurements for a specific device.
   /// 
-  /// :param deviceId: The unique identifier of the device.
+  /// The [deviceId] parameter specifies the unique identifier of the device.
   Future<void> stopEegDerived(String deviceId) async {
     _log.info('Stopping EEG-derived measurements for $deviceId');
     final ok = await _channel.stopEegDerived(deviceId);
@@ -714,7 +714,7 @@ class MuseController {
 
   /// Fetch and update preset information for a device.
   /// 
-  /// :param deviceId: The unique identifier of the device.
+  /// The [deviceId] parameter specifies the unique identifier of the device.
   Future<void> fetchPresetInfo(String deviceId) async {
     final state = _deviceSignals[deviceId];
     if (state == null) return;
@@ -804,8 +804,8 @@ class MuseController {
   // === Private Preset Helper Methods ===
   /// Automatically stop signals that are no longer supported by the current preset.
   /// 
-  /// :param deviceId: The unique identifier of the device.
-  /// :param newPreset: The new preset that was just applied.
+  /// The [deviceId] parameter specifies the unique identifier of the device.
+  /// The [newPreset] parameter specifies the new preset that was just applied.
   Future<void> _stopUnsupportedSignals(String deviceId, PresetOption newPreset) async {
     final state = _deviceSignals[deviceId];
     if (state == null) return;

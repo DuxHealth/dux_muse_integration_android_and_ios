@@ -286,82 +286,114 @@ class MusePlatformChannel {
 
   // --- Quality measurement controls ---
   /// Start EEG quality measurement for specified device.
-  /// @param deviceId Optional device ID. If null, applies to all connected devices.
-  /// @return true if successful, false otherwise
+  /// 
+  /// Returns true if successful, false otherwise.
+  /// 
+  /// The [deviceId] parameter is optional. If null, applies to all connected devices.
   Future<bool> startEegQuality([String? deviceId]) => _invokeSignalControl('startEegQuality', deviceId);
   
   /// Stop EEG quality measurement for specified device.
-  /// @param deviceId Optional device ID. If null, applies to all connected devices.
-  /// @return true if successful, false otherwise
+  /// 
+  /// Returns true if successful, false otherwise.
+  /// 
+  /// The [deviceId] parameter is optional. If null, applies to all connected devices.
   Future<bool> stopEegQuality([String? deviceId]) => _invokeSignalControl('stopEegQuality', deviceId);
   
   /// Start PPG quality measurement for specified device.
-  /// @param deviceId Optional device ID. If null, applies to all connected devices.
-  /// @return true if successful, false otherwise
+  /// 
+  /// Returns true if successful, false otherwise.
+  /// 
+  /// The [deviceId] parameter is optional. If null, applies to all connected devices.
   Future<bool> startPpgQuality([String? deviceId]) => _invokeSignalControl('startPpgQuality', deviceId);
   
   /// Stop PPG quality measurement for specified device.
-  /// @param deviceId Optional device ID. If null, applies to all connected devices.
-  /// @return true if successful, false otherwise
+  /// 
+  /// Returns true if successful, false otherwise.
+  /// 
+  /// The [deviceId] parameter is optional. If null, applies to all connected devices.
   Future<bool> stopPpgQuality([String? deviceId]) => _invokeSignalControl('stopPpgQuality', deviceId);
   
   /// Start fNIRS quality measurement for specified device.
+  /// 
   /// Note: Currently backed by artifacts detection (headband fit, blink, jaw clench).
-  /// @param deviceId Optional device ID. If null, applies to all connected devices.
-  /// @return true if successful, false otherwise
+  /// 
+  /// Returns true if successful, false otherwise.
+  /// 
+  /// The [deviceId] parameter is optional. If null, applies to all connected devices.
   Future<bool> startFnirQuality([String? deviceId]) => _invokeSignalControl('startFnirQuality', deviceId);
   
   /// Stop fNIRS quality measurement for specified device.
-  /// @param deviceId Optional device ID. If null, applies to all connected devices.
-  /// @return true if successful, false otherwise
+  /// 
+  /// Returns true if successful, false otherwise.
+  /// 
+  /// The [deviceId] parameter is optional. If null, applies to all connected devices.
   Future<bool> stopFnirQuality([String? deviceId]) => _invokeSignalControl('stopFnirQuality', deviceId);
   
   /// Start artifacts detection for specified device.
-  /// @param deviceId Optional device ID. If null, applies to all connected devices.
-  /// @return true if successful, false otherwise
+  /// 
+  /// Returns true if successful, false otherwise.
+  /// 
+  /// The [deviceId] parameter is optional. If null, applies to all connected devices.
   Future<bool> startArtifacts([String? deviceId]) => _invokeSignalControl('startArtifacts', deviceId);
   
   /// Stop artifacts detection for specified device.
-  /// @param deviceId Optional device ID. If null, applies to all connected devices.
-  /// @return true if successful, false otherwise
+  /// 
+  /// Returns true if successful, false otherwise.
+  /// 
+  /// The [deviceId] parameter is optional. If null, applies to all connected devices.
   Future<bool> stopArtifacts([String? deviceId]) => _invokeSignalControl('stopArtifacts', deviceId);
 
   // --- New EEG-Derived Data Controls ---
   /// Start HSI precision measurement for specified device.
-  /// @param deviceId Optional device ID. If null, applies to all connected devices.
-  /// @return true if successful, false otherwise
+  /// 
+  /// Returns true if successful, false otherwise.
+  /// 
+  /// The [deviceId] parameter is optional. If null, applies to all connected devices.
   Future<bool> startHsiPrecision([String? deviceId]) => _invokeSignalControl('startHsiPrecision', deviceId);
   
   /// Stop HSI precision measurement for specified device.
-  /// @param deviceId Optional device ID. If null, applies to all connected devices.
-  /// @return true if successful, false otherwise
+  /// 
+  /// Returns true if successful, false otherwise.
+  /// 
+  /// The [deviceId] parameter is optional. If null, applies to all connected devices.
   Future<bool> stopHsiPrecision([String? deviceId]) => _invokeSignalControl('stopHsiPrecision', deviceId);
   
   /// Start band powers measurement for specified device.
-  /// @param deviceId Optional device ID. If null, applies to all connected devices.
-  /// @return true if successful, false otherwise
+  /// 
+  /// Returns true if successful, false otherwise.
+  /// 
+  /// The [deviceId] parameter is optional. If null, applies to all connected devices.
   Future<bool> startBandPowers([String? deviceId]) => _invokeSignalControl('startBandPowers', deviceId);
   
   /// Stop band powers measurement for specified device.
-  /// @param deviceId Optional device ID. If null, applies to all connected devices.
-  /// @return true if successful, false otherwise
+  /// 
+  /// Returns true if successful, false otherwise.
+  /// 
+  /// The [deviceId] parameter is optional. If null, applies to all connected devices.
   Future<bool> stopBandPowers([String? deviceId]) => _invokeSignalControl('stopBandPowers', deviceId);
   
   /// Start other EEG-derived measurements for specified device.
-  /// @param deviceId Optional device ID. If null, applies to all connected devices.
-  /// @return true if successful, false otherwise
+  /// 
+  /// Returns true if successful, false otherwise.
+  /// 
+  /// The [deviceId] parameter is optional. If null, applies to all connected devices.
   Future<bool> startEegDerived([String? deviceId]) => _invokeSignalControl('startEegDerived', deviceId);
   
   /// Stop other EEG-derived measurements for specified device.
-  /// @param deviceId Optional device ID. If null, applies to all connected devices.
-  /// @return true if successful, false otherwise
+  /// 
+  /// Returns true if successful, false otherwise.
+  /// 
+  /// The [deviceId] parameter is optional. If null, applies to all connected devices.
   Future<bool> stopEegDerived([String? deviceId]) => _invokeSignalControl('stopEegDerived', deviceId);
 
   // --- Derived optics quality controls ---
   /// Enable derived fNIRS quality metrics based on OPTICS signal analysis.
+  /// 
   /// This is an optional enhancement that provides quality scores based on signal characteristics.
-  /// @param deviceId Optional device ID. If null, applies to all connected devices.
-  /// @return true if successful, false otherwise
+  /// 
+  /// Returns true if successful, false otherwise.
+  /// 
+  /// The [deviceId] parameter is optional. If null, applies to all connected devices.
   Future<bool> enableDerivedOpticsQuality([String? deviceId]) async {
     if (deviceId != null) {
       // Enable for specific device
@@ -377,8 +409,11 @@ class MusePlatformChannel {
   }
 
   /// Disable derived fNIRS quality metrics.
-  /// @param deviceId Optional device ID. If null, applies to all connected devices.
-  /// @return true if successful, false otherwise
+  /// Disable derived fNIRS quality metrics.
+  /// 
+  /// Returns true if successful, false otherwise.
+  /// 
+  /// The [deviceId] parameter is optional. If null, applies to all connected devices.
   Future<bool> disableDerivedOpticsQuality([String? deviceId]) async {
     if (deviceId != null) {
       // Clear data for specific device
@@ -393,8 +428,10 @@ class MusePlatformChannel {
 
   // --- Preset management ---
   /// Get supported presets for a device based on its model.
-  /// @param deviceId The device ID to get presets for
-  /// @return List of PresetOption objects or empty list if error occurred
+  /// 
+  /// Returns a list of PresetOption objects or empty list if error occurred.
+  /// 
+  /// The [deviceId] parameter specifies the device ID to get presets for.
   Future<List<PresetOption>> getSupportedPresets(String deviceId) async {
     try {
       final List<dynamic> result = await _methodChannel.invokeMethod('getSupportedPresets', {'deviceId': deviceId});
@@ -417,8 +454,10 @@ class MusePlatformChannel {
   }
 
   /// Get current preset for a device.
-  /// @param deviceId The device ID to get current preset for
-  /// @return Current preset name or null if error occurred
+  /// 
+  /// Returns the current preset name or null if error occurred.
+  /// 
+  /// The [deviceId] parameter specifies the device ID to get current preset for.
   Future<String?> getCurrentPreset(String deviceId) async {
     try {
       final dynamic result = await _methodChannel.invokeMethod('getCurrentPreset', {'deviceId': deviceId});
@@ -436,9 +475,11 @@ class MusePlatformChannel {
   }
 
   /// Set preset for a device.
-  /// @param deviceId The device ID to set preset for
-  /// @param presetName The name of the preset to set
-  /// @return true if successful, false otherwise
+  /// 
+  /// Returns true if successful, false otherwise.
+  /// 
+  /// The [deviceId] parameter specifies the device ID to set preset for.
+  /// The [presetName] parameter specifies the name of the preset to set.
   Future<bool> setPreset(String deviceId, String presetName) async {
     try {
       final bool result = await _methodChannel.invokeMethod('setPreset', {
@@ -463,9 +504,11 @@ class MusePlatformChannel {
     }
   }
 
-  /// Validates device ID format and returns appropriate error message
-  /// @param deviceId The device ID to validate
-  /// @return null if valid, error message if invalid
+  /// Validates device ID format and returns appropriate error message.
+  /// 
+  /// Returns null if valid, error message if invalid.
+  /// 
+  /// The [deviceId] parameter specifies the device ID to validate.
   String? validateDeviceId(String? deviceId) {
     if (deviceId == null || deviceId.isEmpty) {
       return 'Device ID cannot be null or empty';
@@ -520,8 +563,10 @@ class MusePlatformChannel {
   }
 
   /// Retrieves comprehensive information about a specific device.
-  /// @param deviceId Optional device ID. If null, returns info for the first connected device.
-  /// @return DeviceInfo instance or null if device not found or error occurred
+  /// 
+  /// Returns a DeviceInfo instance or null if device not found or error occurred.
+  /// 
+  /// The [deviceId] parameter is optional. If null, returns info for the first connected device.
   Future<DeviceInfo?> getDeviceInfo([String? deviceId]) async {
     try {
       final Map<String, dynamic>? arguments = deviceId != null ? {'deviceId': deviceId} : null;
@@ -544,7 +589,8 @@ class MusePlatformChannel {
   }
 
   /// Retrieves comprehensive information about all known devices.
-  /// @return List of DeviceInfo instances for all devices
+  /// 
+  /// Returns a list of DeviceInfo instances for all devices.
   Future<List<DeviceInfo>> getAllDeviceInfo() async {
     try {
       final dynamic result = await _methodChannel.invokeMethod('getAllDeviceInfo');

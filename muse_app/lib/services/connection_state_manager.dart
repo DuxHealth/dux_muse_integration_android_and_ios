@@ -68,8 +68,10 @@ class ConnectionStateManager {
   }
   
   /// Validate that a device exists and is available for operations
-  /// @param deviceId The device ID to validate
-  /// @return true if device is valid and available, false otherwise
+  /// 
+  /// Returns true if device is valid and available, false otherwise.
+  /// 
+  /// The [deviceId] parameter specifies the device ID to validate.
   bool validateDeviceInstance(String deviceId) {
     try {
       // Check if device has a state machine (has been seen before)
@@ -98,9 +100,11 @@ class ConnectionStateManager {
     }
   }
 
-  /// Ensure only one active connection per device
-  /// @param deviceId The device ID to check
-  /// @return true if device can have an active connection, false if already active
+  /// Check if a device can have an active connection
+  /// 
+  /// Returns true if device can have an active connection, false if already active.
+  /// 
+  /// The [deviceId] parameter specifies the device ID to check.
   bool canHaveActiveConnection(String deviceId) {
     try {
       final stateMachine = getDeviceStateMachine(deviceId);
@@ -115,32 +119,37 @@ class ConnectionStateManager {
     }
   }
 
-  /// Get the primary active device (first connected device)
-  /// @return device ID of primary device, or null if none connected
-  String? getPrimaryActiveDevice() {
+  /// Get the primary active device ID
+  /// 
+  /// Returns the device ID of the primary device, or null if none connected.
+  String? get primaryDeviceId {
     final connectedDevices = getConnectedDevices();
     return connectedDevices.isNotEmpty ? connectedDevices.first : null;
   }
-
-  /// Check if device is the primary active device
-  /// @param deviceId The device ID to check
-  /// @return true if device is primary active, false otherwise
+  
+  /// Check if a device is the primary active device
+  /// 
+  /// Returns true if device is primary active, false otherwise.
+  /// 
+  /// The [deviceId] parameter specifies the device ID to check.
   bool isPrimaryActiveDevice(String deviceId) {
-    final primaryDevice = getPrimaryActiveDevice();
+    final primaryDevice = primaryDeviceId;
     return primaryDevice == deviceId;
   }
 
-  /// Get all devices that can be connected to
-  /// @return List of device IDs that are available for connection
-  List<String> getAvailableDevices() {
+  /// Get list of device IDs that are available for connection
+  /// 
+  /// Returns a list of device IDs that are available for connection.
+  List<String> get availableDeviceIds {
     return _deviceStateMachines.keys
         .where((deviceId) => canHaveActiveConnection(deviceId))
         .toList();
   }
 
-  /// Get devices that are ready for data streaming
-  /// @return List of device IDs that are connected and ready for data
-  List<String> getDataStreamReadyDevices() {
+  /// Get list of device IDs that are connected and ready for data
+  /// 
+  /// Returns a list of device IDs that are connected and ready for data.
+  List<String> get connectedDeviceIds {
     return _deviceStateMachines.entries
         .where((entry) => entry.value.currentState == ConnectionState.connected)
         .map((entry) => entry.key)

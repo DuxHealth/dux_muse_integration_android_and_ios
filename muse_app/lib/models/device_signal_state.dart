@@ -157,7 +157,7 @@ class DeviceSignalState {
   
   /// Update signal support based on the current preset.
   /// 
-  /// :param preset: The preset option to base signal support on, or null for defaults.
+  /// The [preset] parameter specifies the preset option to base signal support on, or null for defaults.
   void updateSignalSupport(PresetOption? preset) {
     if (preset == null) {
       // Default to basic EEG support if no preset is selected
