@@ -607,32 +607,40 @@ class MuseController {
   /// :param presetName: The name of the preset to set.
   /// :return: True if successful, false otherwise.
   Future<bool> setPreset(String deviceId, String presetName) async {
+    final state = _deviceSignals[deviceId];
+    if (state == null) return false;
+    
     try {
       _log.info('Setting preset $presetName for $deviceId');
+      
+      // Set applying preset state and emit to UI
+      state.isApplyingPreset = true;
+      _signalsController.add(Map.from(_deviceSignals));
+      
       final success = await _channel.setPreset(deviceId, presetName);
       
       if (success) {
         // Update device signal state
-        final state = _deviceSignals[deviceId];
-        if (state != null) {
-          state.currentPreset = presetName;
-          // Update signal support based on new preset
-          final preset = state.availablePresets.firstWhere(
-            (p) => p.name == presetName,
-            orElse: () => PresetOption.fromMap({}),
-          );
-          state.updateSignalSupport(preset);
-          _signalsController.add(Map.from(_deviceSignals));
-          
-          // Automatically stop unsupported signals
-          await _stopUnsupportedSignals(deviceId, preset);
-        }
+        state.currentPreset = presetName;
+        // Update signal support based on new preset
+        final preset = state.availablePresets.firstWhere(
+          (p) => p.name == presetName,
+          orElse: () => PresetOption.fromMap({}),
+        );
+        state.updateSignalSupport(preset);
+        
+        // Automatically stop unsupported signals
+        await _stopUnsupportedSignals(deviceId, preset);
       }
       
       return success;
     } catch (e) {
       _log.error('Failed to set preset $presetName for device $deviceId: $e');
       return false;
+    } finally {
+      // Always reset applying preset state and emit to UI
+      state.isApplyingPreset = false;
+      _signalsController.add(Map.from(_deviceSignals));
     }
   }
 

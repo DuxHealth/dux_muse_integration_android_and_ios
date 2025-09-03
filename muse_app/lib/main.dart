@@ -87,54 +87,16 @@ class _MyHomePageState extends State<MyHomePage> {
   
   /// Set preset for a device
   Future<void> _setPreset(String deviceId, String presetName) async {
-    final state = _deviceSignals[deviceId];
-    if (state == null) return;
+    final success = await _controller.setPreset(deviceId, presetName);
     
-    final previousPreset = state.currentPreset;
-    
-    // Optimistically update UI
-    setState(() {
-      state.isApplyingPreset = true;
-    });
-    
-    try {
-      final success = await _controller.setPreset(deviceId, presetName);
-      
-      if (mounted) {
-        if (success) {
-          setState(() {
-            state.isApplyingPreset = false;
-          });
-        } else {
-          // Revert on failure
-          setState(() {
-            state.currentPreset = previousPreset;
-            state.isApplyingPreset = false;
-          });
-          
-          // Show error message
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Failed to set preset: $presetName'),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          state.currentPreset = previousPreset;
-          state.isApplyingPreset = false;
-        });
-        
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error setting preset: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+    if (!success && mounted) {
+      // Show error message only on failure
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to set preset: $presetName'),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 
