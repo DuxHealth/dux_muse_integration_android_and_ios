@@ -22,7 +22,7 @@ import '../models/muse_error_event.dart';
 import '../models/preset_option.dart';
 import '../services/logging_service.dart';
 import '../services/connection_retry_manager.dart';
-import 'optics_quality.dart';
+
 
 
 
@@ -80,7 +80,7 @@ import 'optics_quality.dart';
 /// - Error event streams with standardized error handling
 /// 
 /// **Advanced Features:**
-/// - Derived optics quality metrics based on signal analysis
+
 /// - Connection health monitoring
 /// - Comprehensive logging and error reporting
 /// 
@@ -132,9 +132,6 @@ class MusePlatformChannel {
   final ConnectionRetryManager _retryManager = ConnectionRetryManager();
   // Expose attempts stream for UI
   Stream<ConnectionRetryAttempt> get retryAttemptsStream => _retryManager.attemptsStream;
-
-  // Derived optics quality service for fNIRS quality metrics
-  final OpticsQualityService _opticsQualityService = OpticsQualityService();
 
   // Singleton pattern for easy access
   static final MusePlatformChannel _instance = MusePlatformChannel._internal();
@@ -386,45 +383,7 @@ class MusePlatformChannel {
   /// The [deviceId] parameter is optional. If null, applies to all connected devices.
   Future<bool> stopEegDerived([String? deviceId]) => _invokeSignalControl('stopEegDerived', deviceId);
 
-  // --- Derived optics quality controls ---
-  /// Enable derived fNIRS quality metrics based on OPTICS signal analysis.
-  /// 
-  /// This is an optional enhancement that provides quality scores based on signal characteristics.
-  /// 
-  /// Returns true if successful, false otherwise.
-  /// 
-  /// The [deviceId] parameter is optional. If null, applies to all connected devices.
-  Future<bool> enableDerivedOpticsQuality([String? deviceId]) async {
-    if (deviceId != null) {
-      // Enable for specific device
-      _opticsQualityService.enableDerivedQuality = true;
-      _setupOpticsQualityProcessing(); // ensure feed is attached
-      return true;
-    } else {
-      // Enable for all devices
-      _opticsQualityService.enableDerivedQuality = true;
-      _setupOpticsQualityProcessing(); // ensure feed is attached
-      return true;
-    }
-  }
 
-  /// Disable derived fNIRS quality metrics.
-  /// Disable derived fNIRS quality metrics.
-  /// 
-  /// Returns true if successful, false otherwise.
-  /// 
-  /// The [deviceId] parameter is optional. If null, applies to all connected devices.
-  Future<bool> disableDerivedOpticsQuality([String? deviceId]) async {
-    if (deviceId != null) {
-      // Clear data for specific device
-      _opticsQualityService.clearDeviceData(deviceId);
-      return true;
-    } else {
-      // Disable completely
-      _opticsQualityService.enableDerivedQuality = false;
-      return true;
-    }
-  }
 
   // --- Preset management ---
   /// Get supported presets for a device based on its model.
@@ -705,14 +664,6 @@ class MusePlatformChannel {
   /// { deviceId, type: 'OPTICS', payload: { timestamp, channels: {...} }, timestamp }
   Stream<Map<String, dynamic>> get fnirStream => _signalEventsOf('OPTICS');
 
-  /// Internal method to feed OPTICS data to derived quality service
-  /// This is called when the fnirStream is actually subscribed to
-  void _setupOpticsQualityProcessing() {
-    _signalEventsOf('OPTICS').listen((opticsData) {
-      _opticsQualityService.processOpticsData(opticsData);
-    });
-  }
-
   // --- Quality measurement streams ---
   /// Emits EEG quality data packets. Shape:
   /// { deviceId, type: 'IS_GOOD', payload: { timestamp, channels: { EEG1: bool, EEG2: bool, EEG3: bool, EEG4: bool } }, timestamp }
@@ -740,13 +691,8 @@ class MusePlatformChannel {
   /// Emits fNIRS quality data packets. Currently aliased to artifacts stream.
   /// Shape: Same as artifactsStream
   /// Note: This is NOT optics signal quality - it's headband fit/blink/jaw clench detection.
-  /// For optional derived optics quality metrics, use derivedOpticsQualityStream instead.
-  Stream<Map<String, dynamic>> get fnirQualityStream => artifactsStream;
 
-  /// Emits derived fNIRS quality metrics based on OPTICS signal analysis.
-  /// Shape: { deviceId, channels: { OPTICS1: {qualityScore: 0..1, reason: 'saturation|noise|ok'} ... }, overallQualityScore, timestamp }
-  /// Note: This is an optional enhancement that requires enableDerivedOpticsQuality() to be called
-  Stream<OpticsQualityAssessment> get derivedOpticsQualityStream => _opticsQualityService.derivedQualityStream;
+  Stream<Map<String, dynamic>> get fnirQualityStream => artifactsStream;
 
   // Per-device filtered streams
   Stream<Map<String, dynamic>> eegStreamFor(String deviceId) {
@@ -804,7 +750,7 @@ class MusePlatformChannel {
   /// Emits fNIRS quality data packets for a specific device. Currently aliased to artifacts stream.
   /// Shape: Same as artifactsStreamFor
   /// Note: This is NOT optics signal quality - it's headband fit/blink/jaw clench detection.
-  /// For optional derived optics quality metrics, use derivedOpticsQualityStreamFor instead.
+
   Stream<Map<String, dynamic>> fnirQualityStreamFor(String deviceId) => artifactsStreamFor(deviceId);
 
   // --- New EEG-Derived Data Streams ---
@@ -837,12 +783,6 @@ class MusePlatformChannel {
              (type == 'NOTCH_FILTERED_EEG' || type.startsWith('VARIANCE_'));
     });
   }
-
-  /// Emits derived fNIRS quality metrics for a specific device based on OPTICS signal analysis.
-  /// Shape: { deviceId, channels: { OPTICS1: {qualityScore: 0..1, reason: 'saturation|noise|ok'} ... }, overallQualityScore, timestamp }
-  /// Note: This is an optional enhancement that requires enableDerivedOpticsQuality() to be called
-  Stream<OpticsQualityAssessment> derivedOpticsQualityStreamFor(String deviceId) => 
-      _opticsQualityService.derivedQualityStreamFor(deviceId);
 
   // Auto-reconnect management
   void startAutoReconnect(String deviceId, {RetryConfig? config}) {

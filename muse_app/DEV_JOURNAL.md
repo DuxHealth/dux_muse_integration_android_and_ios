@@ -1750,7 +1750,7 @@ Successfully implemented comprehensive data reception infrastructure for the Mus
 
 #### 2. Advanced Signal Processing (COMPLETED)
 - **EEG-Derived Data**: HSI precision, band powers (Alpha, Beta, Delta, Gamma, Theta), and variance calculations
-- **Quality Metrics**: Comprehensive signal quality assessment with derived optics quality
+- **Quality Metrics**: Comprehensive signal quality assessment
 - **Signal Validation**: Real-time signal validation and error detection
 - **Data Filtering**: Per-device data filtering and processing pipelines
 
@@ -1787,7 +1787,7 @@ Successfully implemented comprehensive data reception infrastructure for the Mus
 - **ConnectionStateManager**: Advanced connection state management with persistence
 - **ConnectionRetryManager**: Automatic reconnection with exponential backoff
 - **ConnectionHealthMonitor**: Real-time connection quality monitoring
-- **OpticsQualityService**: Derived fNIRS quality metrics based on signal analysis
+
 - **LoggingService**: Professional logging infrastructure
 
 #### 3. Comprehensive Data Streaming
@@ -1818,7 +1818,7 @@ Successfully implemented comprehensive data reception infrastructure for the Mus
 #### 1. Data Streaming Architecture
 - **EEG Streams**: 256 Hz 4-channel EEG data with quality monitoring
 - **PPG Streams**: 64 Hz heart rate and pulse data with quality assessment
-- **fNIRS Streams**: 64 Hz optical hemodynamics with derived quality metrics
+- **fNIRS Streams**: 64 Hz optical hemodynamics
 - **Quality Streams**: Real-time quality measurement for all signal types
 - **Artifacts Streams**: Headband fit, blink, and jaw clench detection
 
@@ -1826,7 +1826,7 @@ Successfully implemented comprehensive data reception infrastructure for the Mus
 - **HSI Precision**: Electrode contact quality assessment
 - **Band Powers**: Alpha, Beta, Delta, Gamma, Theta power calculations
 - **Variance Calculations**: Signal variance and notch-filtered EEG
-- **Derived Optics Quality**: Advanced fNIRS quality metrics based on signal analysis
+
 - **Real-time Processing**: Efficient real-time signal processing pipelines
 
 #### 3. Preset Management System

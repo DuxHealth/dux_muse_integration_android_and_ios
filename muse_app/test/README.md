@@ -32,7 +32,7 @@ test/
 │   ├── connection_state_manager_test.dart # State management tests
 │   ├── connection_health_monitor_test.dart # Health monitoring tests
 │   ├── connection_error_handler_test.dart # Error handling tests
-│   └── optics_quality_test.dart       # Optics quality tests
+
 ├── controllers/                        # 🎮 Controller layer tests
 │   └── muse_controller_test.dart      # Main controller tests
 ├── integration/                        # 🔗 Integration tests
@@ -80,7 +80,7 @@ test/
 - **ConnectionStateManager**: State tracking, device management, lifecycle handling
 - **ConnectionHealthMonitor**: Health monitoring, diagnostics, alert generation
 - **ConnectionErrorHandler**: Error processing, recovery strategies, user messaging
-- **OpticsQuality**: Quality measurement, analysis algorithms, threshold management
+
 
 #### **Controllers (20+ tests)**
 - **MuseController**: Business logic orchestration, state management, error handling
