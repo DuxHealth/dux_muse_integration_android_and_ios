@@ -26,7 +26,9 @@ class MuseController {
     required MusePlatformChannel channel,
     required LoggingService log,
   }) : _channel = channel, _log = log {
+    _retryManager = ConnectionRetryManager();
     _setupEventListeners();
+    _setupRetryManager();
   }
 
   final MusePlatformChannel _channel;
@@ -48,10 +50,8 @@ class MuseController {
   int _scanRetryCount = 0;
   static const int _maxScanRetries = 3;
 
-  // Auto-reconnect state tracking
-  final Map<String, bool> _autoReconnectActive = {};
-  final Map<String, int> _retryAttempts = {};
-  final Map<String, int> _maxRetryAttempts = {};
+  // Retry management
+  late final ConnectionRetryManager _retryManager;
 
   // Per-device signal state
   final Map<String, DeviceSignalState> _deviceSignals = {};
@@ -679,6 +679,34 @@ class MuseController {
     return 'Cannot start $signalType: not supported by current preset ($presetName)';
   }
 
+  /// Get scan retry status information.
+  /// 
+  /// :return: Map with scan retry status information.
+  Map<String, dynamic> getScanRetryStatus() {
+    return {
+      'isRetrying': _scanRetryCount > 0,
+      'currentAttempt': _scanRetryCount,
+      'maxAttempts': _maxScanRetries,
+      'remainingAttempts': _maxScanRetries - _scanRetryCount,
+      'status': _scanRetryCount > 0 ? 'Retrying scan... (${_scanRetryCount + 1}/$_maxScanRetries)' : 'Ready to scan',
+    };
+  }
+
+  /// Get retry statistics for a specific device.
+  /// 
+  /// :param deviceId: The unique identifier of the device.
+  /// :return: Map with retry statistics for the device.
+  Map<String, dynamic> getDeviceRetryStats(String deviceId) {
+    return _retryManager.getRetryStats(deviceId);
+  }
+
+  /// Get all retry statistics.
+  /// 
+  /// :return: Map with retry statistics for all devices.
+  Map<String, dynamic> getAllRetryStats() {
+    return _retryManager.getAllRetrySummary();
+  }
+
   // === Private Preset Helper Methods ===
   /// Automatically stop signals that are no longer supported by the current preset.
   /// 
@@ -717,6 +745,9 @@ class MuseController {
   Future<void> dispose() async {
     _log.info('Disposing MuseController...');
     
+    // Dispose retry manager
+    _retryManager.dispose();
+    
     // Cancel all stream subscriptions
     for (final state in _deviceSignals.values) {
       _teardownDeviceSubscriptions(state);
@@ -731,6 +762,22 @@ class MuseController {
   }
 
   // === Private Event Handling ===
+  void _setupRetryManager() {
+    // Attach retry manager to platform channel streams
+    _retryManager.attachStreams(
+      errorStream: _channel.errorStream,
+      connectionStatusStream: _channel.connectionStatusStream,
+      reconnect: _reconnectDevice,
+    );
+    
+    // Forward retry attempts to our stream
+    _retryManager.attemptsStream.listen((attempt) {
+      _retryAttemptsController.add(attempt);
+    });
+    
+    _log.info('Retry manager initialized');
+  }
+
   void _setupEventListeners() {
     _log.info('Setting up event listeners...');
     
@@ -764,13 +811,8 @@ class MuseController {
       },
     );
 
-    // Listen to retry attempts
-    _channel.retryAttemptsStream.listen(
-      (attempt) {
-        _retryAttemptsController.add(attempt);
-        _updateRetryAttempts(attempt);
-      },
-    );
+    // Note: Retry attempts are now handled by the ConnectionRetryManager
+    // and forwarded to our stream in _setupRetryManager()
   }
 
   void _handleEvent(dynamic event) {
@@ -1053,48 +1095,35 @@ class MuseController {
     final deviceId = errorEvent.deviceId;
     if (deviceId == null) return;
 
-    // Handle connection-related errors that should trigger auto-reconnect
-    if (errorEvent.operation == 'connect' && 
-        (errorEvent.code == 'CONNECT_TIMEOUT' || errorEvent.code == 'CONNECT_FAILURE')) {
-      
-      // Start auto-reconnect if not already active
-      if (!(_autoReconnectActive[deviceId] ?? false)) {
-        _startAutoReconnect(deviceId);
-      }
-    }
-
     // Log the error
     _log.error('Typed Error: ${errorEvent.code} - ${errorEvent.message} for device $deviceId');
+    
+    // Note: Auto-reconnect is now handled by the ConnectionRetryManager
+    // which automatically listens to error events and manages retry logic
+  }
+
+  /// Reconnect callback for the retry manager
+  Future<bool> _reconnectDevice(String deviceId) async {
+    try {
+      final success = await _channel.connectDevice(deviceId);
+      return success;
+    } catch (e) {
+      _log.error('Reconnect attempt failed for device $deviceId: $e');
+      return false;
+    }
   }
 
   void _startAutoReconnect(String deviceId) {
-    if (_autoReconnectActive[deviceId] ?? false) return;
-
-    _autoReconnectActive[deviceId] = true;
-    _retryAttempts[deviceId] = 0;
-    _maxRetryAttempts[deviceId] = 3;
-
-    // Start auto-reconnect with default config (3 attempts, 1s base delay)
-    _channel.startAutoReconnect(deviceId);
-    
+    _retryManager.startAutoReconnect(deviceId);
     _log.info('Started auto-reconnect for device $deviceId');
   }
 
   void _stopAutoReconnect(String deviceId) {
-    if (!(_autoReconnectActive[deviceId] ?? false)) return;
-
-    _autoReconnectActive[deviceId] = false;
-    _retryAttempts[deviceId] = 0;
-    _maxRetryAttempts[deviceId] = 0;
-
-    _channel.stopAutoReconnect(deviceId);
-    
+    _retryManager.stopAutoReconnect(deviceId);
     _log.info('Stopped auto-reconnect for device $deviceId');
   }
 
-  void _updateRetryAttempts(ConnectionRetryAttempt attempt) {
-    _retryAttempts[attempt.deviceId] = attempt.attemptNumber - 1; // button shows +1
-  }
+
 
   void _scheduleScanRetry() {
     if (_scanRetryCount >= _maxScanRetries) {

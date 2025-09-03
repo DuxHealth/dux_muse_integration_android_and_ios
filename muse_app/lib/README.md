@@ -57,9 +57,11 @@ lib/
   - **Preset Management**: `getSupportedPresets()`, `getCurrentPreset()`, `setPreset()`, `fetchPresetInfo()`
   - **Signal Validation**: `canStartSignal()`, `getUnsupportedSignalError()` for preset-based signal support checking
   - **Reactive Streams**: `devices$`, `status$`, `errorMessage$`, `signals$`, `retryAttempts$`
+  - **Retry Management**: `getScanRetryStatus()`, `getDeviceRetryStats()`, `getAllRetryStats()` for retry status information
   - **Event Orchestration**: Handles platform events, auto-reconnect, error recovery, and state management
-  - **Integration**: `main.dart` now uses `MuseController` for all operations (discovery, connection, signals, presets)
-  - **Complete Separation**: All signal control logic moved to controller, UI only handles presentation
+  - **Integration**: `main.dart` now uses `MuseController` for all operations (discovery, connection, signals, presets, retry)
+  - **Complete Separation**: All signal control and retry logic moved to controller, UI only handles presentation
+  - **Retry Integration**: Uses `ConnectionRetryManager` for sophisticated auto-reconnect with exponential backoff
 
 ### `services/`
 - **Purpose**: Business logic, external API integrations, and utility services

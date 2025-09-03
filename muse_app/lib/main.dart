@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'dart:async';
 import 'services/muse_platform_channel.dart';
 import 'services/logging_service.dart';
+import 'services/connection_retry_manager.dart';
 import 'controllers/muse_controller.dart';
 import 'models/muse_device.dart';
 import 'models/device_info.dart';
@@ -595,7 +596,8 @@ class _MyHomePageState extends State<MyHomePage> {
     _controller.retryAttempts$.listen((attempt) {
       if (mounted) {
         setState(() {
-          // Retry attempts are now handled by the controller
+          // Update UI to show retry status
+          _updateRetryStatus(attempt);
         });
       }
     });
@@ -612,6 +614,37 @@ class _MyHomePageState extends State<MyHomePage> {
       });
     }
     _log.error('Muse App Error: $errorMessage');
+  }
+
+  /// Update retry status display
+  void _updateRetryStatus(ConnectionRetryAttempt attempt) {
+    // Update scan status if it's a scan retry
+    final scanStatus = _controller.getScanRetryStatus();
+    if (scanStatus['isRetrying'] == true) {
+      _scanStatus = scanStatus['status'] as String;
+    }
+    
+    // Update device-specific retry status if needed
+    final deviceRetryStats = _controller.getDeviceRetryStats(attempt.deviceId);
+    if (deviceRetryStats['totalAttempts'] > 0) {
+      final device = _devices.firstWhere(
+        (d) => d.id == attempt.deviceId,
+        orElse: () => MuseDevice(
+          id: attempt.deviceId, 
+          name: 'Unknown', 
+          address: 'Unknown',
+          isConnected: false,
+          connectionState: 'UNKNOWN',
+          rssi: 0,
+          model: null,
+          firmwareVersion: null,
+          batteryLevel: null,
+          lastSeen: null,
+          isPaired: null,
+        ),
+      );
+      _log.info('Device ${device.name} retry attempt ${attempt.attemptNumber}');
+    }
   }
 
 
