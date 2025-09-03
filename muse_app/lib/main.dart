@@ -7,9 +7,10 @@ import 'package:flutter/material.dart';
 import 'dart:async';
 import 'services/muse_platform_channel.dart';
 import 'services/logging_service.dart';
+import 'controllers/muse_controller.dart';
 import 'models/muse_device.dart';
 import 'models/device_info.dart';
-import 'models/muse_error_event.dart';
+
 import 'models/device_signal_state.dart';
 
 // Removed: direct EventChannel usage here; handled inside MusePlatformChannel
@@ -70,6 +71,7 @@ class MyHomePage extends StatefulWidget {
 class _MyHomePageState extends State<MyHomePage> {
   final MusePlatformChannel _museChannel = MusePlatformChannel();
   final LoggingService _log = LoggingService();
+  late final MuseController _controller;
   bool _isInitialized = false;
   bool _isScanning = false;
   List<MuseDevice> _devices = [];
@@ -79,14 +81,6 @@ class _MyHomePageState extends State<MyHomePage> {
   // ADD THESE NEW ERROR HANDLING PROPERTIES:
   String? _lastError;
   DateTime? _lastErrorTime;
-  int _scanRetryCount = 0;
-  static const int _maxScanRetries = 3;
-  bool _isRecovering = false;
-
-  // Auto-reconnect state tracking
-  final Map<String, bool> _autoReconnectActive = {};
-  final Map<String, int> _retryAttempts = {};
-  final Map<String, int> _maxRetryAttempts = {};
 
   // Deprecated single-device signal state (replaced by per-device state)
   // Keeping minimal arrays for the legacy summary UI was removed.
@@ -97,15 +91,7 @@ class _MyHomePageState extends State<MyHomePage> {
   // Device expansion state for showing comprehensive details
   final Map<String, bool> _expandedDevices = {};
 
-  void _ensureDeviceSignalState(String deviceId) {
-    _deviceSignals.putIfAbsent(deviceId, () => DeviceSignalState(deviceId: deviceId));
-    
-    // Fetch preset information for connected devices
-    final device = _devices.firstWhere((d) => d.id == deviceId, orElse: () => throw StateError('Device not found'));
-    if (device.connectionState == 'CONNECTED') {
-      _fetchPresetInfo(deviceId);
-    }
-  }
+
   
   /// Fetch preset information for a device
   Future<void> _fetchPresetInfo(String deviceId) async {
@@ -204,55 +190,7 @@ class _MyHomePageState extends State<MyHomePage> {
     }
   }
 
-  void _ensureDeviceSubscriptions(String deviceId) {
-    final state = _deviceSignals[deviceId];
-    if (state == null) return;
-    // Avoid duplicate subscriptions
-    state.eegSub ??= _museChannel.eegStreamFor(deviceId).listen((data) {
-      state.eegCount++;
-      setState(() {});
-    });
-    state.ppgSub ??= _museChannel.ppgStreamFor(deviceId).listen((data) {
-      state.ppgCount++;
-      setState(() {});
-    });
-    state.fnirSub ??= _museChannel.fnirStreamFor(deviceId).listen((data) {
-      state.fnirCount++;
-      setState(() {});
-    });
-    
-    // Quality measurement stream subscriptions
-    state.eegQualitySub ??= _museChannel.eegQualityStreamFor(deviceId).listen((data) {
-      state.eegQualityCount++;
-      setState(() {});
-    });
-    state.ppgQualitySub ??= _museChannel.ppgQualityStreamFor(deviceId).listen((data) {
-      state.ppgQualityCount++;
-      setState(() {});
-    });
-    state.heartQualitySub ??= _museChannel.heartQualityStreamFor(deviceId).listen((data) {
-      state.heartQualityCount++;
-      setState(() {});
-    });
-    state.artifactsSub ??= _museChannel.artifactsStreamFor(deviceId).listen((data) {
-      state.artifactsCount++;
-      setState(() {});
-    });
-    
-    // New EEG-derived data stream subscriptions
-    state.hsiPrecisionSub ??= _museChannel.hsiPrecisionStreamFor(deviceId).listen((data) {
-      state.hsiPrecisionCount++;
-      setState(() {});
-    });
-    state.bandPowersSub ??= _museChannel.bandPowersStreamFor(deviceId).listen((data) {
-      state.bandPowersCount++;
-      setState(() {});
-    });
-    state.eegDerivedSub ??= _museChannel.eegDerivedStreamFor(deviceId).listen((data) {
-      state.eegDerivedCount++;
-      setState(() {});
-    });
-  }
+
 
   /// Toggle the expansion state of a device to show/hide comprehensive details
   void _toggleDeviceExpansion(String deviceId) {
@@ -266,34 +204,7 @@ class _MyHomePageState extends State<MyHomePage> {
     }
   }
 
-  void _teardownDeviceSubscriptions(String deviceId) {
-    final state = _deviceSignals[deviceId];
-    if (state == null) return;
-    state.eegSub?.cancel();
-    state.ppgSub?.cancel();
-    state.fnirSub?.cancel();
-    state.eegSub = null;
-    state.ppgSub = null;
-    state.fnirSub = null;
-    
-    // Cancel quality measurement stream subscriptions
-    state.eegQualitySub?.cancel();
-    state.ppgQualitySub?.cancel();
-    state.heartQualitySub?.cancel();
-    state.artifactsSub?.cancel();
-    state.eegQualitySub = null;
-    state.ppgQualitySub = null;
-    state.heartQualitySub = null;
-    state.artifactsSub = null;
-    
-    // Cancel new EEG-derived data stream subscriptions
-    state.hsiPrecisionSub?.cancel();
-    state.bandPowersSub?.cancel();
-    state.eegDerivedSub?.cancel();
-    state.hsiPrecisionSub = null;
-    state.bandPowersSub = null;
-    state.eegDerivedSub = null;
-  }
+
 
   /// Build the comprehensive device details widget
   Widget _buildDeviceDetails(MuseDevice device) {
@@ -751,419 +662,88 @@ class _MyHomePageState extends State<MyHomePage> {
   @override
   void initState() {
     super.initState();
-    _setupEventListeners();
+    _controller = MuseController(channel: _museChannel, log: _log);
+    _setupControllerSubscriptions();
   }
 
-  void _setupEventListeners() {
-    // Enhanced error handling for error events
-    _museChannel.errorEventsStream.listen(
-      (eventString) {
-        _handleError('Platform Error: $eventString');
-      },
-      onError: (error) {
-        _handleError('Stream Error: $error');
-      },
-    );
-
-    // Listen to typed error events for auto-reconnect
-    _museChannel.errorStream.listen(
-      (errorEvent) {
-        _handleTypedError(errorEvent);
-      },
-      onError: (error) {
-        _log.error('Error stream error: $error');
-      },
-    );
-
-    // Listen to all events from the platform
-    _museChannel.eventsStream.listen(
-      (event) {
-        _handleEvent(event);
-      },
-      onError: (error) {
-        _handleError('Event Stream Error: $error');
-      },
-    );
-
-    // Per-device stream subscriptions are managed on connection events
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
 
-  /// Centralized error handling with recovery logic
-  void _handleError(String errorMessage, {bool isRecoverable = true}) {
-    setState(() {
-      _lastError = errorMessage;
-      _lastErrorTime = DateTime.now();
-      _status = errorMessage;
-      
-      // Auto-recovery for scan errors
-      if (isRecoverable && _isScanning && _scanRetryCount < _maxScanRetries) {
-        _scheduleScanRetry();
+  void _setupControllerSubscriptions() {
+    // Subscribe to controller streams for UI updates
+    _controller.devices$.listen((devices) {
+      if (mounted) {
+        setState(() {
+          _devices = devices;
+        });
       }
     });
-    
-    // Log error for debugging
+
+    _controller.status$.listen((status) {
+      if (mounted) {
+        setState(() {
+          _status = status;
+        });
+      }
+    });
+
+    _controller.errorMessage$.listen((errorMessage) {
+      if (mounted) {
+        setState(() {
+          _lastError = errorMessage;
+          _lastErrorTime = errorMessage != null ? DateTime.now() : null;
+        });
+      }
+    });
+
+    _controller.signals$.listen((signals) {
+      if (mounted) {
+        setState(() {
+          _deviceSignals.clear();
+          _deviceSignals.addAll(signals);
+        });
+      }
+    });
+
+    _controller.retryAttempts$.listen((attempt) {
+      if (mounted) {
+        setState(() {
+          // Retry attempts are now handled by the controller
+        });
+      }
+    });
+  }
+
+
+
+  /// Simple error handler for UI display
+  void _handleError(String errorMessage) {
+    if (mounted) {
+      setState(() {
+        _lastError = errorMessage;
+        _lastErrorTime = DateTime.now();
+      });
+    }
     _log.error('Muse App Error: $errorMessage');
   }
 
-  /// Handle typed error events for auto-reconnect
-  void _handleTypedError(MuseErrorEvent errorEvent) {
-    final deviceId = errorEvent.deviceId;
-    if (deviceId == null) return;
 
-    // Handle connection-related errors that should trigger auto-reconnect
-    if (errorEvent.operation == 'connect' && 
-        (errorEvent.code == 'CONNECT_TIMEOUT' || errorEvent.code == 'CONNECT_FAILURE')) {
-      
-      // Start auto-reconnect if not already active
-      if (!(_autoReconnectActive[deviceId] ?? false)) {
-        _startAutoReconnect(deviceId);
-      }
-    }
-
-    // Log the error
-    _log.error('Typed Error: ${errorEvent.code} - ${errorEvent.message} for device $deviceId');
-  }
-
-  /// Start auto-reconnect for a device
-  void _startAutoReconnect(String deviceId) {
-    if (_autoReconnectActive[deviceId] ?? false) return;
-
-    setState(() {
-      _autoReconnectActive[deviceId] = true;
-      _retryAttempts[deviceId] = 0;
-      _maxRetryAttempts[deviceId] = 3;
-    });
-
-    // Start auto-reconnect with default config (3 attempts, 1s base delay)
-    _museChannel.startAutoReconnect(deviceId);
-
-    // Listen for retry attempts to update UI attempt counters
-    _museChannel.retryAttemptsStream
-        .where((a) => a.deviceId == deviceId)
-        .listen((attempt) {
-      setState(() {
-        _retryAttempts[deviceId] = attempt.attemptNumber - 1; // button shows +1
-      });
-    });
-    
-    _log.info('Started auto-reconnect for device $deviceId');
-  }
-
-  /// Stop auto-reconnect for a device
-  void _stopAutoReconnect(String deviceId) {
-    if (!(_autoReconnectActive[deviceId] ?? false)) return;
-
-    setState(() {
-      _autoReconnectActive[deviceId] = false;
-      _retryAttempts[deviceId] = 0;
-      _maxRetryAttempts[deviceId] = 0;
-    });
-
-    _museChannel.stopAutoReconnect(deviceId);
-    
-    _log.info('Stopped auto-reconnect for device $deviceId');
-  }
-
-  /// Schedule automatic scan retry with exponential backoff
-  void _scheduleScanRetry() {
-    if (_scanRetryCount >= _maxScanRetries) {
-      _handleError('Scan failed after $_maxScanRetries attempts. Please try manually.', isRecoverable: false);
-      return;
-    }
-
-    setState(() {
-      _isRecovering = true;
-      _scanStatus = 'Retrying scan... (${_scanRetryCount + 1}/$_maxScanRetries)';
-    });
-
-    // Exponential backoff: 1s, 2s, 4s
-    final delay = Duration(seconds: 1 << _scanRetryCount);
-    
-    Future.delayed(delay, () async {
-      if (mounted && _isScanning) {
-        try {
-          await _museChannel.startDeviceScan();
-          _scanRetryCount = 0; // Reset on success
-        } catch (e) {
-          _scanRetryCount++;
-          _scheduleScanRetry();
-        }
-      }
-    });
-  }
-
-  /// Enhanced event handling with error recovery
-  void _handleEvent(dynamic event) {
-    try {
-      if (event is Map) {
-        // Convert Map<Object?, Object?> to Map<String, dynamic> if needed
-        final Map<String, dynamic> safeEvent = event is Map<String, dynamic> 
-            ? event 
-            : Map<String, dynamic>.fromEntries(
-                event.entries.map((entry) => MapEntry(
-                  entry.key.toString(),
-                  entry.value,
-                )),
-              );
-        
-        final eventType = safeEvent['type'] as String?;
-        
-        switch (eventType) {
-          case 'deviceDiscovery':
-            _handleDeviceDiscovery(safeEvent);
-            break;
-            
-          case 'scanStatus':
-            _handleScanStatus(safeEvent);
-            break;
-            
-          case 'connectionStatus':
-            _handleConnectionStatus(safeEvent);
-            break;
-            
-          case 'connectionError':
-          case 'scanError':
-          case 'discoveryError':
-            _handleOperationError(safeEvent);
-            break;
-            
-          case 'dataPacket':
-            // Signal/quality data is handled by stream APIs; ignore here to avoid log spam
-            break;
-            
-          default:
-            _log.warn('Unknown event type: $eventType');
-        }
-      }
-    } catch (e) {
-      _handleError('Event processing error: $e');
-    }
-  }
-
-  /// Handle device discovery events with error recovery
-  void _handleDeviceDiscovery(Map<String, dynamic> event) {
-    try {
-      final data = event['data'];
-      if (data is! Map) {
-        _log.warn('Device discovery data is not a Map: $data');
-        return;
-      }
-      
-      // Convert data to Map<String, dynamic> if needed
-      final Map<String, dynamic> safeData = data is Map<String, dynamic> 
-          ? data 
-          : Map<String, dynamic>.fromEntries(
-              data.entries.map((entry) => MapEntry(
-                entry.key.toString(),
-                entry.value,
-              )),
-            );
-      
-      final devices = safeData['devices'] as List<dynamic>? ?? [];
-      final scanActive = safeData['scanActive'] as bool? ?? false;
-      
-      setState(() {
-        _devices = devices.map((device) {
-          // Convert each device to Map<String, dynamic> before passing to MuseDevice.fromMap
-          if (device is Map<String, dynamic>) {
-            return MuseDevice.fromMap(device);
-          } else if (device is Map) {
-            final safeDevice = Map<String, dynamic>.fromEntries(
-              device.entries.map((entry) => MapEntry(
-                entry.key.toString(),
-                entry.value,
-              )),
-            );
-            return MuseDevice.fromMap(safeDevice);
-          } else {
-            _log.warn('Device is not a Map: $device');
-            return null;
-          }
-        }).where((device) => device != null).cast<MuseDevice>().toList();
-        
-        _isScanning = scanActive;
-        _scanStatus = 'Found ${_devices.length} devices';
-        _scanRetryCount = 0; // Reset retry count on successful discovery
-        _isRecovering = false;
-      });
-    } catch (e) {
-      _handleError('Device discovery processing error: $e');
-    }
-  }
-
-  /// Handle scan status events with error recovery
-  void _handleScanStatus(Map<String, dynamic> event) {
-    try {
-      final data = event['data'];
-      if (data is! Map) {
-        _log.warn('Scan status data is not a Map: $data');
-        return;
-      }
-      
-      // Convert data to Map<String, dynamic> if needed
-      final Map<String, dynamic> safeData = data is Map<String, dynamic> 
-          ? data 
-          : Map<String, dynamic>.fromEntries(
-              data.entries.map((entry) => MapEntry(
-                entry.key.toString(),
-                entry.value,
-              )),
-            );
-      
-      final status = safeData['status'] as String;
-      final message = safeData['message'] as String;
-      
-      setState(() {
-        _isScanning = status == 'started';
-        _scanStatus = message;
-        
-        if (status == 'started') {
-          _scanRetryCount = 0; // Reset retry count when scan starts
-          _isRecovering = false;
-        }
-      });
-    } catch (e) {
-      _handleError('Scan status processing error: $e');
-    }
-  }
-
-  /// Handle connection status events with error recovery
-  void _handleConnectionStatus(Map<String, dynamic> event) {
-    try {
-      // Event already typed as Map<String, dynamic>
-      final Map<String, dynamic> safeEvent = event;
-      
-      final data = safeEvent['data'];
-      if (data is! Map) {
-        _log.warn('Connection status data is not a Map: $data');
-        return;
-      }
-      
-      // Convert data to Map<String, dynamic> if needed
-      final Map<String, dynamic> safeData = data is Map<String, dynamic> 
-          ? data 
-          : Map<String, dynamic>.fromEntries(
-              data.entries.map((entry) => MapEntry(
-                entry.key.toString(),
-                entry.value,
-              )),
-            );
-      
-      final deviceId = safeData['id'] as String;
-      final connectionState = safeData['connectionState'] as String;
-      
-      // Add debug logging
-      _log.info('Connection status received: $connectionState for device $deviceId');
-      _log.info('Raw connection status data: $safeData');
-      
-      setState(() {
-        final deviceIndex = _devices.indexWhere((d) => d.id == deviceId);
-        if (deviceIndex != -1) {
-          _devices[deviceIndex] = _devices[deviceIndex].copyWith(
-            connectionState: connectionState,
-            isConnected: connectionState == 'CONNECTED',
-            // Add connection timestamps
-            connectionStartTime: connectionState == 'CONNECTED' 
-                ? DateTime.now() 
-                : _devices[deviceIndex].connectionStartTime,
-            lastConnectionTime: DateTime.now(),
-          );
-          
-          // Update status message
-          if (connectionState == 'CONNECTED') {
-            _status = 'Connected to ${_devices[deviceIndex].name}';
-            // Stop auto-reconnect when device successfully connects
-            _stopAutoReconnect(deviceId);
-          } else if (connectionState == 'DISCONNECTED') {
-            _status = 'Disconnected from ${_devices[deviceIndex].name}';
-          } else if (connectionState == 'CONNECTING') {
-            _status = 'Connecting to ${_devices[deviceIndex].name}...';
-          } else if (connectionState == 'DISCONNECTING') {
-            _status = 'Disconnecting from ${_devices[deviceIndex].name}...';
-          }
-          
-          _log.info('Device ${_devices[deviceIndex].name} state updated to: $connectionState');
-        } else {
-          _log.warn('Device with ID $deviceId not found in device list');
-        }
-
-        // Maintain per-device signal state and subscriptions
-        if (connectionState == 'CONNECTED') {
-          _ensureDeviceSignalState(deviceId);
-          _ensureDeviceSubscriptions(deviceId);
-        } else if (connectionState == 'DISCONNECTED') {
-          _teardownDeviceSubscriptions(deviceId);
-          _deviceSignals.remove(deviceId);
-        }
-      });
-    } catch (e) {
-      _handleError('Connection status processing error: $e');
-    }
-  }
-
-  /// Handle operation errors with recovery suggestions
-  void _handleOperationError(Map<String, dynamic> event) {
-    try {
-      final dataVal = event['data'];
-      if (dataVal is! Map) {
-        _log.warn('Operation error data is not a Map: $dataVal');
-        return;
-      }
-      final Map<String, dynamic> data = dataVal is Map<String, dynamic>
-          ? dataVal
-          : Map<String, dynamic>.fromEntries(
-              dataVal.entries.map((entry) => MapEntry(
-                    entry.key.toString(),
-                    entry.value,
-                  )),
-            );
-      final error = data['error'] as String? ?? 'Unknown error';
-      final details = data['details'] as String?;
-      
-      String userMessage = error == 'Unknown error'
-          ? 'Error occurred while connecting to the device'
-          : error;
-      
-      // Provide friendlier message for common codes
-      final code = (data['code'] as String?)?.toUpperCase();
-      if (code == 'CONNECT_FAILURE' || code == 'DEVICE_NOT_FOUND') {
-        userMessage = 'Device not found. Please make sure your device is on and in pairing mode';
-      }
-      if (details != null) {
-        userMessage += '\n\nDetails: $details';
-      }
-      
-      // Add recovery suggestions based on error type
-      if (error.toLowerCase().contains('scan')) {
-        userMessage += '\n\nSuggestion: Try stopping and restarting the scan.';
-      } else if (error.toLowerCase().contains('connection')) {
-        userMessage += '\n\nSuggestion: Check if the device is still nearby and try reconnecting.';
-      } else if (error.toLowerCase().contains('permission')) {
-        userMessage += '\n\nSuggestion: Grant the required permissions in device settings.';
-      }
-      
-      _handleError(userMessage, isRecoverable: true);
-    } catch (e) {
-      _handleError('Error processing operation error: $e');
-    }
-  }
 
   /// Enhanced scan toggle with error recovery
   Future<void> _toggleScan() async {
     if (!_isInitialized) {
-      _handleError('Please initialize SDK first', isRecoverable: false);
+      _handleError('Please initialize SDK first');
       return;
     }
 
     try {
       if (_isScanning) {
-        await _museChannel.stopDeviceScan();
-        setState(() {
-          _scanRetryCount = 0; // Reset retry count when manually stopping
-          _isRecovering = false;
-        });
+        await _controller.stopScan();
       } else {
-        await _museChannel.startDeviceScan();
+        await _controller.startScan();
       }
     } catch (e) {
       _handleError('Scan operation failed: $e');
@@ -1173,42 +753,9 @@ class _MyHomePageState extends State<MyHomePage> {
   /// Enhanced device connection with error recovery
   Future<void> _connectDevice(MuseDevice device) async {
     try {
-      _log.info('Initiating connection to device: ${device.name} (${device.id})');
-      
-      // Update device state immediately to show connecting
-      setState(() {
-        final deviceIndex = _devices.indexWhere((d) => d.id == device.id);
-        if (deviceIndex != -1) {
-          _devices[deviceIndex] = _devices[deviceIndex].copyWith(
-            connectionState: 'CONNECTING',
-            isConnected: false,
-          );
-        }
-        _status = 'Connecting to ${device.name}...';
-      });
-      
-      _log.info('Calling native connectDevice for device: ${device.id}');
-      await _museChannel.connectDevice(device.id);
-      _log.info('Native connectDevice completed for device: ${device.id}');
-      
-      // Note: Don't update state here - wait for connection status event
-      // The native layer will send the actual connection state
+      await _controller.connect(device.id);
     } catch (e) {
       _log.error('Connection failed for device ${device.id}: $e');
-      
-      // Start auto-reconnect for this device
-      _startAutoReconnect(device.id);
-      
-      // Revert to previous state on error
-      setState(() {
-        final deviceIndex = _devices.indexWhere((d) => d.id == device.id);
-        if (deviceIndex != -1) {
-          _devices[deviceIndex] = _devices[deviceIndex].copyWith(
-            connectionState: 'DISCONNECTED',
-            isConnected: false,
-          );
-        }
-      });
       _handleError('Connection failed: $e\n\nSuggestion: Ensure the device is nearby and not connected to another app.');
     }
   }
@@ -1216,35 +763,9 @@ class _MyHomePageState extends State<MyHomePage> {
   /// Enhanced device disconnection with error recovery
   Future<void> _disconnectDevice(MuseDevice device) async {
     try {
-      // Stop auto-reconnect for this device
-      _stopAutoReconnect(device.id);
-      
-      // Update device state immediately to show disconnecting
-      setState(() {
-        final deviceIndex = _devices.indexWhere((d) => d.id == device.id);
-        if (deviceIndex != -1) {
-          _devices[deviceIndex] = _devices[deviceIndex].copyWith(
-            connectionState: 'DISCONNECTING',
-            isConnected: false,
-          );
-        }
-        _status = 'Disconnecting from ${device.name}...';
-      });
-      
-      await _museChannel.disconnectDevice(device.id);
-      
-      // Note: Don't update state here - wait for connection status event
+      await _controller.disconnect(device.id);
     } catch (e) {
-      // Revert to previous state on error
-      setState(() {
-        final deviceIndex = _devices.indexWhere((d) => d.id == device.id);
-        if (deviceIndex != -1) {
-          _devices[deviceIndex] = _devices[deviceIndex].copyWith(
-            connectionState: 'CONNECTED',
-            isConnected: true,
-          );
-        }
-      });
+      _log.error('Disconnection failed for device ${device.id}: $e');
       _handleError('Disconnection failed: $e\n\nSuggestion: Try force-closing the app if the device remains connected.');
     }
   }
@@ -1601,43 +1122,7 @@ class _MyHomePageState extends State<MyHomePage> {
                 ),
               ),
             ],
-            if (_isRecovering) ...[
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(Colors.blue[400]!),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    (() {
-                      // Show attempt number if any auto-reconnect is active
-                      String label = 'Attempting automatic reconnection...';
-                      final activeIds = _autoReconnectActive.entries
-                          .where((e) => e.value)
-                          .map((e) => e.key)
-                          .toList();
-                      if (activeIds.isNotEmpty) {
-                        final id = activeIds.first;
-                        final currentAttempt = (_retryAttempts[id] ?? 0) + 1;
-                        final maxAttempts = _maxRetryAttempts[id] ?? 3;
-                        // TODO: (low) Connection attempts are not updated in the UI. Need to check they really happen.
-                        label = 'Attempting automatic reconnection...';
-                      }
-                      return label;
-                    })(),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Colors.blue[700],
-                    ),
-                  ),
-                ],
-              ),
-            ],
+
           ],
         ),
       ),
@@ -1698,28 +1183,15 @@ class _MyHomePageState extends State<MyHomePage> {
 
   /// Initializes the Muse EEG SDK.
   /// 
-  /// Sets the status to initializing and calls the initializeSDK method from the MusePlatformChannel.
-  /// Updates the state of the app in response to the initialization result.
+  /// Uses the MuseController to initialize the SDK and updates the state accordingly.
   Future<void> _initializeSDK() async {
-    setState(() {
-      _status = 'Initializing...';
-    });
-
-    final bool success = await _museChannel.initializeSDK();
+    final bool success = await _controller.initialize();
     
-    if (!success) {
+    if (mounted) {
       setState(() {
-        _status = 'Waiting for permissions...';
+        _isInitialized = success;
       });
-      // The native side will request permissions and re-initialize automatically
-      // We'll wait for the user to grant permissions
-      return;
     }
-    
-    setState(() {
-      _isInitialized = success;
-      _status = success ? 'SDK Initialized' : 'Initialization Failed';
-    });
   }
 
   /// Builds the scan control section
@@ -1890,50 +1362,7 @@ class _MyHomePageState extends State<MyHomePage> {
               );
             },
           ),
-          // Retry status indicator
-          if (_autoReconnectActive.values.any((active) => active)) ...[
-            const Divider(),
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Auto-Reconnect Status',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: Colors.orange[700],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  ..._devices.where((device) => _autoReconnectActive[device.id] ?? false).map((device) {
-                    final currentAttempt = _retryAttempts[device.id] ?? 0;
-                    final maxAttempts = _maxRetryAttempts[device.id] ?? 3;
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4.0),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.sync,
-                            size: 16,
-                            color: Colors.orange[700],
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              '${device.name}: Retrying... (${currentAttempt + 1}/$maxAttempts)',
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                color: Colors.orange[700],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }).toList(),
-                ],
-              ),
-            ),
-          ],
+
         ],
       ),
     );
@@ -2356,11 +1785,6 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   void Function()? _getButtonOnPressed(MuseDevice device) {
-    // Disable button during auto-reconnect
-    if (_autoReconnectActive[device.id] ?? false) {
-      return null;
-    }
-    
     if (device.connectionState == 'CONNECTED') {
       return () { _disconnectDevice(device); };
     } else if (device.connectionState == 'CONNECTING' ||
@@ -2372,14 +1796,6 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   ButtonStyle _getButtonStyle(MuseDevice device) {
-    // Check if auto-reconnect is active for this device
-    if (_autoReconnectActive[device.id] ?? false) {
-      return ElevatedButton.styleFrom(
-        backgroundColor: Colors.orange[700],
-        foregroundColor: Colors.white,
-      );
-    }
-    
     if (device.connectionState == 'CONNECTED') {
       return ElevatedButton.styleFrom(
         backgroundColor: Colors.red,
@@ -2404,13 +1820,6 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   String _getButtonText(MuseDevice device) {
-    // Check if auto-reconnect is active for this device
-    if (_autoReconnectActive[device.id] ?? false) {
-      final currentAttempt = _retryAttempts[device.id] ?? 0;
-      final maxAttempts = _maxRetryAttempts[device.id] ?? 3;
-      return 'Retrying... (${currentAttempt + 1}/$maxAttempts)';
-    }
-    
     switch (device.connectionState) {
       case 'CONNECTED':
         return 'Disconnect';
