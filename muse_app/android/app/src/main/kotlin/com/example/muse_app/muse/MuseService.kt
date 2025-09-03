@@ -361,6 +361,23 @@ class MuseService(
      */
     fun stopFnir(deviceId: String? = null): Boolean = unregisterTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.OPTICS)
 
+    // --- QUANTIZATION controls ---
+    /**
+     * Starts QUANTIZATION data streaming for specified device(s).
+     * 
+     * @param deviceId Specific device ID or null for all connected devices
+     * @return true if QUANTIZATION streaming started successfully for all target devices
+     */
+    fun startQuantization(deviceId: String? = null): Boolean = registerTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.QUANTIZATION)
+    
+    /**
+     * Stops QUANTIZATION data streaming for specified device(s).
+     * 
+     * @param deviceId Specific device ID or null for all connected devices
+     * @return true if QUANTIZATION streaming stopped successfully for all target devices
+     */
+    fun stopQuantization(deviceId: String? = null): Boolean = unregisterTypeForDevices(deviceId, com.choosemuse.libmuse.MuseDataPacketType.QUANTIZATION)
+
     // --- Quality measurement controls ---
     /**
      * Start EEG quality measurement for specified device(s).

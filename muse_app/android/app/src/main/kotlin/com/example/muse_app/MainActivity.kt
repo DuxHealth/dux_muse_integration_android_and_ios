@@ -472,6 +472,15 @@ class MainActivity : FlutterActivity() {
                     val ok = museService.stopEegDerived(deviceId)
                     if (ok) result.success(true) else result.error(Constants.ErrorCodes.QUALITY_STOP_ERROR, "Failed to stop EEG-derived measurement", null)
                 }
+                // QUANTIZATION
+                override fun startQuantization(deviceId: String?, result: MethodChannel.Result) {
+                    val ok = museService.startQuantization(deviceId)
+                    if (ok) result.success(true) else result.error(Constants.ErrorCodes.STREAMING_ERROR, "Failed to start QUANTIZATION listener", null)
+                }
+                override fun stopQuantization(deviceId: String?, result: MethodChannel.Result) {
+                    val ok = museService.stopQuantization(deviceId)
+                    if (ok) result.success(true) else result.error(Constants.ErrorCodes.STREAMING_ERROR, "Failed to stop QUANTIZATION listener", null)
+                }
             }
         )
         bridge.bind()

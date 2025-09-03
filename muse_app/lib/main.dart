@@ -588,6 +588,16 @@ class _MyHomePageState extends State<MyHomePage> {
   Future<void> _stopEegDerivedFor(String deviceId) async {
     await _controller.stopEegDerived(deviceId);
   }
+
+  /// Start quantization measurements for a specific device
+  Future<void> _startQuantizationFor(String deviceId) async {
+    await _controller.startQuantization(deviceId);
+  }
+
+  /// Stop quantization measurements for a specific device
+  Future<void> _stopQuantizationFor(String deviceId) async {
+    await _controller.stopQuantization(deviceId);
+  }
   
   
 
@@ -1231,6 +1241,34 @@ class _MyHomePageState extends State<MyHomePage> {
                     ),
                     const SizedBox(width: 8),
                     _counterChip('Bands', state.bandPowersCount, state.isBandPowersActive ? Colors.lightBlue : Colors.grey),
+                  ],
+                ),
+
+                const SizedBox(height: 10),
+
+                // Quantization row
+                Row(
+                  children: [
+                    Expanded(
+                      child: Tooltip(
+                        message: 'Start/Stop quantization measurements (EEG signal quality)',
+                        child: ElevatedButton.icon(
+                          onPressed: state.isQuantizationActive 
+                            ? () => _stopQuantizationFor(device.id) 
+                            : () => _startQuantizationFor(device.id),
+                          icon: Icon(state.isQuantizationActive ? Icons.stop : Icons.analytics),
+                          label: Text(state.isQuantizationActive ? 'Stop Quantization' : 'Start Quantization'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: state.isQuantizationActive 
+                              ? Colors.red 
+                              : Colors.orange,
+                            foregroundColor: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _counterChip('QUANT', state.quantizationCount, state.isQuantizationActive ? Colors.orange : Colors.grey),
                   ],
                 ),
 

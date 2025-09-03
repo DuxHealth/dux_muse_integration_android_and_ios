@@ -88,6 +88,11 @@ class FlutterBridge(
         fun startEegDerived(deviceId: String?, result: MethodChannel.Result)
         /** Stops EEG-derived measurements for a device */
         fun stopEegDerived(deviceId: String?, result: MethodChannel.Result)
+        // QUANTIZATION
+        /** Starts QUANTIZATION data streaming for a device */
+        fun startQuantization(deviceId: String?, result: MethodChannel.Result)
+        /** Stops QUANTIZATION data streaming for a device */
+        fun stopQuantization(deviceId: String?, result: MethodChannel.Result)
         /** Gets device information for a specific device */
         fun getDeviceInfo(deviceId: String?, result: MethodChannel.Result)
         /** Gets device information for all devices */
@@ -251,6 +256,17 @@ class FlutterBridge(
                             val deviceId = call.argument<String>("deviceId")
                             MuseLogger.d("Calling stopEegDerived with ID: $deviceId", TAG)
                             callbacks.stopEegDerived(deviceId, result)
+                        }
+                        // QUANTIZATION
+                        Constants.Methods.START_QUANTIZATION -> {
+                            val deviceId = call.argument<String>("deviceId")
+                            MuseLogger.d("Calling startQuantization with ID: $deviceId", TAG)
+                            callbacks.startQuantization(deviceId, result)
+                        }
+                        Constants.Methods.STOP_QUANTIZATION -> {
+                            val deviceId = call.argument<String>("deviceId")
+                            MuseLogger.d("Calling stopQuantization with ID: $deviceId", TAG)
+                            callbacks.stopQuantization(deviceId, result)
                         }
                         Constants.Methods.GET_DEVICE_INFO -> {
                             val deviceId = call.argument<String>("deviceId")

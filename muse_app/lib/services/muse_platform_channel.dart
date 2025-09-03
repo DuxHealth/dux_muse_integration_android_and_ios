@@ -281,6 +281,21 @@ class MusePlatformChannel {
   Future<bool> startFnir([String? deviceId]) => _invokeSignalControl('startFnir', deviceId);
   Future<bool> stopFnir([String? deviceId]) => _invokeSignalControl('stopFnir', deviceId);
 
+  // --- QUANTIZATION controls ---
+  /// Start QUANTIZATION data streaming for specified device.
+  /// 
+  /// Returns true if successful, false otherwise.
+  /// 
+  /// The [deviceId] parameter is optional. If null, applies to all connected devices.
+  Future<bool> startQuantization([String? deviceId]) => _invokeSignalControl('startQuantization', deviceId);
+  
+  /// Stop QUANTIZATION data streaming for specified device.
+  /// 
+  /// Returns true if successful, false otherwise.
+  /// 
+  /// The [deviceId] parameter is optional. If null, applies to all connected devices.
+  Future<bool> stopQuantization([String? deviceId]) => _invokeSignalControl('stopQuantization', deviceId);
+
   // --- Quality measurement controls ---
   /// Start EEG quality measurement for specified device.
   /// 
@@ -664,6 +679,11 @@ class MusePlatformChannel {
   /// { deviceId, type: 'OPTICS', payload: { timestamp, channels: {...} }, timestamp }
   Stream<Map<String, dynamic>> get fnirStream => _signalEventsOf('OPTICS');
 
+  /// Emits raw data packet maps for QUANTIZATION packets. Shape:
+  /// { deviceId, type: 'QUANTIZATION', payload: { timestamp, channels: { EEG1: number, EEG2: number, EEG3: number, EEG4: number } }, timestamp }
+  /// Values range 1-16 (higher indicates worse quantization)
+  Stream<Map<String, dynamic>> get quantizationStream => _signalEventsOf('QUANTIZATION');
+
   // --- Quality measurement streams ---
   /// Emits EEG quality data packets. Shape:
   /// { deviceId, type: 'IS_GOOD', payload: { timestamp, channels: { EEG1: bool, EEG2: bool, EEG3: bool, EEG4: bool } }, timestamp }
@@ -708,6 +728,14 @@ class MusePlatformChannel {
   Stream<Map<String, dynamic>> fnirStreamFor(String deviceId) {
     return _dataPacketEvents.where((data) =>
       data['deviceId'] == deviceId && data['type'] == 'OPTICS');
+  }
+
+  /// Emits QUANTIZATION data packets for a specific device. Shape:
+  /// { deviceId, type: 'QUANTIZATION', payload: { timestamp, channels: { EEG1: number, EEG2: number, EEG3: number, EEG4: number } }, timestamp }
+  /// Values range 1-16 (higher indicates worse quantization)
+  Stream<Map<String, dynamic>> quantizationStreamFor(String deviceId) {
+    return _dataPacketEvents.where((data) =>
+      data['deviceId'] == deviceId && data['type'] == 'QUANTIZATION');
   }
 
   // Per-device filtered quality streams
