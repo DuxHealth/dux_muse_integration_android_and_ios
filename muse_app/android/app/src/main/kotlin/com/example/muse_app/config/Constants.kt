@@ -51,6 +51,9 @@ object Constants {
         const val STOP_BAND_POWERS = "stopBandPowers"
         const val START_EEG_DERIVED = "startEegDerived"
         const val STOP_EEG_DERIVED = "stopEegDerived"
+        // QUANTIZATION
+        const val START_QUANTIZATION = "startQuantization"
+        const val STOP_QUANTIZATION = "stopQuantization"
         // Device information
         const val GET_DEVICE_INFO = "getDeviceInfo"
         const val GET_ALL_DEVICE_INFO = "getAllDeviceInfo"
