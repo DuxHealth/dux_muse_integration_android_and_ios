@@ -10,6 +10,7 @@ import 'services/logging_service.dart';
 import 'models/muse_device.dart';
 import 'models/device_info.dart';
 import 'models/muse_error_event.dart';
+import 'models/device_signal_state.dart';
 
 // Removed: direct EventChannel usage here; handled inside MusePlatformChannel
 
@@ -91,13 +92,13 @@ class _MyHomePageState extends State<MyHomePage> {
   // Keeping minimal arrays for the legacy summary UI was removed.
 
   // Per-device signal state
-  final Map<String, _DeviceSignalState> _deviceSignals = {};
+  final Map<String, DeviceSignalState> _deviceSignals = {};
 
   // Device expansion state for showing comprehensive details
   final Map<String, bool> _expandedDevices = {};
 
   void _ensureDeviceSignalState(String deviceId) {
-    _deviceSignals.putIfAbsent(deviceId, () => _DeviceSignalState(deviceId: deviceId));
+    _deviceSignals.putIfAbsent(deviceId, () => DeviceSignalState(deviceId: deviceId));
     
     // Fetch preset information for connected devices
     final device = _devices.firstWhere((d) => d.id == deviceId, orElse: () => throw StateError('Device not found'));
@@ -1946,7 +1947,7 @@ class _MyHomePageState extends State<MyHomePage> {
 
     return Column(
       children: connected.map((device) {
-        final state = _deviceSignals[device.id] ?? _DeviceSignalState(deviceId: device.id);
+        final state = _deviceSignals[device.id] ?? DeviceSignalState(deviceId: device.id);
         return Card(
           margin: const EdgeInsets.all(16.0),
           child: Padding(
@@ -2447,97 +2448,4 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 }
 
-class _DeviceSignalState {
-  _DeviceSignalState({required this.deviceId});
-  final String deviceId;
-  bool isEegActive = false;
-  bool isPpgActive = false;
-  bool isFnirActive = false;
-  bool dataTxEnabled = false;
-  int eegCount = 0;
-  int ppgCount = 0;
-  int fnirCount = 0;
-  StreamSubscription<Map<String, dynamic>>? eegSub;
-  StreamSubscription<Map<String, dynamic>>? ppgSub;
-  StreamSubscription<Map<String, dynamic>>? fnirSub;
-  
-  // Quality measurement state
-  bool isEegQualityActive = false;
-  bool isPpgQualityActive = false;
-  bool isFnirQualityActive = false;
-  bool isArtifactsActive = false;
-  int eegQualityCount = 0;
-  int ppgQualityCount = 0;
-  int heartQualityCount = 0;
-  int artifactsCount = 0;
-  
-  // New EEG-derived data state
-  bool isHsiPrecisionActive = false;
-  bool isBandPowersActive = false;
-  bool isEegDerivedActive = false;
-  int hsiPrecisionCount = 0;
-  int bandPowersCount = 0;
-  int eegDerivedCount = 0;
-  
-  // Quality measurement stream subscriptions
-  StreamSubscription<Map<String, dynamic>>? eegQualitySub;
-  StreamSubscription<Map<String, dynamic>>? ppgQualitySub;
-  StreamSubscription<Map<String, dynamic>>? heartQualitySub;
-  StreamSubscription<Map<String, dynamic>>? artifactsSub;
-  
-  // New EEG-derived data stream subscriptions
-  StreamSubscription<Map<String, dynamic>>? hsiPrecisionSub;
-  StreamSubscription<Map<String, dynamic>>? bandPowersSub;
-  StreamSubscription<Map<String, dynamic>>? eegDerivedSub;
-  
-  // Preset management state
-  List<PresetOption> availablePresets = [];
-  String? currentPreset;
-  bool isApplyingPreset = false;
-  
-  // Signal support tracking based on current preset
-  bool supportsEeg = true;  // Default to true as most presets support EEG
-  bool supportsPpg = false;
-  bool supportsOptics = false;
-  bool supportsThermistor = false;
-  
-  // EEG-derived data is always supported when EEG is supported
-  bool get supportsEegDerived => supportsEeg;
-  
-  /// Update signal support based on the current preset
-  void updateSignalSupport(PresetOption? preset) {
-    if (preset == null) {
-      // Default to basic EEG support if no preset is selected
-      supportsEeg = true;
-      supportsPpg = false;
-      supportsOptics = false;
-      supportsThermistor = false;
-    } else {
-      supportsEeg = preset.supportsEeg;
-      supportsPpg = preset.supportsPpg;
-      supportsOptics = preset.supportsOptics;
-      supportsThermistor = preset.supportsThermistor;
-    }
-  }
-  
-  /// Check if a specific signal type is supported by the current preset
-  bool isSignalSupported(String signalType) {
-    switch (signalType.toLowerCase()) {
-      case 'eeg':
-        return supportsEeg;
-      case 'ppg':
-        return supportsPpg;
-      case 'fnir':
-      case 'optics':
-        return supportsOptics;
-      case 'thermistor':
-        return supportsThermistor;
-      case 'hsi_precision':
-      case 'band_powers':
-      case 'eeg_derived':
-        return supportsEegDerived;
-      default:
-        return false;
-    }
-  }
-}
+

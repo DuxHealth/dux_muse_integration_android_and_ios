@@ -15,6 +15,7 @@ lib/
 │   ├── muse_device.dart        # Muse device representation
 │   ├── muse_data.dart          # EEG data structure
 │   ├── device_info.dart        # Comprehensive device information
+│   ├── device_signal_state.dart # Device signal state and capabilities
 │   └── muse_status.dart        # Connection status management
 ├── services/                    # Business logic and external service integrations
 │   └── muse_platform_channel.dart  # Platform channel service for native communication
@@ -39,6 +40,7 @@ lib/
   - **MuseDevice**: Complete device representation with ID, name, address, connection status, RSSI, and metadata
   - **MuseData**: EEG data structure supporting 4-channel data, accelerometer, battery level, and artifact detection
   - **DeviceInfo**: Comprehensive device information including firmware, configuration, battery, and channel details
+  - **DeviceSignalState**: Device signal state and capabilities tracking (active signals, packet counts, preset support)
   - **MuseStatus**: Connection state management with device information and error handling
   - All models include comprehensive serialization methods (`fromMap`, `toMap`)
 
