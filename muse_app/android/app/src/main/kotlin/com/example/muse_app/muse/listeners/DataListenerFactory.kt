@@ -238,10 +238,10 @@ object DataListenerFactory {
      */
     private fun buildArtifactPayload(packet: MuseArtifactPacket): Map<String, Any> {
         return mapOf(
-            "timestamp" to packet.timestamp,
-            "headbandOn" to packet.headbandOn,
-            "blink" to packet.blink,
-            "jawClench" to packet.jawClench
+            "timestamp" to packet.getTimestamp(),
+            "headbandOn" to packet.getHeadbandOn(),
+            "blink" to packet.getBlink(),
+            "jawClench" to packet.getJawClench()
         )
     }
 }
