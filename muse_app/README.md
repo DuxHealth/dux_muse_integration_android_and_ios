@@ -19,6 +19,102 @@ This project implements a production-ready Flutter application that bridges the 
 
 ## 🏗️ Architecture
 
+### Design Patterns
+
+The Dart application layer implements several well-established design patterns to ensure clean, maintainable, and extensible code:
+
+#### **1. Facade Pattern**
+- **Implementation**: `MuseController` class
+- **Purpose**: Provides a simplified interface to the complex Muse SDK operations
+- **Benefits**: Hides complexity of platform channels, retry logic, and state management from UI layer
+- **Usage**: UI components interact only with `MuseController.createDefault()` instead of direct platform communication
+
+#### **2. Singleton Pattern**
+- **Implementation**: `MusePlatformChannel` and `LoggingService` classes
+- **Purpose**: Ensures single instance management for platform communication and logging
+- **Benefits**: Consistent state across the application, efficient resource usage
+- **Usage**: `MusePlatformChannel()` and `LoggingService()` always return the same instance
+
+#### **3. Factory Pattern**
+- **Implementation**: `MuseController.createDefault()` factory constructor
+- **Purpose**: Creates controller instances with default dependencies
+- **Benefits**: Hides dependency injection complexity from UI layer
+- **Usage**: `final controller = MuseController.createDefault();`
+
+#### **4. State Machine Pattern**
+- **Implementation**: `ConnectionStateMachine` class
+- **Purpose**: Manages device connection states with validated transitions
+- **Benefits**: Prevents invalid state transitions, provides state history tracking
+- **Usage**: Controls device connection lifecycle (disconnected → connecting → connected → failed)
+
+#### **5. Observer Pattern**
+- **Implementation**: Stream-based reactive programming throughout the application
+- **Purpose**: Enables real-time UI updates based on device state changes
+- **Benefits**: Decoupled components, automatic UI updates, reactive programming
+- **Usage**: `controller.devices$.listen()`, `controller.signals$.listen()`, etc.
+
+#### **6. Strategy Pattern**
+- **Implementation**: `ConnectionErrorHandler` with different recovery strategies
+- **Purpose**: Provides different error recovery approaches based on error type
+- **Benefits**: Flexible error handling, easy addition of new recovery strategies
+- **Usage**: Different recovery strategies for network, device, permission, and timeout errors
+
+#### **7. Command Pattern**
+- **Implementation**: Platform channel method calls and signal control operations
+- **Purpose**: Encapsulates operations as method calls that can be queued, logged, and retried
+- **Benefits**: Consistent operation handling, retry capability, operation logging
+- **Usage**: `startEeg()`, `stopEeg()`, `connectDevice()`, etc.
+
+#### **8. Adapter Pattern**
+- **Implementation**: `MusePlatformChannel` as bridge between Flutter and native code
+- **Purpose**: Adapts native Muse SDK interface to Flutter/Dart interface
+- **Benefits**: Clean separation between Flutter and native code, consistent API
+- **Usage**: Converts native data formats to Dart models and vice versa
+
+#### **9. Builder Pattern**
+- **Implementation**: Model classes with `fromMap()` constructors and fluent APIs
+- **Purpose**: Constructs complex objects step by step with validation
+- **Benefits**: Flexible object construction, validation during building
+- **Usage**: `MuseDevice.fromMap()`, `DeviceInfo.fromMap()`, etc.
+
+#### **10. Template Method Pattern**
+- **Implementation**: Base retry logic in `ConnectionRetryManager`
+- **Purpose**: Defines algorithm structure while allowing customization of specific steps
+- **Benefits**: Consistent retry behavior, customizable retry policies
+- **Usage**: Exponential backoff algorithm with configurable parameters
+
+#### **11. Mediator Pattern**
+- **Implementation**: `ConnectionStateManager` coordinating between multiple services
+- **Purpose**: Reduces coupling between connection-related services
+- **Benefits**: Centralized coordination, easier maintenance
+- **Usage**: Manages interactions between retry manager, error handler, and state machines
+
+#### **12. Memento Pattern**
+- **Implementation**: State persistence in `ConnectionStateManager`
+- **Purpose**: Saves and restores connection states for recovery
+- **Benefits**: State recovery after app restart, debugging capabilities
+- **Usage**: Persists device connection states to SharedPreferences
+
+#### **13. Chain of Responsibility Pattern**
+- **Implementation**: Error handling chain in `ConnectionErrorHandler`
+- **Purpose**: Passes error handling requests through a chain of handlers
+- **Benefits**: Flexible error processing, easy addition of new error handlers
+- **Usage**: Error categorization and recovery strategy selection
+
+#### **14. Composite Pattern**
+- **Implementation**: Device signal state management with multiple signal types
+- **Purpose**: Treats individual signals and signal groups uniformly
+- **Benefits**: Consistent signal management, easy addition of new signal types
+- **Usage**: Managing EEG, PPG, fNIR signals as composite signal state
+
+#### **15. Proxy Pattern**
+- **Implementation**: `MuseController` as proxy to `MusePlatformChannel`
+- **Purpose**: Controls access to platform channel and adds additional functionality
+- **Benefits**: Access control, logging, validation, state management
+- **Usage**: UI layer accesses platform functionality through controller proxy
+
+### Clean Architecture
+
 The application follows a clean architecture pattern with clear separation of concerns:
 
 ```
@@ -283,6 +379,80 @@ flutter build ios --release
 - Add comprehensive tests for new features
 - Update documentation for API changes
 - Ensure all tests pass before submitting
+
+## 📦 Open Source Software
+
+This project utilizes the following open source software components:
+
+### Flutter/Dart Dependencies
+- **Dart SDK**: BSD-3-Clause
+- **Flutter SDK**: BSD-3-Clause
+- **cupertino_icons (1.0.8)**: MIT
+- **logging (1.3.0)**: BSD-3-Clause
+- **logger (2.6.1)**: MIT
+- **shared_preferences (2.5.3)**: BSD-3-Clause
+- **async (2.13.0)**: BSD-3-Clause
+- **boolean_selector (2.1.2)**: BSD-3-Clause
+- **characters (1.4.0)**: BSD-3-Clause
+- **clock (1.1.2)**: BSD-3-Clause
+- **collection (1.19.1)**: BSD-3-Clause
+- **fake_async (1.3.3)**: BSD-3-Clause
+- **ffi (2.1.4)**: BSD-3-Clause
+- **file (7.0.1)**: BSD-3-Clause
+- **flutter_lints (5.0.0)**: BSD-3-Clause
+- **flutter_test**: BSD-3-Clause
+- **flutter_web_plugins**: BSD-3-Clause
+- **leak_tracker (11.0.1)**: BSD-3-Clause
+- **leak_tracker_flutter_testing (3.0.10)**: BSD-3-Clause
+- **leak_tracker_testing (3.0.2)**: BSD-3-Clause
+- **lints (5.1.1)**: BSD-3-Clause
+- **matcher (0.12.17)**: BSD-3-Clause
+- **material_color_utilities (0.11.1)**: Apache-2.0
+- **meta (1.16.0)**: BSD-3-Clause
+- **path (1.9.1)**: BSD-3-Clause
+- **path_provider_linux (2.2.1)**: BSD-3-Clause
+- **path_provider_platform_interface (2.1.2)**: BSD-3-Clause
+- **path_provider_windows (2.3.0)**: BSD-3-Clause
+- **platform (3.1.6)**: BSD-3-Clause
+- **plugin_platform_interface (2.1.8)**: BSD-3-Clause
+- **shared_preferences_android (2.4.11)**: BSD-3-Clause
+- **shared_preferences_foundation (2.5.4)**: BSD-3-Clause
+- **shared_preferences_linux (2.4.1)**: BSD-3-Clause
+- **shared_preferences_platform_interface (2.4.1)**: BSD-3-Clause
+- **shared_preferences_web (2.4.3)**: BSD-3-Clause
+- **shared_preferences_windows (2.4.1)**: BSD-3-Clause
+- **sky_engine**: BSD-3-Clause
+- **source_span (1.10.1)**: BSD-3-Clause
+- **stack_trace (1.12.1)**: BSD-3-Clause
+- **stream_channel (2.1.4)**: BSD-3-Clause
+- **string_scanner (1.4.1)**: BSD-3-Clause
+- **term_glyph (1.2.2)**: BSD-3-Clause
+- **test_api (0.7.6)**: BSD-3-Clause
+- **vector_math (2.2.0)**: BSD-3-Clause
+- **vm_service (15.0.2)**: BSD-3-Clause
+- **web (1.1.1)**: BSD-3-Clause
+- **xdg_directories (1.1.0)**: BSD-3-Clause
+
+### Android Dependencies
+- **androidx.activity:activity-ktx (1.8.2)**: Apache-2.0
+- **androidx.core:core-ktx (1.12.0)**: Apache-2.0
+- **junit:junit (4.13.2)**: Eclipse Public License 1.0
+- **org.robolectric:robolectric (4.11.1)**: Apache-2.0
+- **androidx.test:core (1.5.0)**: Apache-2.0
+- **org.jetbrains.kotlin:kotlin-reflect (1.9.10)**: Apache-2.0
+- **io.mockk:mockk (1.13.8)**: Apache-2.0
+- **androidx.test.ext:junit (1.1.5)**: Apache-2.0
+
+### Native Libraries
+- **libmuse_android.jar**: Proprietary (Muse SDK)
+
+### Problematic Open Source Software
+
+The following components are licensed under terms that may impose certain obligations or restrictions:
+
+- **junit:junit (4.13.2)**: Eclipse Public License 1.0
+
+*Note: The Eclipse Public License is a weak copyleft license that requires modifications to EPL-licensed files to be made available under the same license terms.*
 
 ## 📄 License
 

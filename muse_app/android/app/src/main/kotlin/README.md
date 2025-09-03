@@ -4,6 +4,100 @@ This directory contains the Android native implementation that bridges the Flutt
 
 ## 🏗️ Architecture Overview
 
+### Design Patterns
+
+The Android native layer implements several well-established design patterns to ensure clean, maintainable, and extensible code:
+
+#### **1. Bridge Pattern**
+- **Implementation**: `FlutterBridge` class
+- **Purpose**: Provides a bridge between Flutter and native Android code
+- **Benefits**: Decouples Flutter UI from native implementation, enables platform-specific optimizations
+- **Usage**: Handles method channel calls and event channel streaming between Flutter and native layers
+
+#### **2. Factory Pattern**
+- **Implementation**: `ConnectionListenerFactory`, `DataListenerFactory`, `ErrorListenerFactory`
+- **Purpose**: Creates specialized listener instances for different Muse SDK events
+- **Benefits**: Encapsulates listener creation logic, provides consistent listener configuration
+- **Usage**: `DataListenerFactory.create()` creates data listeners with custom handlers and connection state checkers
+
+#### **3. Dependency Injection Pattern**
+- **Implementation**: `MuseService` constructor with `EventEmitter` parameter
+- **Purpose**: Injects event emission capability into the service layer
+- **Benefits**: Enables testing with mock emitters, provides flexible event handling
+- **Usage**: `MuseService(context, emitter)` receives event emitter as constructor dependency
+
+#### **4. Registry Pattern**
+- **Implementation**: `DeviceRegistry` class
+- **Purpose**: Centralizes device instance management and provides device pooling
+- **Benefits**: Efficient device lifecycle management, prevents duplicate device instances
+- **Usage**: `deviceRegistry.getOrCreate(deviceId)` manages device instances with automatic creation
+
+#### **5. Strategy Pattern**
+- **Implementation**: `PermissionChecker` interface with `AndroidPermissionChecker` implementation
+- **Purpose**: Provides different permission checking strategies
+- **Benefits**: Enables testing with mock permission checkers, supports different permission systems
+- **Usage**: `PermissionManager` uses `PermissionChecker` strategy for permission validation
+
+#### **6. Observer Pattern**
+- **Implementation**: Muse SDK listeners (`MuseListener`, `MuseConnectionListener`, `MuseDataListener`)
+- **Purpose**: Enables reactive programming with Muse SDK events
+- **Benefits**: Decouples event sources from event handlers, supports multiple observers
+- **Usage**: `MuseService` registers listeners to observe device discovery, connection, and data events
+
+#### **7. Command Pattern**
+- **Implementation**: `FlutterBridge.Callbacks` interface
+- **Purpose**: Encapsulates method channel operations as callable commands
+- **Benefits**: Provides uniform interface for all Flutter-to-native operations
+- **Usage**: Each callback method represents a command that can be invoked from Flutter
+
+#### **8. Adapter Pattern**
+- **Implementation**: `EventPayloadMapper` class
+- **Purpose**: Adapts typed `AppEvent` objects to generic event format
+- **Benefits**: Provides compatibility between typed events and generic event system
+- **Usage**: Converts `AppEvent` objects to type/payload format for Flutter bridge
+
+#### **9. Singleton Pattern**
+- **Implementation**: `DuxMuseLogger` object, `Constants` object
+- **Purpose**: Ensures single instance for logging and configuration
+- **Benefits**: Consistent logging configuration, centralized constants management
+- **Usage**: `DuxMuseLogger.d()` provides global logging access, `Constants.Channels.METHODS` provides centralized configuration
+
+#### **10. Template Method Pattern**
+- **Implementation**: `DataListenerFactory.create()` with packet type-specific processing
+- **Purpose**: Defines algorithm structure while allowing specific steps to vary
+- **Benefits**: Consistent data processing flow with type-specific implementations
+- **Usage**: Common listener structure with different payload building strategies per packet type
+
+#### **11. Facade Pattern**
+- **Implementation**: `MuseService` class
+- **Purpose**: Provides simplified interface to complex Muse SDK operations
+- **Benefits**: Hides complexity of device management, listener registration, and data streaming
+- **Usage**: `MuseService.startEeg()` encapsulates complex EEG streaming setup
+
+#### **12. Builder Pattern**
+- **Implementation**: `DeviceInfoMapper.build()` methods
+- **Purpose**: Constructs complex device information objects step by step
+- **Benefits**: Flexible object construction, readable configuration
+- **Usage**: `DeviceInfoMapper.buildComprehensive()` builds detailed device information maps
+
+#### **13. State Pattern**
+- **Implementation**: Device connection state management
+- **Purpose**: Manages device connection lifecycle states
+- **Benefits**: Clean state transitions, prevents invalid state operations
+- **Usage**: Connection state checking in listeners and service methods
+
+#### **14. Proxy Pattern**
+- **Implementation**: `MainActivity` as proxy for `MuseService`
+- **Purpose**: Provides controlled access to Muse SDK operations
+- **Benefits**: Adds permission validation, error handling, and lifecycle management
+- **Usage**: `MainActivity` methods proxy to `MuseService` with additional validation
+
+#### **15. Chain of Responsibility Pattern**
+- **Implementation**: Error handling and permission validation chains
+- **Purpose**: Processes requests through a chain of handlers
+- **Benefits**: Flexible error handling, modular permission validation
+- **Usage**: Permission validation before SDK operations, error propagation through layers
+
 The Android native layer follows a clean, modular architecture with clear separation of concerns:
 
 ```
