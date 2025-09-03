@@ -9,7 +9,6 @@ import 'controllers/muse_controller.dart';
 import 'models/muse_device.dart';
 import 'models/device_signal_state.dart';
 import 'services/muse_platform_channel.dart';
-import 'services/connection_retry_manager.dart';
 
 // Removed: direct EventChannel usage here; handled inside MusePlatformChannel
 
@@ -427,11 +426,10 @@ class _MyHomePageState extends State<MyHomePage> {
       }
     });
 
-    _controller.retryAttempts$.listen((attempt) {
+    _controller.scanStatus$.listen((scanStatus) {
       if (mounted) {
         setState(() {
-          // Update UI to show retry status
-          _updateRetryStatus(attempt);
+          _scanStatus = scanStatus;
         });
       }
     });
@@ -441,21 +439,7 @@ class _MyHomePageState extends State<MyHomePage> {
 
 
 
-  /// Update retry status display
-  void _updateRetryStatus(ConnectionRetryAttempt attempt) {
-    // Update scan status if it's a scan retry
-    final scanStatus = _controller.getScanRetryStatus();
-    if (scanStatus['isRetrying'] == true) {
-      _scanStatus = scanStatus['status'] as String;
-    }
-    
-    // Update device-specific retry status if needed
-    final deviceRetryStats = _controller.getDeviceRetryStats(attempt.deviceId);
-    if (deviceRetryStats['totalAttempts'] > 0) {
-      // Retry status is now handled by the controller
-      // UI just needs to update display based on controller state
-    }
-  }
+
 
 
 

@@ -51,6 +51,7 @@ class MuseController {
   final StreamController<String?> _errorMessageController = StreamController<String?>.broadcast();
   final StreamController<Map<String, DeviceSignalState>> _signalsController = StreamController<Map<String, DeviceSignalState>>.broadcast();
   final StreamController<ConnectionRetryAttempt> _retryAttemptsController = StreamController<ConnectionRetryAttempt>.broadcast();
+  final StreamController<String> _scanStatusController = StreamController<String>.broadcast();
 
   // === Internal State ===
   bool _isInitialized = false;
@@ -82,6 +83,9 @@ class MuseController {
 
   /// Stream of retry attempts for auto-reconnect.
   Stream<ConnectionRetryAttempt> get retryAttempts$ => _retryAttemptsController.stream;
+
+  /// Stream of scan status messages (UI-ready).
+  Stream<String> get scanStatus$ => _scanStatusController.stream;
 
   // === Public State Getters ===
   /// Current scanning state.
@@ -778,6 +782,7 @@ class MuseController {
     await _errorMessageController.close();
     await _signalsController.close();
     await _retryAttemptsController.close();
+    await _scanStatusController.close();
   }
 
   // === Private Event Handling ===
@@ -957,6 +962,9 @@ class MuseController {
       
       if (status == 'started') {
         _scanRetryCount = 0; // Reset retry count when scan starts
+        _updateScanStatus('Ready to scan');
+      } else if (status == 'stopped') {
+        _updateScanStatus('Ready to scan');
       }
       
       _log.info('Scan status: $status - $message');
@@ -1074,6 +1082,10 @@ class MuseController {
     _statusController.add(_status);
   }
 
+  void _updateScanStatus(String scanStatus) {
+    _scanStatusController.add(scanStatus);
+  }
+
   void _updateDeviceConnectionState(String deviceId, String connectionState) {
     final deviceIndex = _devices.indexWhere((d) => d.id == deviceId);
     if (deviceIndex != -1) {
@@ -1147,21 +1159,25 @@ class MuseController {
   void _scheduleScanRetry() {
     if (_scanRetryCount >= _maxScanRetries) {
       _handleError('Scan failed after $_maxScanRetries attempts. Please try manually.', isRecoverable: false);
+      _updateScanStatus('Scan failed - please try manually');
       return;
     }
 
-    _updateStatus('Retrying scan... (${_scanRetryCount + 1}/$_maxScanRetries)');
+    _scanRetryCount++;
+    final retryStatus = 'Retrying scan... (${_scanRetryCount}/$_maxScanRetries)';
+    _updateStatus(retryStatus);
+    _updateScanStatus(retryStatus);
 
     // Exponential backoff: 1s, 2s, 4s
-    final delay = Duration(seconds: 1 << _scanRetryCount);
+    final delay = Duration(seconds: 1 << (_scanRetryCount - 1));
     
     Future.delayed(delay, () async {
       if (_isScanning) {
         try {
           await _channel.startDeviceScan();
           _scanRetryCount = 0; // Reset on success
+          _updateScanStatus('Ready to scan');
         } catch (e) {
-          _scanRetryCount++;
           _scheduleScanRetry();
         }
       }
