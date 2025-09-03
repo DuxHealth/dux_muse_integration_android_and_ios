@@ -17,6 +17,8 @@ lib/
 │   ├── device_info.dart        # Comprehensive device information
 │   ├── device_signal_state.dart # Device signal state and capabilities
 │   └── muse_status.dart        # Connection status management
+├── controllers/                 # Application controllers and facades
+│   └── muse_controller.dart     # Main controller facade for Muse SDK operations
 ├── services/                    # Business logic and external service integrations
 │   └── muse_platform_channel.dart  # Platform channel service for native communication
 └── README.md                    # This file
@@ -43,6 +45,14 @@ lib/
   - **DeviceSignalState**: Device signal state and capabilities tracking (active signals, packet counts, preset support)
   - **MuseStatus**: Connection state management with device information and error handling
   - All models include comprehensive serialization methods (`fromMap`, `toMap`)
+
+### `controllers/`
+- **Purpose**: Application controllers and facades that orchestrate business logic
+- **Contents**: 
+  - **MuseController**: Main facade for Muse SDK operations, providing reactive streams and commands
+  - **Public API**: `initialize()`, `startScan()`, `stopScan()`, `connect()`, `disconnect()`
+  - **Reactive Streams**: `devices$`, `status$`, `errorMessage$`, `signals$`, `retryAttempts$`
+  - **Event Orchestration**: Handles platform events, auto-reconnect, error recovery, and state management
 
 ### `services/`
 - **Purpose**: Business logic, external API integrations, and utility services
