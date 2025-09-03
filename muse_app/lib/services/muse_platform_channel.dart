@@ -614,6 +614,11 @@ class MusePlatformChannel {
   /// Boolean values indicate detection of various artifacts
   Stream<Map<String, dynamic>> get artifactsStream => _signalEventsOf('ARTIFACTS');
   
+  /// Emits battery data packets. Shape:
+  /// { deviceId, type: 'BATTERY', payload: { timestamp, battery_level: double }, timestamp }
+  /// Battery level represents charge percentage remaining (0-100)
+  Stream<Map<String, dynamic>> get batteryStream => _signalEventsOf('BATTERY');
+  
   /// Emits fNIRS quality data packets. Currently aliased to artifacts stream.
   /// Shape: Same as artifactsStream
   /// Note: This is NOT optics signal quality - it's headband fit/blink/jaw clench detection.
@@ -668,6 +673,14 @@ class MusePlatformChannel {
   Stream<Map<String, dynamic>> artifactsStreamFor(String deviceId) {
     return _dataPacketEvents.where((data) =>
       data['deviceId'] == deviceId && data['type'] == 'ARTIFACTS');
+  }
+
+  /// Emits battery data packets for a specific device. Shape:
+  /// { deviceId, type: 'BATTERY', payload: { timestamp, battery_level: double }, timestamp }
+  /// Battery level represents charge percentage remaining (0-100)
+  Stream<Map<String, dynamic>> batteryStreamFor(String deviceId) {
+    return _dataPacketEvents.where((data) =>
+      data['deviceId'] == deviceId && data['type'] == 'BATTERY');
   }
 
   /// Emits fNIRS quality data packets for a specific device. Currently aliased to artifacts stream.
