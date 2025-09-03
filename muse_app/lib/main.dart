@@ -5,13 +5,11 @@ library;
 
 import 'package:flutter/material.dart';
 import 'dart:async';
+import 'services/connection_retry_manager.dart';
 import 'services/muse_platform_channel.dart';
 import 'services/logging_service.dart';
-import 'services/connection_retry_manager.dart';
 import 'controllers/muse_controller.dart';
 import 'models/muse_device.dart';
-import 'models/device_info.dart';
-
 import 'models/device_signal_state.dart';
 
 // Removed: direct EventChannel usage here; handled inside MusePlatformChannel
@@ -70,20 +68,13 @@ class MyHomePage extends StatefulWidget {
 /// Maintains the list of discovered devices, initialization state, and current status message.
 /// 
 class _MyHomePageState extends State<MyHomePage> {
-  final MusePlatformChannel _museChannel = MusePlatformChannel();
-  final LoggingService _log = LoggingService();
   late final MuseController _controller;
   bool _isInitialized = false;
   List<MuseDevice> _devices = [];
   String _status = 'Not initialized';
   String _scanStatus = 'Ready to scan';
-  
-  // ADD THESE NEW ERROR HANDLING PROPERTIES:
   String? _lastError;
   DateTime? _lastErrorTime;
-
-  // Deprecated single-device signal state (replaced by per-device state)
-  // Keeping minimal arrays for the legacy summary UI was removed.
 
   // Per-device signal state
   final Map<String, DeviceSignalState> _deviceSignals = {};
@@ -169,63 +160,28 @@ class _MyHomePageState extends State<MyHomePage> {
 
   /// Build the comprehensive device details widget
   Widget _buildDeviceDetails(MuseDevice device) {
-    return FutureBuilder<DeviceInfo?>(
-      future: _museChannel.getDeviceInfo(device.id),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(
-            child: Padding(
-              padding: EdgeInsets.all(16.0),
-              child: CircularProgressIndicator(),
-            ),
-          );
-        }
-        
-        if (snapshot.hasData && snapshot.data != null) {
-          final deviceInfo = snapshot.data!;
-          return _buildComprehensiveDeviceInfo(deviceInfo, device.id);
-        }
-        
-        return const Padding(
-          padding: EdgeInsets.all(16.0),
-          child: Text('Unable to load device details'),
-        );
-      },
-    );
-  }
-
-  /// Build the comprehensive device information display
-  Widget _buildComprehensiveDeviceInfo(DeviceInfo deviceInfo, String deviceId) {
+    // For now, show basic device info without fetching detailed info
+    // This could be enhanced later by adding device info to the controller
     return Padding(
       padding: const EdgeInsets.all(16.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildInfoSection('Identity', [
-            _buildInfoRow('Device ID', deviceInfo.deviceId),
-            _buildInfoRow('Family', deviceInfo.family),
+          _buildInfoSection('Device Information', [
+            _buildInfoRow('Device ID', device.id),
+            _buildInfoRow('Name', device.name),
+            _buildInfoRow('Address', device.address),
+            _buildInfoRow('Model', device.model ?? 'Unknown'),
+            _buildInfoRow('Firmware', device.firmwareVersion ?? 'Unknown'),
+            _buildInfoRow('Battery', device.batteryLevel != null ? '${device.batteryLevel}%' : 'Unknown'),
           ]),
-          _buildInfoSection('Firmware', [
-            _buildInfoRow('Version', deviceInfo.firmwareVersion ?? 'Unknown'),
-            _buildInfoRow('Build', deviceInfo.firmwareBuild ?? 'Unknown'),
-            _buildInfoRow('Type', deviceInfo.firmwareType ?? 'Unknown'),
-          ]),
-          _buildInfoSection('Configuration', [
-            _buildInfoRow('Serial Number', deviceInfo.serialNumber ?? 'Unknown'),
-            _buildInfoRow('Sampling Rate', '${deviceInfo.samplingFrequencyHz?.toStringAsFixed(0)} Hz'),
-            _buildInfoRow('Gain', deviceInfo.gain?.toStringAsFixed(2) ?? 'Unknown'),
-          ]),
-          _buildPresetSection(deviceId),
-          _buildInfoSection('Battery', [
-            _buildBatteryIndicator(deviceInfo.batteryPercent),
-          ]),
-          _buildInfoSection('EEG Channels', [
-            _buildChannelGrid(deviceInfo.eegChannels),
-          ]),
+          _buildPresetSection(device.id),
         ],
       ),
     );
   }
+
+
 
   /// Build an information section with title and content
   Widget _buildInfoSection(String title, List<Widget> children) {
@@ -275,87 +231,7 @@ class _MyHomePageState extends State<MyHomePage> {
     );
   }
 
-  /// Build a battery indicator widget
-  Widget _buildBatteryIndicator(double? batteryPercent) {
-    if (batteryPercent == null) {
-      return _buildInfoRow('Level', 'Unknown');
-    }
-    
-    final color = batteryPercent > 50 ? Colors.green : 
-                  batteryPercent > 20 ? Colors.orange : Colors.red;
-    
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4.0),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 120,
-            child: Text(
-              'Level',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Row(
-              children: [
-                Icon(
-                  Icons.battery_full,
-                  color: color,
-                  size: 20,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  '${batteryPercent.toStringAsFixed(1)}%',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: color,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 
-  /// Build a channel grid widget
-  Widget _buildChannelGrid(List<String> channels) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4.0),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-            SizedBox(
-              width: 120,
-              child: Text(
-              'Channels',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Wrap(
-              spacing: 8.0,
-              runSpacing: 4.0,
-              children: channels.map((channel) => Chip(
-                label: Text(channel),
-                backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
-                labelStyle: TextStyle(
-                  color: Theme.of(context).colorScheme.onSecondaryContainer,
-                  fontSize: 12,
-                ),
-              )).toList(),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 
   /// Build a preset selection section
   Widget _buildPresetSection(String deviceId) {
@@ -547,7 +423,10 @@ class _MyHomePageState extends State<MyHomePage> {
   @override
   void initState() {
     super.initState();
-    _controller = MuseController(channel: _museChannel, log: _log);
+    _controller = MuseController(
+      channel: MusePlatformChannel(),
+      log: LoggingService(),
+    );
     _setupControllerSubscriptions();
   }
 
@@ -605,16 +484,7 @@ class _MyHomePageState extends State<MyHomePage> {
 
 
 
-  /// Simple error handler for UI display
-  void _handleError(String errorMessage) {
-    if (mounted) {
-      setState(() {
-        _lastError = errorMessage;
-        _lastErrorTime = DateTime.now();
-      });
-    }
-    _log.error('Muse App Error: $errorMessage');
-  }
+
 
   /// Update retry status display
   void _updateRetryStatus(ConnectionRetryAttempt attempt) {
@@ -627,64 +497,30 @@ class _MyHomePageState extends State<MyHomePage> {
     // Update device-specific retry status if needed
     final deviceRetryStats = _controller.getDeviceRetryStats(attempt.deviceId);
     if (deviceRetryStats['totalAttempts'] > 0) {
-      final device = _devices.firstWhere(
-        (d) => d.id == attempt.deviceId,
-        orElse: () => MuseDevice(
-          id: attempt.deviceId, 
-          name: 'Unknown', 
-          address: 'Unknown',
-          isConnected: false,
-          connectionState: 'UNKNOWN',
-          rssi: 0,
-          model: null,
-          firmwareVersion: null,
-          batteryLevel: null,
-          lastSeen: null,
-          isPaired: null,
-        ),
-      );
-      _log.info('Device ${device.name} retry attempt ${attempt.attemptNumber}');
+      // Retry status is now handled by the controller
+      // UI just needs to update display based on controller state
     }
   }
 
 
 
-  /// Enhanced scan toggle with error recovery
+  /// Toggle scan state
   Future<void> _toggleScan() async {
-    if (!_isInitialized) {
-      _handleError('Please initialize SDK first');
-      return;
-    }
-
-    try {
-      if (_controller.isScanning) {
-        await _controller.stopScan();
-      } else {
-        await _controller.startScan();
-      }
-    } catch (e) {
-      _handleError('Scan operation failed: $e');
+    if (_controller.isScanning) {
+      await _controller.stopScan();
+    } else {
+      await _controller.startScan();
     }
   }
 
-  /// Enhanced device connection with error recovery
+  /// Connect to a device
   Future<void> _connectDevice(MuseDevice device) async {
-    try {
-      await _controller.connect(device.id);
-    } catch (e) {
-      _log.error('Connection failed for device ${device.id}: $e');
-      _handleError('Connection failed: $e\n\nSuggestion: Ensure the device is nearby and not connected to another app.');
-    }
+    await _controller.connect(device.id);
   }
 
-  /// Enhanced device disconnection with error recovery
+  /// Disconnect from a device
   Future<void> _disconnectDevice(MuseDevice device) async {
-    try {
-      await _controller.disconnect(device.id);
-    } catch (e) {
-      _log.error('Disconnection failed for device ${device.id}: $e');
-      _handleError('Disconnection failed: $e\n\nSuggestion: Try force-closing the app if the device remains connected.');
-    }
+    await _controller.disconnect(device.id);
   }
 
   // --- Signal Control Methods ---
@@ -692,10 +528,7 @@ class _MyHomePageState extends State<MyHomePage> {
   Future<void> _startEegFor(String deviceId) async {
     final success = await _controller.startEeg(deviceId);
     if (!success && mounted) {
-      final errorMessage = _controller.getUnsupportedSignalError(deviceId, 'EEG');
-      if (errorMessage != null) {
-        _showUnsupportedSignalError(context, 'EEG', _deviceSignals[deviceId]?.currentPreset);
-      }
+      _showUnsupportedSignalError(context, 'EEG', _deviceSignals[deviceId]?.currentPreset);
     }
   }
 
@@ -706,10 +539,7 @@ class _MyHomePageState extends State<MyHomePage> {
   Future<void> _startPpgFor(String deviceId) async {
     final success = await _controller.startPpg(deviceId);
     if (!success && mounted) {
-      final errorMessage = _controller.getUnsupportedSignalError(deviceId, 'PPG');
-      if (errorMessage != null) {
-        _showUnsupportedSignalError(context, 'PPG', _deviceSignals[deviceId]?.currentPreset);
-      }
+      _showUnsupportedSignalError(context, 'PPG', _deviceSignals[deviceId]?.currentPreset);
     }
   }
 
@@ -720,10 +550,7 @@ class _MyHomePageState extends State<MyHomePage> {
   Future<void> _startFnirFor(String deviceId) async {
     final success = await _controller.startFnir(deviceId);
     if (!success && mounted) {
-      final errorMessage = _controller.getUnsupportedSignalError(deviceId, 'FNIR (Optics)');
-      if (errorMessage != null) {
-        _showUnsupportedSignalError(context, 'FNIR (Optics)', _deviceSignals[deviceId]?.currentPreset);
-      }
+      _showUnsupportedSignalError(context, 'FNIR (Optics)', _deviceSignals[deviceId]?.currentPreset);
     }
   }
 
@@ -906,12 +733,9 @@ class _MyHomePageState extends State<MyHomePage> {
     );
   }
 
-  /// Initializes the Muse EEG SDK.
-  /// 
-  /// Uses the MuseController to initialize the SDK and updates the state accordingly.
+  /// Initialize the SDK
   Future<void> _initializeSDK() async {
     final bool success = await _controller.initialize();
-    
     if (mounted) {
       setState(() {
         _isInitialized = success;
