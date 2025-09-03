@@ -39,8 +39,8 @@ class LoggingService {
   /// Sets up both the standard dart:developer logger and a pretty-printed logger
   /// for development. Configures log levels and output formatting.
   /// 
-  /// :param loggerName: Name identifier for the logger instance.
-  /// :param level: Minimum log level to output (DEBUG, INFO, WARN, ERROR).
+  /// [loggerName] Name identifier for the logger instance.
+  /// [level] Minimum log level to output (DEBUG, INFO, WARN, ERROR).
   void initialize({String loggerName = 'MuseApp', Level level = Level.INFO}) {
     if (_isInitialized) return; // Prevent double initialization
     

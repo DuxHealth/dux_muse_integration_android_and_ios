@@ -55,8 +55,9 @@ class MuseDevice {
   /// and creates a MuseDevice instance. Handles type conversion and provides default
   /// values for missing or invalid data.
   /// 
-  /// :param map: Map containing device information with string keys.
-  /// :return: MuseDevice instance with parsed data.
+  /// [map] Map containing device information with string keys.
+  /// 
+  /// Returns a MuseDevice instance with parsed data.
   factory MuseDevice.fromMap(Map<String, dynamic> map) {
     return MuseDevice(
       id: map['id']?.toString() ?? '',
@@ -93,8 +94,9 @@ class MuseDevice {
   /// Handles various input types (int, String, double) and safely converts them
   /// to integers, returning null for invalid or unparseable values.
   /// 
-  /// :param value: The dynamic value to parse as an integer.
-  /// :return: Parsed integer value or null if parsing fails.
+  /// [value] The dynamic value to parse as an integer.
+  /// 
+  /// Returns the parsed integer value or null if parsing fails.
   static int? _parseIntOrNull(dynamic value) {
     if (value == null) return null;
     if (value is int) return value;

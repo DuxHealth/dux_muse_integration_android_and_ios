@@ -35,8 +35,9 @@ class MyApp extends StatelessWidget {
 
   /// Builds the MaterialApp widget with theme configuration.
   /// 
-  /// :param context: The build context for the widget.
-  /// :return: A MaterialApp widget configured with the app theme and home page.
+  /// [context] The build context for the widget.
+  /// 
+  /// Returns a MaterialApp widget configured with the app theme and home page.
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -97,7 +98,7 @@ class _MyHomePageState extends State<MyHomePage> {
   /// Retrieves available presets and current preset configuration for the specified device.
   /// This information is used to determine which signals are supported by the device.
   /// 
-  /// :param deviceId: The unique identifier of the device to fetch preset info for.
+  /// [deviceId] The unique identifier of the device to fetch preset info for.
   Future<void> _fetchPresetInfo(String deviceId) async {
     await _controller.fetchPresetInfo(deviceId);
   }
@@ -107,8 +108,8 @@ class _MyHomePageState extends State<MyHomePage> {
   /// Applies the specified preset to the device, which determines which signals
   /// are available for acquisition. Shows an error message if the operation fails.
   /// 
-  /// :param deviceId: The unique identifier of the device.
-  /// :param presetName: The name of the preset to apply.
+  /// [deviceId] The unique identifier of the device.
+  /// [presetName] The name of the preset to apply.
   Future<void> _setPreset(String deviceId, String presetName) async {
     final success = await _controller.setPreset(deviceId, presetName);
     
@@ -130,7 +131,7 @@ class _MyHomePageState extends State<MyHomePage> {
   /// When expanding a device, automatically fetches preset information to display
   /// available signal configurations and current preset settings.
   /// 
-  /// :param deviceId: The unique identifier of the device to toggle expansion for.
+  /// [deviceId] The unique identifier of the device to toggle expansion for.
   void _toggleDeviceExpansion(String deviceId) {
     setState(() {
       _expandedDevices[deviceId] = !(_expandedDevices[deviceId] ?? false);
@@ -707,7 +708,7 @@ class _MyHomePageState extends State<MyHomePage> {
   /// based on the initialization result. This must be called before any
   /// device operations can be performed.
   /// 
-  /// :return: Future that completes when initialization is finished.
+  /// Returns a Future that completes when initialization is finished.
   Future<void> _initializeSDK() async {
     final bool success = await _controller.initialize();
     if (mounted) {

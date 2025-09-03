@@ -711,12 +711,29 @@ if (deviceInfo != null) {
 
 ### Code Documentation Standards
 
-All Dart modules in this project follow comprehensive documentation standards:
+All Dart modules in this project follow comprehensive documentation standards using DartDoc style:
 
 - **Class Documentation**: Each class includes a detailed docstring explaining its purpose, responsibilities, and key features
-- **Function Documentation**: All public methods include Sphinx-style docstrings with `:param:` and `:return:` clauses
+- **Function Documentation**: All public methods include DartDoc-style docstrings with `[param]` and `Returns` clauses
 - **Library Documentation**: Each file includes a library-level docstring explaining the module's role in the architecture
 - **Inline Comments**: Strategic comments for non-obvious logic and complex algorithms
+
+#### Documentation Style Migration
+
+**Previous Style (Sphinx)**: Used `:param:` and `:return:` clauses
+```dart
+/// :param deviceId: The unique identifier of the device.
+/// :return: True if successful, false otherwise.
+```
+
+**Current Style (DartDoc)**: Uses `[param]` and `Returns` clauses
+```dart
+/// [deviceId] The unique identifier of the device.
+/// 
+/// Returns true if successful, false otherwise.
+```
+
+**Preserved Information**: All original documentation content was preserved during the migration - only the formatting syntax was updated to follow DartDoc conventions.
 
 ### Documentation Coverage
 
@@ -749,20 +766,21 @@ class MuseController {
 /// Requires the SDK to be initialized first. Automatically handles retry logic
 /// for failed scan operations.
 /// 
-/// :return: Future that completes when the scan is initiated.
+/// Returns a Future that completes when the scan is initiated.
 Future<void> startScan() async {
 ```
 
 ## Last Updated
 
-- **Date**: Documentation Complete - All Dart Modules Documented
-- **Version**: 8.2.0
-- **Status**: Complete clean architecture with comprehensive documentation
+- **Date**: Documentation Style Migration Complete - All Dart Modules Converted to DartDoc Style
+- **Version**: 8.3.0
+- **Status**: Complete clean architecture with comprehensive DartDoc-style documentation
 - **Documentation Changes**: 
-  - ✅ **Complete Code Documentation**: All classes and functions documented with Sphinx-style docstrings
+  - ✅ **Documentation Style Migration**: All classes and functions converted from Sphinx-style to DartDoc-style docstrings
+  - ✅ **Parameter Documentation**: All function parameters now use `[param]` format instead of `:param:`
+  - ✅ **Return Value Documentation**: All return values now use `Returns` format instead of `:return:`
+  - ✅ **Complete Code Documentation**: All classes and functions documented with DartDoc-style docstrings
   - ✅ **Library Documentation**: Each module includes comprehensive library-level documentation
-  - ✅ **Parameter Documentation**: All function parameters documented with types and descriptions
-  - ✅ **Return Value Documentation**: All return values documented with types and descriptions
   - ✅ **Usage Examples**: Key classes include usage examples in documentation
   - ✅ **Architecture Documentation**: Clear explanation of each module's role in the overall architecture
 - **Architecture Changes**: 

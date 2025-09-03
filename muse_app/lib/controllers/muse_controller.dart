@@ -128,7 +128,7 @@ class MuseController {
   // === Public Commands ===
   /// Initialize the Muse SDK.
   /// 
-  /// :return: True if initialization was successful, false if permissions are needed.
+  /// Returns true if initialization was successful, false if permissions are needed.
   Future<bool> initialize() async {
     _log.info('Initializing Muse SDK...');
     _updateStatus('Initializing...');
@@ -156,7 +156,7 @@ class MuseController {
   /// Requires the SDK to be initialized first. Automatically handles retry logic
   /// for failed scan operations.
   /// 
-  /// :return: Future that completes when the scan is initiated.
+  /// Returns a Future that completes when the scan is initiated.
   Future<void> startScan() async {
     if (!_isInitialized) {
       _handleError('Please initialize SDK first', isRecoverable: false);
@@ -177,7 +177,7 @@ class MuseController {
   /// This should be called when device discovery is no longer needed or when
   /// switching to a different operation mode.
   /// 
-  /// :return: Future that completes when the scan is stopped.
+  /// Returns a Future that completes when the scan is stopped.
   Future<void> stopScan() async {
     try {
       _log.info('Stopping device scan...');
@@ -198,8 +198,9 @@ class MuseController {
   /// the configured retry policy. The device must be in range and not connected
   /// to another application.
   /// 
-  /// :param deviceId: The unique identifier of the device to connect to.
-  /// :return: Future that completes when the connection attempt is initiated.
+  /// [deviceId] The unique identifier of the device to connect to.
+  /// 
+  /// Returns a Future that completes when the connection attempt is initiated.
   Future<void> connect(String deviceId) async {
     try {
       _log.info('Initiating connection to device: $deviceId');
@@ -249,8 +250,9 @@ class MuseController {
   // === Signal Control Commands ===
   /// Start EEG signal acquisition for a specific device.
   /// 
-  /// :param deviceId: The unique identifier of the device.
-  /// :return: True if successful, false if signal is not supported or other error.
+  /// [deviceId] The unique identifier of the device.
+  /// 
+  /// Returns true if successful, false if signal is not supported or other error.
   Future<bool> startEeg(String deviceId) async {
     try {
       // Validate signal support before starting
@@ -297,8 +299,9 @@ class MuseController {
 
   /// Start PPG signal acquisition for a specific device.
   /// 
-  /// :param deviceId: The unique identifier of the device.
-  /// :return: True if successful, false if signal is not supported or other error.
+  /// [deviceId] The unique identifier of the device.
+  /// 
+  /// Returns true if successful, false if signal is not supported or other error.
   Future<bool> startPpg(String deviceId) async {
     try {
       // Validate signal support before starting
@@ -345,8 +348,9 @@ class MuseController {
 
   /// Start fNIR signal acquisition for a specific device.
   /// 
-  /// :param deviceId: The unique identifier of the device.
-  /// :return: True if successful, false if signal is not supported or other error.
+  /// [deviceId] The unique identifier of the device.
+  /// 
+  /// Returns true if successful, false if signal is not supported or other error.
   Future<bool> startFnir(String deviceId) async {
     try {
       // Validate signal support before starting
@@ -637,8 +641,9 @@ class MuseController {
   // === Preset Management Commands ===
   /// Get supported presets for a specific device.
   /// 
-  /// :param deviceId: The unique identifier of the device.
-  /// :return: List of supported preset options.
+  /// [deviceId] The unique identifier of the device.
+  /// 
+  /// Returns a list of supported preset options.
   Future<List<PresetOption>> getSupportedPresets(String deviceId) async {
     try {
       _log.info('Fetching supported presets for $deviceId');
@@ -651,8 +656,9 @@ class MuseController {
 
   /// Get current preset for a specific device.
   /// 
-  /// :param deviceId: The unique identifier of the device.
-  /// :return: Current preset name, or null if not set.
+  /// [deviceId] The unique identifier of the device.
+  /// 
+  /// Returns the current preset name, or null if not set.
   Future<String?> getCurrentPreset(String deviceId) async {
     try {
       _log.info('Fetching current preset for $deviceId');
@@ -665,9 +671,10 @@ class MuseController {
 
   /// Set preset for a specific device.
   /// 
-  /// :param deviceId: The unique identifier of the device.
-  /// :param presetName: The name of the preset to set.
-  /// :return: True if successful, false otherwise.
+  /// [deviceId] The unique identifier of the device.
+  /// [presetName] The name of the preset to set.
+  /// 
+  /// Returns true if successful, false otherwise.
   Future<bool> setPreset(String deviceId, String presetName) async {
     final state = _deviceSignals[deviceId];
     if (state == null) return false;
@@ -741,9 +748,10 @@ class MuseController {
   /// based on the current preset configuration. Different presets support different
   /// signal types (EEG, PPG, fNIR, etc.).
   /// 
-  /// :param deviceId: The unique identifier of the device.
-  /// :param signalType: The type of signal to check ('eeg', 'ppg', 'optics', etc.).
-  /// :return: True if the signal can be started, false otherwise.
+  /// [deviceId] The unique identifier of the device.
+  /// [signalType] The type of signal to check ('eeg', 'ppg', 'optics', etc.).
+  /// 
+  /// Returns true if the signal can be started, false otherwise.
   bool canStartSignal(String deviceId, String signalType) {
     final state = _deviceSignals[deviceId];
     if (state == null) return false;
@@ -753,9 +761,10 @@ class MuseController {
 
   /// Get error message for unsupported signal.
   /// 
-  /// :param deviceId: The unique identifier of the device.
-  /// :param signalType: The type of signal that's not supported.
-  /// :return: Error message string, or null if signal is supported.
+  /// [deviceId] The unique identifier of the device.
+  /// [signalType] The type of signal that's not supported.
+  /// 
+  /// Returns an error message string, or null if signal is supported.
   String? getUnsupportedSignalError(String deviceId, String signalType) {
     if (canStartSignal(deviceId, signalType)) return null;
     
@@ -766,7 +775,7 @@ class MuseController {
 
   /// Get scan retry status information.
   /// 
-  /// :return: Map with scan retry status information.
+  /// Returns a map with scan retry status information.
   Map<String, dynamic> getScanRetryStatus() {
     return {
       'isRetrying': _scanRetryCount > 0,
@@ -779,15 +788,16 @@ class MuseController {
 
   /// Get retry statistics for a specific device.
   /// 
-  /// :param deviceId: The unique identifier of the device.
-  /// :return: Map with retry statistics for the device.
+  /// [deviceId] The unique identifier of the device.
+  /// 
+  /// Returns a map with retry statistics for the device.
   Map<String, dynamic> getDeviceRetryStats(String deviceId) {
     return _retryManager.getRetryStats(deviceId);
   }
 
   /// Get all retry statistics.
   /// 
-  /// :return: Map with retry statistics for all devices.
+  /// Returns a map with retry statistics for all devices.
   Map<String, dynamic> getAllRetryStats() {
     return _retryManager.getAllRetrySummary();
   }

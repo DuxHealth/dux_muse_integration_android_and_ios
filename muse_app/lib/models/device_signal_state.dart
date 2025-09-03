@@ -176,8 +176,9 @@ class DeviceSignalState {
   
   /// Check if a specific signal type is supported by the current preset.
   /// 
-  /// :param signalType: The signal type to check (e.g., 'eeg', 'ppg', 'optics').
-  /// :return: True if the signal type is supported, false otherwise.
+  /// [signalType] The signal type to check (e.g., 'eeg', 'ppg', 'optics').
+  /// 
+  /// Returns true if the signal type is supported, false otherwise.
   bool isSignalSupported(String signalType) {
     switch (signalType.toLowerCase()) {
       case 'eeg':

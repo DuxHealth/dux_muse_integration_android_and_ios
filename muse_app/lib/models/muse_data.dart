@@ -17,8 +17,9 @@ enum HsiPrecision {
   /// Converts an integer value from the Muse SDK to the corresponding HsiPrecision enum.
   /// Returns HsiPrecision.unknown for unrecognized values.
   /// 
-  /// :param value: The integer value from the SDK.
-  /// :return: Corresponding HsiPrecision enum value.
+  /// [value] The integer value from the SDK.
+  /// 
+  /// Returns the corresponding HsiPrecision enum value.
   static HsiPrecision fromValue(int value) {
     return HsiPrecision.values.firstWhere(
       (e) => e.value == value,
