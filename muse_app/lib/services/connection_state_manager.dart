@@ -127,6 +127,13 @@ class ConnectionStateManager {
     return connectedDevices.isNotEmpty ? connectedDevices.first : null;
   }
   
+  /// Get the primary active device ID (method version for tests)
+  /// 
+  /// Returns the device ID of the primary device, or null if none connected.
+  String? getPrimaryActiveDevice() {
+    return primaryDeviceId;
+  }
+  
   /// Check if a device is the primary active device
   /// 
   /// Returns true if device is primary active, false otherwise.
@@ -145,6 +152,13 @@ class ConnectionStateManager {
         .where((deviceId) => canHaveActiveConnection(deviceId))
         .toList();
   }
+  
+  /// Get list of device IDs that are available for connection (method version for tests)
+  /// 
+  /// Returns a list of device IDs that are available for connection.
+  List<String> getAvailableDevices() {
+    return availableDeviceIds;
+  }
 
   /// Get list of device IDs that are connected and ready for data
   /// 
@@ -154,6 +168,13 @@ class ConnectionStateManager {
         .where((entry) => entry.value.currentState == ConnectionState.connected)
         .map((entry) => entry.key)
         .toList();
+  }
+  
+  /// Get list of device IDs that are ready for data streaming (method version for tests)
+  /// 
+  /// Returns a list of device IDs that are connected and ready for data.
+  List<String> getDataStreamReadyDevices() {
+    return connectedDeviceIds;
   }
 
   /// Update device connection state

@@ -108,9 +108,10 @@ class OpticsQualityAssessment {
 
   /// Create from a Map representation
   factory OpticsQualityAssessment.fromMap(Map<String, dynamic> map) {
-    final channelsMap = (map['channels'] as Map<String, dynamic>).map(
-      (key, value) => MapEntry(key, OpticsChannelQuality.fromMap(value as Map<String, dynamic>)),
-    );
+    final channelsData = map['channels'] as Map<dynamic, dynamic>?;
+    final channelsMap = channelsData?.map(
+      (key, value) => MapEntry(key.toString(), OpticsChannelQuality.fromMap(value as Map<String, dynamic>)),
+    ) ?? <String, OpticsChannelQuality>{};
     
     return OpticsQualityAssessment(
       channels: channelsMap,
@@ -189,8 +190,11 @@ class OpticsQualityService {
       
       if (deviceId == null || payload == null) return;
       
-      final channels = payload['channels'] as Map<String, dynamic>?;
-      if (channels == null) return;
+      final channelsData = payload['channels'] as Map<dynamic, dynamic>?;
+      if (channelsData == null) return;
+      
+      // Convert to Map<String, dynamic> safely
+      final channels = channelsData.map((key, value) => MapEntry(key.toString(), value));
       
       // Process each channel
       final Map<String, OpticsChannelQuality> channelQualities = {};
