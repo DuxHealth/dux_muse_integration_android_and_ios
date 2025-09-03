@@ -436,23 +436,11 @@ This project utilizes the following open source software components:
 ### Android Dependencies
 - **androidx.activity:activity-ktx (1.8.2)**: Apache-2.0
 - **androidx.core:core-ktx (1.12.0)**: Apache-2.0
-- **junit:junit (4.13.2)**: Eclipse Public License 1.0
-- **org.robolectric:robolectric (4.11.1)**: Apache-2.0
-- **androidx.test:core (1.5.0)**: Apache-2.0
-- **org.jetbrains.kotlin:kotlin-reflect (1.9.10)**: Apache-2.0
-- **io.mockk:mockk (1.13.8)**: Apache-2.0
-- **androidx.test.ext:junit (1.1.5)**: Apache-2.0
 
 ### Native Libraries
 - **libmuse_android.jar**: Proprietary (Muse SDK)
 
-### Problematic Open Source Software
 
-The following components are licensed under terms that may impose certain obligations or restrictions:
-
-- **junit:junit (4.13.2)**: Eclipse Public License 1.0
-
-*Note: The Eclipse Public License is a weak copyleft license that requires modifications to EPL-licensed files to be made available under the same license terms.*
 
 ## 📄 License
 
