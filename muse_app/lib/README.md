@@ -51,12 +51,15 @@ lib/
 - **Contents**: 
   - **MuseController**: Main facade for Muse SDK operations, providing reactive streams and commands
   - **Public API**: `initialize()`, `startScan()`, `stopScan()`, `connect()`, `disconnect()`
-  - **Signal Control**: `startEeg()`, `stopEeg()`, `startPpg()`, `stopPpg()`, etc.
+  - **Signal Control**: `startEeg()`, `stopEeg()`, `startPpg()`, `stopPpg()`, `startFnir()`, `stopFnir()`
+  - **Quality Measurements**: `startEegQuality()`, `stopEegQuality()`, `startPpgQuality()`, `stopPpgQuality()`, `startFnirQuality()`, `stopFnirQuality()`
+  - **Artifacts & EEG-Derived**: `startArtifacts()`, `stopArtifacts()`, `startHsiPrecision()`, `startBandPowers()`, `startEegDerived()`
   - **Preset Management**: `getSupportedPresets()`, `getCurrentPreset()`, `setPreset()`, `fetchPresetInfo()`
-  - **Signal Validation**: `canStartSignal()` for preset-based signal support checking
+  - **Signal Validation**: `canStartSignal()`, `getUnsupportedSignalError()` for preset-based signal support checking
   - **Reactive Streams**: `devices$`, `status$`, `errorMessage$`, `signals$`, `retryAttempts$`
   - **Event Orchestration**: Handles platform events, auto-reconnect, error recovery, and state management
   - **Integration**: `main.dart` now uses `MuseController` for all operations (discovery, connection, signals, presets)
+  - **Complete Separation**: All signal control logic moved to controller, UI only handles presentation
 
 ### `services/`
 - **Purpose**: Business logic, external API integrations, and utility services

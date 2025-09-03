@@ -177,10 +177,18 @@ class MuseController {
   /// Start EEG signal acquisition for a specific device.
   /// 
   /// :param deviceId: The unique identifier of the device.
-  Future<void> startEeg(String deviceId) async {
+  /// :return: True if successful, false if signal is not supported or other error.
+  Future<bool> startEeg(String deviceId) async {
     try {
+      // Validate signal support before starting
+      if (!canStartSignal(deviceId, 'eeg')) {
+        final state = _deviceSignals[deviceId];
+        _log.warn('Cannot start EEG: not supported by current preset (${state?.currentPreset ?? "None"}) for device $deviceId');
+        return false;
+      }
+      
       _log.info('Starting EEG for $deviceId');
-      if (!await _ensureTxOn(deviceId)) return;
+      if (!await _ensureTxOn(deviceId)) return false;
       final ok = await _channel.startEeg(deviceId);
       if (ok) {
         final state = _deviceSignals[deviceId];
@@ -189,9 +197,12 @@ class MuseController {
           state.eegCount = 0;
           _signalsController.add(Map.from(_deviceSignals));
         }
+        return true;
       }
+      return false;
     } catch (e) {
       _log.error('Failed to start EEG for device $deviceId: $e');
+      return false;
     }
   }
 
@@ -214,10 +225,18 @@ class MuseController {
   /// Start PPG signal acquisition for a specific device.
   /// 
   /// :param deviceId: The unique identifier of the device.
-  Future<void> startPpg(String deviceId) async {
+  /// :return: True if successful, false if signal is not supported or other error.
+  Future<bool> startPpg(String deviceId) async {
     try {
+      // Validate signal support before starting
+      if (!canStartSignal(deviceId, 'ppg')) {
+        final state = _deviceSignals[deviceId];
+        _log.warn('Cannot start PPG: not supported by current preset (${state?.currentPreset ?? "None"}) for device $deviceId');
+        return false;
+      }
+      
       _log.info('Starting PPG for $deviceId');
-      if (!await _ensureTxOn(deviceId)) return;
+      if (!await _ensureTxOn(deviceId)) return false;
       final ok = await _channel.startPpg(deviceId);
       if (ok) {
         final state = _deviceSignals[deviceId];
@@ -226,9 +245,12 @@ class MuseController {
           state.ppgCount = 0;
           _signalsController.add(Map.from(_deviceSignals));
         }
+        return true;
       }
+      return false;
     } catch (e) {
       _log.error('Failed to start PPG for device $deviceId: $e');
+      return false;
     }
   }
 
@@ -251,10 +273,18 @@ class MuseController {
   /// Start fNIR signal acquisition for a specific device.
   /// 
   /// :param deviceId: The unique identifier of the device.
-  Future<void> startFnir(String deviceId) async {
+  /// :return: True if successful, false if signal is not supported or other error.
+  Future<bool> startFnir(String deviceId) async {
     try {
+      // Validate signal support before starting
+      if (!canStartSignal(deviceId, 'optics')) {
+        final state = _deviceSignals[deviceId];
+        _log.warn('Cannot start fNIR: not supported by current preset (${state?.currentPreset ?? "None"}) for device $deviceId');
+        return false;
+      }
+      
       _log.info('Starting fNIR for $deviceId');
-      if (!await _ensureTxOn(deviceId)) return;
+      if (!await _ensureTxOn(deviceId)) return false;
       final ok = await _channel.startFnir(deviceId);
       if (ok) {
         final state = _deviceSignals[deviceId];
@@ -263,9 +293,12 @@ class MuseController {
           state.fnirCount = 0;
           _signalsController.add(Map.from(_deviceSignals));
         }
+        return true;
       }
+      return false;
     } catch (e) {
       _log.error('Failed to start fNIR for device $deviceId: $e');
+      return false;
     }
   }
 
@@ -631,6 +664,19 @@ class MuseController {
     if (state == null) return false;
     
     return state.isSignalSupported(signalType);
+  }
+
+  /// Get error message for unsupported signal.
+  /// 
+  /// :param deviceId: The unique identifier of the device.
+  /// :param signalType: The type of signal that's not supported.
+  /// :return: Error message string, or null if signal is supported.
+  String? getUnsupportedSignalError(String deviceId, String signalType) {
+    if (canStartSignal(deviceId, signalType)) return null;
+    
+    final state = _deviceSignals[deviceId];
+    final presetName = state?.currentPreset ?? "None";
+    return 'Cannot start $signalType: not supported by current preset ($presetName)';
   }
 
   // === Private Preset Helper Methods ===

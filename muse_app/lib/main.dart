@@ -523,10 +523,7 @@ class _MyHomePageState extends State<MyHomePage> {
     );
   }
 
-  /// Validate if a signal can be started for a device based on current preset
-  bool _canStartSignal(String deviceId, String signalType) {
-    return _controller.canStartSignal(deviceId, signalType);
-  }
+
 
   /// Show error message when trying to start an unsupported signal
   void _showUnsupportedSignalError(BuildContext context, String signalType, String? currentPreset) {
@@ -660,17 +657,12 @@ class _MyHomePageState extends State<MyHomePage> {
   // --- Signal Control Methods ---
 
   Future<void> _startEegFor(String deviceId) async {
-    try {
-      // Validate signal support before starting
-      if (!_canStartSignal(deviceId, 'eeg')) {
-        final state = _deviceSignals[deviceId];
-        _showUnsupportedSignalError(context, 'EEG', state?.currentPreset);
-        return;
+    final success = await _controller.startEeg(deviceId);
+    if (!success && mounted) {
+      final errorMessage = _controller.getUnsupportedSignalError(deviceId, 'EEG');
+      if (errorMessage != null) {
+        _showUnsupportedSignalError(context, 'EEG', _deviceSignals[deviceId]?.currentPreset);
       }
-      
-      await _controller.startEeg(deviceId);
-    } catch (e) {
-      _log.error('Failed to start EEG for device $deviceId: $e');
     }
   }
 
@@ -679,17 +671,12 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   Future<void> _startPpgFor(String deviceId) async {
-    try {
-      // Validate signal support before starting
-      if (!_canStartSignal(deviceId, 'ppg')) {
-        final state = _deviceSignals[deviceId];
-        _showUnsupportedSignalError(context, 'PPG', state?.currentPreset);
-        return;
+    final success = await _controller.startPpg(deviceId);
+    if (!success && mounted) {
+      final errorMessage = _controller.getUnsupportedSignalError(deviceId, 'PPG');
+      if (errorMessage != null) {
+        _showUnsupportedSignalError(context, 'PPG', _deviceSignals[deviceId]?.currentPreset);
       }
-      
-      await _controller.startPpg(deviceId);
-    } catch (e) {
-      _log.error('Failed to start PPG for device $deviceId: $e');
     }
   }
 
@@ -698,17 +685,12 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   Future<void> _startFnirFor(String deviceId) async {
-    try {
-      // Validate signal support before starting
-      if (!_canStartSignal(deviceId, 'optics')) {
-        final state = _deviceSignals[deviceId];
-        _showUnsupportedSignalError(context, 'FNIR (Optics)', state?.currentPreset);
-        return;
+    final success = await _controller.startFnir(deviceId);
+    if (!success && mounted) {
+      final errorMessage = _controller.getUnsupportedSignalError(deviceId, 'FNIR (Optics)');
+      if (errorMessage != null) {
+        _showUnsupportedSignalError(context, 'FNIR (Optics)', _deviceSignals[deviceId]?.currentPreset);
       }
-      
-      await _controller.startFnir(deviceId);
-    } catch (e) {
-      _log.error('Failed to start FNIR for device $deviceId: $e');
     }
   }
 
@@ -753,48 +735,22 @@ class _MyHomePageState extends State<MyHomePage> {
 
   /// Start HSI precision measurement for a specific device
   Future<void> _startHsiPrecisionFor(String deviceId) async {
-    try {
-      _log.info('Starting HSI precision measurement for $deviceId');
-      final ok = await _museChannel.startHsiPrecision(deviceId);
-      if (ok) {
-        setState(() { _deviceSignals[deviceId]?.isHsiPrecisionActive = true; });
-        _log.info('Started HSI precision measurement for device $deviceId');
-      }
-    } catch (e) {
-      _log.error('Failed to start HSI precision measurement for device $deviceId: $e');
-    }
+    await _controller.startHsiPrecision(deviceId);
   }
 
   /// Stop HSI precision measurement for a specific device
   Future<void> _stopHsiPrecisionFor(String deviceId) async {
-    _log.info('Stopping HSI precision measurement for $deviceId');
-    final ok = await _museChannel.stopHsiPrecision(deviceId);
-    if (ok) {
-      setState(() { _deviceSignals[deviceId]?.isHsiPrecisionActive = false; });
-    }
+    await _controller.stopHsiPrecision(deviceId);
   }
 
   /// Start band powers measurement for a specific device
   Future<void> _startBandPowersFor(String deviceId) async {
-    try {
-      _log.info('Starting band powers measurement for $deviceId');
-      final ok = await _museChannel.startBandPowers(deviceId);
-      if (ok) {
-        setState(() { _deviceSignals[deviceId]?.isBandPowersActive = true; });
-        _log.info('Started band powers measurement for device $deviceId');
-      }
-    } catch (e) {
-      _log.error('Failed to start band powers measurement for device $deviceId: $e');
-    }
+    await _controller.startBandPowers(deviceId);
   }
 
   /// Stop band powers measurement for a specific device
   Future<void> _stopBandPowersFor(String deviceId) async {
-    _log.info('Stopping band powers measurement for $deviceId');
-    final ok = await _museChannel.stopBandPowers(deviceId);
-    if (ok) {
-      setState(() { _deviceSignals[deviceId]?.isBandPowersActive = false; });
-    }
+    await _controller.stopBandPowers(deviceId);
   }
 
   /// Start other EEG-derived measurements for a specific device
