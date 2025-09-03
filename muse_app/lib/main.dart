@@ -5,19 +5,15 @@ library;
 
 import 'package:flutter/material.dart';
 import 'dart:async';
-import 'services/connection_retry_manager.dart';
-import 'services/muse_platform_channel.dart';
-import 'services/logging_service.dart';
 import 'controllers/muse_controller.dart';
 import 'models/muse_device.dart';
 import 'models/device_signal_state.dart';
+import 'services/muse_platform_channel.dart';
+import 'services/connection_retry_manager.dart';
 
 // Removed: direct EventChannel usage here; handled inside MusePlatformChannel
 
 void main() {
-  // Initialize logging service for the app
-  LoggingService().initialize(loggerName: 'MuseEEGApp');
-  
   runApp(const MyApp());
 }
 
@@ -423,10 +419,7 @@ class _MyHomePageState extends State<MyHomePage> {
   @override
   void initState() {
     super.initState();
-    _controller = MuseController(
-      channel: MusePlatformChannel(),
-      log: LoggingService(),
-    );
+    _controller = MuseController.createDefault();
     _setupControllerSubscriptions();
   }
 
@@ -1405,5 +1398,3 @@ class _MyHomePageState extends State<MyHomePage> {
     }
   }
 }
-
-

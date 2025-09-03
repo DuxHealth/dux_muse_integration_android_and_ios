@@ -31,6 +31,17 @@ class MuseController {
     _setupRetryManager();
   }
 
+  /// Creates a new Muse controller with default dependencies.
+  /// 
+  /// This factory constructor creates a controller with default service instances,
+  /// hiding the service layer dependencies from the UI layer.
+  factory MuseController.createDefault() {
+    return MuseController(
+      channel: MusePlatformChannel(),
+      log: LoggingService(),
+    );
+  }
+
   final MusePlatformChannel _channel;
   final LoggingService _log;
 
