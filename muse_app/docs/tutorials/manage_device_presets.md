@@ -25,6 +25,7 @@ Muse device presets are predefined configurations that determine which signals c
 Different Muse device models support different presets:
 
 - **MU_05** (Muse 2): Supports presets 20-63 (EEG + PPG combinations)
+- **MU_06** (Muse 2 2024): Supports presets 20, 21, 22, 23, 50, 51, 52, 53 (EEG + PPG combinations)
 - **MS_03** (Muse S): Supports presets 1021-1046 (EEG + fNIR combinations)
 
 ## Architecture Overview
