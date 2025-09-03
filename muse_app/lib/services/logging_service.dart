@@ -10,7 +10,6 @@
 /// - Pretty-printed output for development
 /// - Platform channel call/response logging
 /// - Device event and user action logging
-library;
 
 import 'dart:developer' as developer;
 import 'package:logging/logging.dart';

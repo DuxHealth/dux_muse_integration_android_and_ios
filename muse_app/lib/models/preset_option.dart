@@ -4,7 +4,6 @@
 /// which signals are available for acquisition. Different presets support different
 /// combinations of EEG, PPG, optics, and thermistor signals based on the device
 /// model and firmware capabilities.
-library;
 
 class PresetOption {
   final String name;

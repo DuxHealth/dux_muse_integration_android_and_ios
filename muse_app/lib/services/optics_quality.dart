@@ -24,7 +24,6 @@
 /// // Feed raw OPTICS data to generate quality metrics
 /// opticsQuality.processOpticsData(opticsData);
 /// ```
-library;
 
 import 'dart:async';
 import 'dart:math';

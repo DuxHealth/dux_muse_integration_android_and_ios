@@ -6,7 +6,6 @@
 /// 
 /// The connection states follow a clear lifecycle from disconnected through connecting
 /// to connected, with support for error states and reconnection scenarios.
-library;
 
 /// Represents the current connection state of a Muse device
 enum ConnectionState {

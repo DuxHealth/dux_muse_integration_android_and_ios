@@ -6,7 +6,6 @@
 /// 
 /// The app uses Flutter's MaterialApp to create a modern UI with device discovery, connection
 /// management, and real-time signal monitoring capabilities.
-library;
 
 import 'package:flutter/material.dart';
 import 'dart:async';

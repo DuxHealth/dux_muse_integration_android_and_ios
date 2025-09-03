@@ -5,7 +5,6 @@
 /// - Stream behavior
 /// - Data processing
 /// - Error handling
-library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:muse_app/services/optics_quality.dart';

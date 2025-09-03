@@ -13,7 +13,6 @@
 /// - Real-time data streaming via EventChannels
 /// - Error handling and validation
 /// - Auto-reconnection support
-library;
 import 'package:flutter/services.dart';
 import '../models/muse_device.dart';
 import '../models/muse_data.dart';

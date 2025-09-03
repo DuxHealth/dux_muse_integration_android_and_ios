@@ -14,7 +14,6 @@
 /// - Preset configuration and signal support validation
 /// - Error handling and automatic reconnection
 /// - Reactive state management via streams
-library;
 
 import 'dart:async';
 import '../services/muse_platform_channel.dart';

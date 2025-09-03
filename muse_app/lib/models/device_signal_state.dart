@@ -8,7 +8,6 @@
 /// The model automatically manages signal support based on the current preset
 /// configuration and provides validation methods to ensure only supported
 /// signals can be started.
-library;
 
 import 'dart:async';
 import 'preset_option.dart';
