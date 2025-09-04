@@ -366,12 +366,16 @@ object PresetsConfig {
      * Maps device model identifiers to lists of compatible preset names.
      */
     private val modelPresetNames: Map<String, List<String>> = mapOf(
+        "MU_03" to listOf(  
+            "PRESET_20", "PRESET_21", "PRESET_22", "PRESET_23",
+            "PRESET_50", "PRESET_51", "PRESET_52"
+        ),
         "MU_05" to listOf(
             "PRESET_20", "PRESET_21", "PRESET_22", "PRESET_23", "PRESET_54",
             "PRESET_50", "PRESET_51", "PRESET_52", "PRESET_53", "PRESET_55",
             "PRESET_60", "PRESET_61", "PRESET_63"
         ),
-        "MU_06" to listOf(  // Add this new entry
+        "MU_06" to listOf(  
             "PRESET_20", "PRESET_21", "PRESET_22", "PRESET_23",
             "PRESET_50", "PRESET_51", "PRESET_52", "PRESET_53"
         ),
