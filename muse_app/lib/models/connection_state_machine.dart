@@ -211,7 +211,6 @@ class ConnectionStateMachine {
       }
     }
 
-    // NEW: Check if all transitions follow allowed transition rules
     for (final transition in _transitionHistory) {
       final allowedStates = _allowedTransitions[transition.fromState];
       if (allowedStates == null || !allowedStates.contains(transition.toState)) {

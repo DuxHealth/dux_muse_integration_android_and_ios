@@ -50,6 +50,7 @@ object DeviceInfoMapper {
         val model = muse.getModel()
         val family = when (model) {
             com.choosemuse.libmuse.MuseModel.MU_02 -> "Muse 2"
+            com.choosemuse.libmuse.MuseModel.MU_03 -> "Muse 2 2018"
             com.choosemuse.libmuse.MuseModel.MU_06 -> "Muse 2 Gen 3"
             else -> "Unknown"
         }

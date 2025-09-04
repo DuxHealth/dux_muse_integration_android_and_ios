@@ -462,14 +462,6 @@ class _MyHomePageState extends State<MyHomePage> {
     });
   }
 
-
-
-
-
-
-
-
-
   /// Toggle scan state
   Future<void> _toggleScan() async {
     if (_controller.isScanning) {

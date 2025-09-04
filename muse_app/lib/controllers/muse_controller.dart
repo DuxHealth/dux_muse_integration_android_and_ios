@@ -20,9 +20,12 @@ import '../services/muse_platform_channel.dart';
 import '../models/preset_option.dart';
 import '../services/logging_service.dart';
 import '../services/connection_retry_manager.dart';
+import '../services/connection_state_manager.dart';
+import '../services/connection_error_handler.dart';
 import '../models/muse_device.dart';
 import '../models/muse_error_event.dart';
 import '../models/device_signal_state.dart';
+import '../models/connection_state.dart';
 
 /// High-level UI-friendly controller for Muse SDK operations.
 /// 
@@ -62,6 +65,7 @@ class MuseController {
     _retryManager = ConnectionRetryManager();
     _setupEventListeners();
     _setupRetryManager();
+    _initializeStateManager();
   }
 
   /// Creates a new Muse controller with default dependencies.
@@ -92,11 +96,25 @@ class MuseController {
   List<MuseDevice> _devices = [];
   String _status = 'Not initialized';
   String? _lastError;
-  int _scanRetryCount = 0;
-  static const int _maxScanRetries = 3;
+  // Scan retry logic moved to ConnectionRetryManager
 
   // Retry management
   late final ConnectionRetryManager _retryManager;
+
+  // Connection state management
+  final ConnectionStateManager _stateManager = ConnectionStateManager();
+  
+  // Error handling
+  final ConnectionErrorHandler _errorHandler = ConnectionErrorHandler();
+  
+  /// Getter for testing access to state manager
+  ConnectionStateManager get stateManagerForTesting => _stateManager;
+  
+  /// Getter for testing access to retry manager
+  ConnectionRetryManager get retryManagerForTesting => _retryManager;
+  
+  /// Getter for testing access to error handler
+  ConnectionErrorHandler get errorHandlerForTesting => _errorHandler;
 
   // Per-device signal state
   final Map<String, DeviceSignalState> _deviceSignals = {};
@@ -181,7 +199,7 @@ class MuseController {
     try {
       _log.info('Stopping device scan...');
       await _channel.stopDeviceScan();
-      _scanRetryCount = 0; // Reset retry count when manually stopping
+      _retryManager.resetScanRetryCount(); // Reset retry count when manually stopping
     } catch (e) {
       _handleError('Stop scan operation failed: $e');
     }
@@ -810,13 +828,7 @@ class MuseController {
   /// 
   /// Returns a map with scan retry status information.
   Map<String, dynamic> getScanRetryStatus() {
-    return {
-      'isRetrying': _scanRetryCount > 0,
-      'currentAttempt': _scanRetryCount,
-      'maxAttempts': _maxScanRetries,
-      'remainingAttempts': _maxScanRetries - _scanRetryCount,
-      'status': _scanRetryCount > 0 ? 'Retrying scan... (${_scanRetryCount + 1}/$_maxScanRetries)' : 'Ready to scan',
-    };
+    return _retryManager.getScanRetryStatus();
   }
 
   /// Get retry statistics for a specific device.
@@ -833,6 +845,22 @@ class MuseController {
   /// Returns a map with retry statistics for all devices.
   Map<String, dynamic> getAllRetryStats() {
     return _retryManager.getAllRetrySummary();
+  }
+
+  /// Get error statistics for a specific device.
+  /// 
+  /// [deviceId] The unique identifier of the device.
+  /// 
+  /// Returns a map with error statistics for the device.
+  Map<String, dynamic> getDeviceErrorStats(String deviceId) {
+    return _errorHandler.getDeviceErrorStats(deviceId);
+  }
+
+  /// Get all error statistics.
+  /// 
+  /// Returns a map with error statistics for all devices.
+  Map<String, dynamic> getAllErrorStats() {
+    return _errorHandler.getAllErrorSummary();
   }
 
   // === Private Preset Helper Methods ===
@@ -907,6 +935,14 @@ class MuseController {
     _log.info('Retry manager initialized');
   }
 
+  void _initializeStateManager() {
+    _log.info('Initializing connection state manager...');
+    // Initialize the state manager asynchronously
+    _stateManager.initialize().catchError((error) {
+      _log.error('Failed to initialize connection state manager: $error');
+    });
+  }
+
   void _setupEventListeners() {
     _log.info('Setting up event listeners...');
     
@@ -942,6 +978,11 @@ class MuseController {
 
     // Note: Retry attempts are now handled by the ConnectionRetryManager
     // and forwarded to our stream in _setupRetryManager()
+  }
+
+  /// Public method for testing event handling
+  void handleEventForTesting(dynamic event) {
+    _handleEvent(event);
   }
 
   void _handleEvent(dynamic event) {
@@ -1031,7 +1072,7 @@ class MuseController {
       }).where((device) => device != null).cast<MuseDevice>().toList();
       
       _isScanning = scanActive;
-      _scanRetryCount = 0; // Reset retry count on successful discovery
+      _retryManager.resetScanRetryCount(); // Reset retry count on successful discovery
       
       // Emit updated devices
       _devicesController.add(_devices);
@@ -1066,7 +1107,7 @@ class MuseController {
       _updateStatus(message);
       
       if (status == 'started') {
-        _scanRetryCount = 0; // Reset retry count when scan starts
+        _retryManager.resetScanRetryCount(); // Reset retry count when scan starts
         _updateScanStatus('Ready to scan');
       } else if (status == 'stopped') {
         _updateScanStatus('Ready to scan');
@@ -1104,6 +1145,18 @@ class MuseController {
       _log.info('Connection status received: $connectionState for device $deviceId');
       
       _updateDeviceConnectionState(deviceId, connectionState);
+      
+      // Update connection state manager
+      final stateEnum = _mapStringToConnectionState(connectionState);
+      _stateManager.updateDeviceState(
+        deviceId, 
+        stateEnum,
+        reason: 'Platform connection status update',
+        metadata: {'platformState': connectionState},
+      ).catchError((error) {
+        _log.error('Failed to update device state in state manager: $error');
+        return false; // Return false to indicate failure
+      });
       
       // Update status message
       final device = _devices.firstWhere((d) => d.id == deviceId, orElse: () => throw StateError('Device not found'));
@@ -1150,32 +1203,11 @@ class MuseController {
                     entry.value,
                   )),
             );
-      final error = data['error'] as String? ?? 'Unknown error';
-      final details = data['details'] as String?;
       
-      String userMessage = error == 'Unknown error'
-          ? 'Error occurred while connecting to the device'
-          : error;
+      // Delegate error handling to ConnectionErrorHandler
+      final processedError = _errorHandler.handleOperationError(data);
       
-      // Provide friendlier message for common codes
-      final code = (data['code'] as String?)?.toUpperCase();
-      if (code == 'CONNECT_FAILURE' || code == 'DEVICE_NOT_FOUND') {
-        userMessage = 'Device not found. Please make sure your device is on and in pairing mode';
-      }
-      if (details != null) {
-        userMessage += '\n\nDetails: $details';
-      }
-      
-      // Add recovery suggestions based on error type
-      if (error.toLowerCase().contains('scan')) {
-        userMessage += '\n\nSuggestion: Try stopping and restarting the scan.';
-      } else if (error.toLowerCase().contains('connection')) {
-        userMessage += '\n\nSuggestion: Check if the device is still nearby and try reconnecting.';
-      } else if (error.toLowerCase().contains('permission')) {
-        userMessage += '\n\nSuggestion: Grant the required permissions in device settings.';
-      }
-      
-      _handleError(userMessage, isRecoverable: true);
+      _handleError(processedError.completeMessage, isRecoverable: processedError.isRecoverable);
     } catch (e) {
       _handleError('Error processing operation error: $e');
     }
@@ -1189,6 +1221,27 @@ class MuseController {
 
   void _updateScanStatus(String scanStatus) {
     _scanStatusController.add(scanStatus);
+  }
+
+  /// Maps platform connection state strings to ConnectionState enum values
+  ConnectionState _mapStringToConnectionState(String connectionState) {
+    switch (connectionState.toUpperCase()) {
+      case 'CONNECTED':
+        return ConnectionState.connected;
+      case 'CONNECTING':
+        return ConnectionState.connecting;
+      case 'DISCONNECTED':
+        return ConnectionState.disconnected;
+      case 'DISCONNECTING':
+        return ConnectionState.transitioning;
+      case 'FAILED':
+        return ConnectionState.failed;
+      case 'RECONNECTING':
+        return ConnectionState.reconnecting;
+      default:
+        _log.warn('Unknown connection state: $connectionState, defaulting to disconnected');
+        return ConnectionState.disconnected;
+    }
   }
 
   void _updateDeviceConnectionState(String deviceId, String connectionState) {
@@ -1212,25 +1265,34 @@ class MuseController {
   }
 
   void _handleError(String errorMessage, {bool isRecoverable = true}) {
-    _lastError = errorMessage;
-    _updateStatus(errorMessage);
+    // Delegate error handling to ConnectionErrorHandler
+    final processedError = _errorHandler.handleError(
+      errorMessage: errorMessage,
+      isRecoverable: isRecoverable,
+    );
+    
+    _lastError = processedError.completeMessage;
+    _updateStatus(processedError.userFriendlyMessage);
     
     // Emit error
     _errorMessageController.add(_lastError);
     
     // Auto-recovery for scan errors
-    if (isRecoverable && _isScanning && _scanRetryCount < _maxScanRetries) {
-      _scheduleScanRetry();
+    if (processedError.isRecoverable && _isScanning) {
+      _retryManager.scheduleScanRetry(() => _channel.startDeviceScan());
     }
     
     // Log error for debugging
-    _log.error('Muse Controller Error: $errorMessage');
+    _log.error('Muse Controller Error: ${processedError.originalMessage}');
   }
 
   void _handleTypedError(MuseErrorEvent errorEvent) {
     final deviceId = errorEvent.deviceId;
     if (deviceId == null) return;
 
+    // Delegate error handling to ConnectionErrorHandler
+    _errorHandler.handleTypedError(errorEvent);
+    
     // Log the error
     _log.error('Typed Error: ${errorEvent.code} - ${errorEvent.message} for device $deviceId');
     
@@ -1259,35 +1321,13 @@ class MuseController {
     _log.info('Stopped auto-reconnect for device $deviceId');
   }
 
+  /// Public methods for testing auto-reconnect operations
+  void startAutoReconnectForTesting(String deviceId) => _startAutoReconnect(deviceId);
+  void stopAutoReconnectForTesting(String deviceId) => _stopAutoReconnect(deviceId);
 
 
-  void _scheduleScanRetry() {
-    if (_scanRetryCount >= _maxScanRetries) {
-      _handleError('Scan failed after $_maxScanRetries attempts. Please try manually.', isRecoverable: false);
-      _updateScanStatus('Scan failed - please try manually');
-      return;
-    }
 
-    _scanRetryCount++;
-    final retryStatus = 'Retrying scan... (${_scanRetryCount}/$_maxScanRetries)';
-    _updateStatus(retryStatus);
-    _updateScanStatus(retryStatus);
-
-    // Exponential backoff: 1s, 2s, 4s
-    final delay = Duration(seconds: 1 << (_scanRetryCount - 1));
-    
-    Future.delayed(delay, () async {
-      if (_isScanning) {
-        try {
-          await _channel.startDeviceScan();
-          _scanRetryCount = 0; // Reset on success
-          _updateScanStatus('Ready to scan');
-        } catch (e) {
-          _scheduleScanRetry();
-        }
-      }
-    });
-  }
+  // Scan retry logic moved to ConnectionRetryManager
 
   void _ensureDeviceSignalState(String deviceId) {
     _deviceSignals.putIfAbsent(deviceId, () => DeviceSignalState(deviceId: deviceId));
