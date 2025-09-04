@@ -32,34 +32,40 @@ Before adding support for a new device, you need:
 - **Device Specifications**: Understanding of the device's capabilities and supported presets
 - **Signal Requirements**: Knowledge of how signals are provided (e.g., direct PPG vs derived from optics)
 
-## Step 1: Update PresetsConfig.kt
+## Step 1: Update PresetsConfig.dart
 
-The first step is to update the `modelPresetNames` map in `PresetsConfig.kt` to include the new device model and its supported presets.
+The first step is to update the `_modelPresetNames` map in `PresetsConfig.dart` to include the new device model and its supported presets.
 
 ### Location
-`android/app/src/main/kotlin/com/example/muse_app/config/PresetsConfig.kt`
+`lib/config/presets_config.dart`
+
+**Note**: This Dart configuration serves as the single source of truth for preset metadata. The native code is only used to apply and read the currently active preset, not to define preset capabilities.
 
 ### Example: Adding MU_06 Support
 
-```kotlin
-private val modelPresetNames: Map<String, List<String>> = mapOf(
-    "MU_05" to listOf(
-        "PRESET_20", "PRESET_21", "PRESET_22", "PRESET_23", "PRESET_54",
-        "PRESET_50", "PRESET_51", "PRESET_52", "PRESET_53", "PRESET_55",
-        "PRESET_60", "PRESET_61", "PRESET_63"
-    ),
-    "MU_06" to listOf(  // New device model
-        "PRESET_20", "PRESET_21", "PRESET_22", "PRESET_23",
-        "PRESET_50", "PRESET_51", "PRESET_52", "PRESET_53"
-    ),
-    "MS_03" to listOf(
-        "PRESET_1021", "PRESET_1022", "PRESET_1025", "PRESET_1026", "PRESET_1027",
-        "PRESET_1028", "PRESET_1029", "PRESET_102A", "PRESET_1031", "PRESET_1032",
-        "PRESET_1033", "PRESET_1034", "PRESET_1035", "PRESET_1036", "PRESET_1041",
-        "PRESET_1042", "PRESET_1043", "PRESET_1044", "PRESET_1045", "PRESET_1046",
-        "PRESET_1023", "PRESET_1024"
-    )
-)
+```dart
+static const Map<String, List<String>> _modelPresetNames = {
+  "MU_03": [
+    "PRESET_20", "PRESET_21", "PRESET_22", "PRESET_23",
+    "PRESET_50", "PRESET_51", "PRESET_52"
+  ],
+  "MU_05": [
+    "PRESET_20", "PRESET_21", "PRESET_22", "PRESET_23", "PRESET_54",
+    "PRESET_50", "PRESET_51", "PRESET_52", "PRESET_53", "PRESET_55",
+    "PRESET_60", "PRESET_61", "PRESET_63"
+  ],
+  "MU_06": [  // New device model
+    "PRESET_20", "PRESET_21", "PRESET_22", "PRESET_23",
+    "PRESET_50", "PRESET_51", "PRESET_52", "PRESET_53"
+  ],
+  "MS_03": [
+    "PRESET_1021", "PRESET_1022", "PRESET_1025", "PRESET_1026", "PRESET_1027",
+    "PRESET_1028", "PRESET_1029", "PRESET_102A", "PRESET_1031", "PRESET_1032",
+    "PRESET_1033", "PRESET_1034", "PRESET_1035", "PRESET_1036", "PRESET_1041",
+    "PRESET_1042", "PRESET_1043", "PRESET_1044", "PRESET_1045", "PRESET_1046",
+    "PRESET_1023", "PRESET_1024"
+  ]
+};
 ```
 
 ### Key Points
@@ -70,35 +76,33 @@ private val modelPresetNames: Map<String, List<String>> = mapOf(
 
 ## Step 2: Add Missing Preset Definitions
 
-If the new device supports presets that aren't already defined in `allPresetsMap`, you need to add them.
+If the new device supports presets that aren't already defined in `_allPresetsMap`, you need to add them.
 
 ### Finding Missing Presets
 
 1. Check the Muse SDK documentation for the new device
-2. Compare the device's supported presets with existing `allPresetsMap` entries
+2. Compare the device's supported presets with existing `_allPresetsMap` entries
 3. Add any missing presets with complete configuration details
 
 ### Example: Adding a New Preset
 
-```kotlin
-private val allPresetsMap: Map<String, PresetInfo> = mapOf(
-    // ... existing presets ...
-    
-    "PRESET_NEW" to PresetInfo(
-        preset = MusePreset.PRESET_NEW,
-        name = "PRESET_NEW",
-        description = "4 CH EEG, 12 bit @ 256 Hz, PPG @ 64 Hz, 52 Hz accelerometer/gyro, 0.1 Hz battery, 32 Hz DRL/REF",
-        supportsEeg = true,
-        supportsPpg = true,
-        supportsOptics = false,
-        supportsThermistor = false
-    )
-)
+```dart
+static const Map<String, PresetOption> _allPresetsMap = {
+  // ... existing presets ...
+  
+  "PRESET_NEW": PresetOption(
+    name: "PRESET_NEW",
+    description: "4 CH EEG, 12 bit @ 256 Hz, PPG @ 64 Hz, 52 Hz accelerometer/gyro, 0.1 Hz battery, 32 Hz DRL/REF",
+    supportsEeg: true,
+    supportsPpg: true,
+    supportsOptics: false,
+    supportsThermistor: false,
+  ),
+};
 ```
 
-### PresetInfo Properties
+### PresetOption Properties
 
-- **preset**: The MusePreset enum value from the SDK
 - **name**: Human-readable preset name
 - **description**: Detailed description from SDK documentation
 - **supportsEeg**: Whether EEG signals are available
@@ -120,10 +124,26 @@ Different Muse devices may require specific implementation details for proper si
 val ppgData = packet.getPpgChannelValue()
 ```
 
-**MS_03 (Muse S)**: PPG must be derived from optics data
+**MS_03 (Muse S)**: PPG data is derived from optics data at the application layer
 ```kotlin
-// PPG must be calculated from optics channels
-val ppgData = derivePpgFromOptics(opticsData)
+// MS_03 streams both PPG and OPTICS packets
+// PPG derivation from optics happens in the app layer, not in native listeners
+val ppgData = packet.getPpgChannelValue()  // Still available as PPG packet
+val opticsData = packet.getOpticsChannelValue()  // Also available as OPTICS packet
+```
+
+**Important**: For PPG quality packets (`IS_PPG_GOOD` and `IS_HEART_GOOD`), use `packet.values()` instead of `getPpgChannelValue()` to avoid crashes:
+
+```kotlin
+// IS_PPG_GOOD packet handling
+val vals = try { packet.values() } catch (_: Throwable) { arrayListOf<Double>() }
+val ambient = if (vals.size > 0) vals[0] else 0.0
+val ir =      if (vals.size > 1) vals[1] else 0.0
+val red =     if (vals.size > 2) vals[2] else 0.0
+
+// IS_HEART_GOOD packet handling
+val vals = try { packet.values() } catch (_: Throwable) { arrayListOf<Double>() }
+val isGood = if (vals.isNotEmpty()) (vals[0] != 0.0) else true
 ```
 
 #### Channel Configuration
@@ -146,17 +166,19 @@ Update device family names for proper identification:
 ```kotlin
 val family = when (model) {
     com.choosemuse.libmuse.MuseModel.MU_02 -> "Muse 2"
+    com.choosemuse.libmuse.MuseModel.MU_03 -> "Muse 2 2018"
     com.choosemuse.libmuse.MuseModel.MU_06 -> "Muse 2 Gen 3"
-    com.choosemuse.libmuse.MuseModel.MS_03 -> "Muse S"
-    else -> "Unknown"
+    else -> "Unknown"  // Note: MS_03 currently maps to "Unknown"
 }
 ```
 
 ### Implementation Locations
 
-- **DeviceInfoMapper.kt**: Device identification and channel configuration
-- **MuseService.kt**: Signal processing and data handling
-- **Signal processing classes**: Device-specific signal derivation logic
+- **`lib/config/presets_config.dart`**: Single source of truth for presets and capabilities
+- **`lib/services/preset_manager.dart`**: Facade that reads presets from Dart and applies presets via the platform channel
+- **`android/app/src/main/kotlin/com/example/muse_app/muse/DeviceInfoMapper.kt`**: Device family and channel configuration
+- **`android/app/src/main/kotlin/com/example/muse_app/muse/MuseService.kt`**: Connection, registering data/quality listeners, applying presets
+- **`android/app/src/main/kotlin/com/example/muse_app/muse/listeners/DataListenerFactory.kt`**: Packet parsing for EEG/PPG/OPTICS and quality signals
 
 ## Step 4: Update Documentation
 
@@ -175,8 +197,9 @@ Update relevant documentation to reflect the new device support.
 
 Different Muse device models support different presets:
 
+- **MU_03** (Muse 2 2018): Supports presets 20, 21, 22, 23, 50, 51, 52 (EEG + PPG combinations)
 - **MU_05** (Muse 2): Supports presets 20-63 (EEG + PPG combinations)
-- **MU_06** (Muse 2 2024): Supports presets 20, 21, 22, 23, 50, 51, 52, 53 (EEG + PPG combinations)
+- **MU_06** (Muse 2 Gen 3): Supports presets 20, 21, 22, 23, 50, 51, 52, 53 (EEG + PPG combinations)
 - **MS_03** (Muse S): Supports presets 1021-1046 (EEG + fNIR combinations)
 ```
 
@@ -188,15 +211,27 @@ Implement comprehensive testing for the new device support.
 
 Create tests to verify preset configuration:
 
-```kotlin
-@Test
-fun `MU_06 model returns correct presets`() {
-    val presets = PresetsConfig.getPresetsForModel("MU_06")
-    
-    assertEquals(8, presets.size)
-    assertTrue(presets.any { it.name == "PRESET_20" })
-    assertTrue(presets.any { it.name == "PRESET_21" })
-    // ... verify all expected presets
+```dart
+// test/config/test_presets_config.dart
+import 'package:flutter_test/flutter_test.dart';
+import 'package:muse_app/config/presets_config.dart';
+
+void main() {
+  group('PresetsConfig', () {
+    test('MU_06 model returns correct presets', () {
+      final presets = PresetsConfig.getPresetsForModel('MU_06');
+      
+      expect(presets.length, 8);
+      expect(presets.any((p) => p.name == 'PRESET_20'), isTrue);
+      expect(presets.any((p) => p.name == 'PRESET_21'), isTrue);
+      expect(presets.any((p) => p.name == 'PRESET_22'), isTrue);
+      expect(presets.any((p) => p.name == 'PRESET_23'), isTrue);
+      expect(presets.any((p) => p.name == 'PRESET_50'), isTrue);
+      expect(presets.any((p) => p.name == 'PRESET_51'), isTrue);
+      expect(presets.any((p) => p.name == 'PRESET_52'), isTrue);
+      expect(presets.any((p) => p.name == 'PRESET_53'), isTrue);
+    });
+  });
 }
 ```
 
@@ -225,17 +260,17 @@ If possible, test with actual hardware:
 
 Here's a complete example of adding support for the MU_06 device model:
 
-### 1. Update PresetsConfig.kt
+### 1. Update PresetsConfig.dart
 
-```kotlin
-private val modelPresetNames: Map<String, List<String>> = mapOf(
-    // ... existing entries ...
-    "MU_06" to listOf(
-        "PRESET_20", "PRESET_21", "PRESET_22", "PRESET_23",
-        "PRESET_50", "PRESET_51", "PRESET_52", "PRESET_53"
-    ),
-    // ... rest of entries ...
-)
+```dart
+static const Map<String, List<String>> _modelPresetNames = {
+  // ... existing entries ...
+  "MU_06": [
+    "PRESET_20", "PRESET_21", "PRESET_22", "PRESET_23",
+    "PRESET_50", "PRESET_51", "PRESET_52", "PRESET_53"
+  ],
+  // ... rest of entries ...
+};
 ```
 
 ### 2. Update DeviceInfoMapper.kt
@@ -243,7 +278,8 @@ private val modelPresetNames: Map<String, List<String>> = mapOf(
 ```kotlin
 val family = when (model) {
     com.choosemuse.libmuse.MuseModel.MU_02 -> "Muse 2"
-    com.choosemuse.libmuse.MuseModel.MU_06 -> "Muse 2 Gen 3"  // Added
+    com.choosemuse.libmuse.MuseModel.MU_03 -> "Muse 2 2018"
+    com.choosemuse.libmuse.MuseModel.MU_06 -> "Muse 2 Gen 3"  // Already exists
     else -> "Unknown"
 }
 ```
@@ -251,17 +287,17 @@ val family = when (model) {
 ### 3. Update Documentation
 
 ```markdown
-- **MU_06** (Muse 2 2024): Supports presets 20, 21, 22, 23, 50, 51, 52, 53 (EEG + PPG combinations)
+- **MU_06** (Muse 2 Gen 3): Supports presets 20, 21, 22, 23, 50, 51, 52, 53 (EEG + PPG combinations)
 ```
 
 ### 4. Add Tests
 
-```kotlin
-@Test
-fun `MU_06 returns exactly 8 presets`() {
-    val presets = PresetsConfig.getPresetsForModel("MU_06")
-    assertEquals(8, presets.size)
-}
+```dart
+// test/config/test_presets_config.dart
+test('MU_06 returns exactly 8 presets', () {
+  final presets = PresetsConfig.getPresetsForModel('MU_06');
+  expect(presets.length, 8);
+});
 ```
 
 ## Best Practices

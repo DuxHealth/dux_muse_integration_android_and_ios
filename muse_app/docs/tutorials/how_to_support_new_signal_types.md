@@ -2,6 +2,8 @@
 
 This tutorial explains how to extend the existing Dart codebase to support new Muse signal types like accelerometer, gyroscope, or other sensor data. You'll learn the complete implementation process across all layers of the architecture.
 
+**Note**: This tutorial provides a template for adding new signal types. The current codebase does not yet include accelerometer or gyroscope support - these are used as examples to demonstrate the implementation pattern.
+
 ## Table of Contents
 
 1. [Overview](#overview)
@@ -146,6 +148,11 @@ val payload = when (type) {
     // New signal types
     MuseDataPacketType.ACCELEROMETER -> buildAccelerometerPayload(packet)
     MuseDataPacketType.GYROSCOPE -> buildGyroscopePayload(packet)
+    
+    // Quality signals (already implemented in current codebase)
+    MuseDataPacketType.IS_GOOD -> buildQualityPayload(packet, "IS_GOOD")
+    MuseDataPacketType.IS_PPG_GOOD -> buildQualityPayload(packet, "IS_PPG_GOOD")
+    MuseDataPacketType.IS_HEART_GOOD -> buildQualityPayload(packet, "IS_HEART_GOOD")
     
     else -> emptyMap()
 }
@@ -316,6 +323,8 @@ Stream<Map<String, dynamic>> gyroscopeStreamFor(String deviceId) {
     data['deviceId'] == deviceId && data['type'] == 'GYROSCOPE');
 }
 ```
+
+**Note**: The current codebase uses `'OPTICS'` as the packet type for fNIR signals, not `'FNIR'`. When implementing new signals, ensure the packet type names match exactly between the native layer and Dart layer.
 
 ## Dart API Layer Implementation
 
@@ -656,20 +665,20 @@ New signal types need to be configured in the preset system to determine which d
 
 ### Step 19: Update Preset Support
 
-Add signal support to `android/app/src/main/kotlin/com/example/muse_app/config/PresetsConfig.kt`:
+**Important**: The current codebase manages presets in Dart, not Android. Update the preset configuration in `lib/config/presets_config.dart`:
 
-```kotlin
-data class PresetInfo(
-    val preset: MusePreset,
-    val name: String,
-    val description: String,
-    val supportsEeg: Boolean,
-    val supportsPpg: Boolean,
-    val supportsOptics: Boolean,
-    val supportsThermistor: Boolean,
-    val supportsAccelerometer: Boolean, // Add this
-    val supportsGyroscope: Boolean      // Add this
-)
+```dart
+// Add new signal support to existing presets
+const PresetOption(
+  name: 'Muse 2',
+  description: 'Muse 2 device with EEG, PPG, and accelerometer support',
+  supportsEeg: true,
+  supportsPpg: true,
+  supportsOptics: false,
+  supportsThermistor: false,
+  supportsAccelerometer: true, // Add this
+  supportsGyroscope: true,     // Add this
+),
 ```
 
 ### Step 20: Update PresetOption Model
@@ -716,6 +725,8 @@ class PresetOption {
 ## Complete Example: Accelerometer Support
 
 Here's a complete example showing how to add accelerometer support following all the steps above.
+
+**Note**: This is a template example. The current codebase does not include accelerometer or gyroscope support - these examples demonstrate the implementation pattern for adding new signal types.
 
 ### Final Build and Test
 
@@ -781,6 +792,8 @@ flutter install
 2. **No data received**: Verify packet type mapping in DataListenerFactory
 3. **UI not updating**: Ensure state management is properly implemented
 4. **Tests failing**: Check method names match between native and Dart layers
+5. **Packet type mismatch**: Ensure packet type names match between native and Dart (e.g., 'OPTICS' not 'FNIR')
+6. **Quality signals not working**: Use `packet.values()` for IS_GOOD, IS_PPG_GOOD, IS_HEART_GOOD packets
 
 ### Debugging Steps
 
@@ -809,7 +822,9 @@ _log.info('*** DEBUG: Received data packet: type=${packet['type']}, deviceId=${p
 - [ ] Stream setup and cleanup added
 - [ ] UI controls added
 - [ ] Unit tests added
-- [ ] Preset support configured
+- [ ] Preset support configured in `lib/config/presets_config.dart` (Dart, not Android)
+- [ ] Packet type names match between native and Dart layers
+- [ ] Quality signals use `packet.values()` method
 - [ ] Build and test successful
 
 ## Summary
@@ -821,15 +836,19 @@ Adding support for new Muse signal types requires implementing changes across mu
 3. **Dart API Layer**: High-level controller interface and state management
 4. **UI Layer**: User interface controls and display
 5. **Testing**: Unit tests and integration testing
-6. **Preset Configuration**: Signal support configuration
+6. **Preset Configuration**: Signal support configuration in Dart (not Android)
 
 By following the established patterns in this codebase, you can ensure consistency and maintainability while extending the system's capabilities. Remember to:
 
 - Follow the existing naming conventions and patterns
 - Implement proper state management and cleanup
 - Add comprehensive error handling and logging
-- Update the preset system for signal support
+- Update the preset system for signal support in `lib/config/presets_config.dart`
+- Ensure packet type names match between native and Dart layers
+- Use `packet.values()` for quality signals (IS_GOOD, IS_PPG_GOOD, IS_HEART_GOOD)
 - Provide clear documentation and examples
 - Test thoroughly at each step
+
+**Current Codebase State**: The tutorial provides a template for adding new signal types. Accelerometer and gyroscope support are not yet implemented - they serve as examples of the implementation pattern.
 
 For detailed information about preset configuration and signal support, see the [Presets Tutorial](manage_device_presets.md).

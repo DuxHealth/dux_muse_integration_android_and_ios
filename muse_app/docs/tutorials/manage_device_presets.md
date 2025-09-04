@@ -22,12 +22,12 @@ Muse device presets are predefined configurations that determine which signals c
 
 ### Device Model Compatibility
 
-Different Muse device models support different presets:
+Different Muse device models support different presets as defined in `PresetsConfig`:
 
-- **MU_03** (Muse 2 2018): Supports presets 20, 21, 22, 23, 50, 51, 52 (EEG + PPG combinations)
-- **MU_05** (Muse 2): Supports presets 20-63 (EEG + PPG combinations)
-- **MU_06** (Muse 2 2024): Supports presets 20, 21, 22, 23, 50, 51, 52, 53 (EEG + PPG combinations)
-- **MS_03** (Muse S): Supports presets 1021-1046 (EEG + fNIR combinations)
+- **MU_03** (Muse 2 2018): `["PRESET_20", "PRESET_21", "PRESET_22", "PRESET_23", "PRESET_50", "PRESET_51", "PRESET_52"]`
+- **MU_05** (Muse 2): `["PRESET_20", "PRESET_21", "PRESET_22", "PRESET_23", "PRESET_54", "PRESET_50", "PRESET_51", "PRESET_52", "PRESET_53", "PRESET_55", "PRESET_60", "PRESET_61", "PRESET_63"]`
+- **MU_06** (Muse 2 2024): `["PRESET_20", "PRESET_21", "PRESET_22", "PRESET_23", "PRESET_50", "PRESET_51", "PRESET_52", "PRESET_53"]`
+- **MS_03** (Muse S): `["PRESET_1021", "PRESET_1022", "PRESET_1025", "PRESET_1026", "PRESET_1027", "PRESET_1028", "PRESET_1029", "PRESET_102A", "PRESET_1031", "PRESET_1032", "PRESET_1033", "PRESET_1034", "PRESET_1035", "PRESET_1036", "PRESET_1041", "PRESET_1042", "PRESET_1043", "PRESET_1044", "PRESET_1045", "PRESET_1046", "PRESET_1023", "PRESET_1024"]`
 
 ## Architecture Overview
 
@@ -41,13 +41,16 @@ The preset management system spans multiple layers:
 │              (MuseController, DeviceSignalState)            │
 ├─────────────────────────────────────────────────────────────┤
 │                  Dart Service Layer                         │
-│              (MusePlatformChannel, PresetOption)            │
+│              (PresetManager, MusePlatformChannel)           │
+├─────────────────────────────────────────────────────────────┤
+│                  Dart Config Layer                          │
+│              (PresetsConfig - single source of truth)       │
 ├─────────────────────────────────────────────────────────────┤
 │                 Platform Bridge Layer                       │
 │              (FlutterBridge, MainActivity)                  │
 ├─────────────────────────────────────────────────────────────┤
 │                  Native Service Layer                       │
-│              (MuseService, PresetsConfig)                   │
+│              (MuseService - getCurrentPreset, setPreset)    │
 ├─────────────────────────────────────────────────────────────┤
 │                   Muse SDK Layer                            │
 │              (MusePreset enum, setPreset())                 │
@@ -60,36 +63,25 @@ The preset management system spans multiple layers:
 
 #### Android Implementation
 
-**File**: `android/app/src/main/kotlin/com/example/muse_app/config/PresetsConfig.kt`
-
-This is the central configuration file that maps preset names to their capabilities:
-
-```kotlin
-data class PresetInfo(
-    val preset: MusePreset,           // Native SDK enum
-    val name: String,                 // Preset identifier
-    val description: String,          // Human-readable description
-    val supportsEeg: Boolean,         // EEG signal support
-    val supportsPpg: Boolean,         // PPG signal support
-    val supportsOptics: Boolean,      // fNIR/optics signal support
-    val supportsThermistor: Boolean   // Thermistor support
-)
-```
-
-**Key Functions**:
-- `getPresetsForModel(model: String?)`: Returns available presets for a device model
-- `getPresetInfoByName(name: String?)`: Gets preset details by name
-- `getSamplingFrequency(presetName: String?)`: Extracts sampling rate from description
-
 **File**: `android/app/src/main/kotlin/com/example/muse_app/muse/MuseService.kt`
 
-The service layer that interfaces with the Muse SDK:
+The service layer that interfaces with the Muse SDK for preset operations:
 
 ```kotlin
-fun getSupportedPresets(deviceId: String?): List<Map<String, Any>>
-fun setPreset(deviceId: String?, presetName: String?): Boolean
+/**
+ * Get current preset for a device.
+ * Retrieves the currently active preset configuration from the device.
+ */
 fun getCurrentPreset(deviceId: String?): String?
+
+/**
+ * Set preset for a device.
+ * Applies a specific preset configuration to the device based on preset name.
+ */
+fun setPreset(deviceId: String?, presetName: String?): Boolean
 ```
+
+**Note**: Preset metadata (available presets, signal support, descriptions) is managed in Dart via `PresetsConfig`, not in native Android code.
 
 #### iOS Implementation
 
@@ -113,9 +105,9 @@ typedef NS_ENUM(NSInteger, IXNMusePreset) {
 Handles method channel calls from Dart:
 
 ```kotlin
-Constants.Methods.GET_SUPPORTED_PRESETS -> {
+Constants.Methods.GET_CURRENT_PRESET -> {
     val deviceId = call.argument<String>("deviceId")
-    callbacks.getSupportedPresets(deviceId, result)
+    callbacks.getCurrentPreset(deviceId, result)
 }
 Constants.Methods.SET_PRESET -> {
     val deviceId = call.argument<String>("deviceId")
@@ -129,9 +121,9 @@ Constants.Methods.SET_PRESET -> {
 Implements the callback methods:
 
 ```kotlin
-override fun getSupportedPresets(deviceId: String?, result: MethodChannel.Result) {
-    val supportedPresets = museService.getSupportedPresets(deviceId)
-    result.success(supportedPresets)
+override fun getCurrentPreset(deviceId: String?, result: MethodChannel.Result) {
+    val currentPreset = museService.getCurrentPreset(deviceId)
+    result.success(currentPreset)
 }
 
 override fun setPreset(deviceId: String?, presetName: String?, result: MethodChannel.Result) {
@@ -142,18 +134,48 @@ override fun setPreset(deviceId: String?, presetName: String?, result: MethodCha
 
 ### 3. Dart Service Layer
 
-**File**: `lib/services/muse_platform_channel.dart`
+**File**: `lib/services/preset_manager.dart`
 
-Provides the Dart interface to native preset management:
+The primary service for managing Muse device presets, delegating to PresetsConfig for metadata and MusePlatformChannel for native operations:
 
 ```dart
-/// Get supported presets for a device based on its model
-Future<List<PresetOption>> getSupportedPresets(String deviceId) async {
-  final List<dynamic> result = await _methodChannel.invokeMethod(
-    'getSupportedPresets', 
-    {'deviceId': deviceId}
-  );
-  return result.map((item) => PresetOption.fromMap(item)).toList();
+class PresetManager {
+  final MusePlatformChannel _channel;
+
+  /// Get supported presets for a specific device model.
+  /// Uses the Dart config to return preset information without native calls.
+  List<PresetOption> getSupportedPresets(String deviceId, String model) {
+    return PresetsConfig.getPresetsForModel(model);
+  }
+
+  /// Get current preset for a specific device.
+  /// Calls the native platform to get the currently configured preset.
+  Future<String?> getCurrentPreset(String deviceId) async {
+    return await _channel.getCurrentPreset(deviceId);
+  }
+
+  /// Set preset for a specific device.
+  /// Calls the native platform to set the device preset.
+  Future<bool> setPreset(String deviceId, String presetName) async {
+    return await _channel.setPreset(deviceId, presetName);
+  }
+
+  /// Get preset information by name.
+  PresetOption? getPresetInfo(String presetName) {
+    return PresetsConfig.getPresetInfo(presetName);
+  }
+}
+```
+
+**File**: `lib/services/muse_platform_channel.dart`
+
+Provides the low-level Dart interface to native preset operations:
+
+```dart
+/// Get current preset for a device.
+Future<String?> getCurrentPreset(String deviceId) async {
+  final dynamic result = await _methodChannel.invokeMethod('getCurrentPreset', {'deviceId': deviceId});
+  return result is String ? result : null;
 }
 
 /// Set preset for a device
@@ -163,6 +185,40 @@ Future<bool> setPreset(String deviceId, String presetName) async {
     'presetName': presetName,
   });
   return result;
+}
+```
+
+### 4. Dart Config Layer
+
+**File**: `lib/config/presets_config.dart`
+
+The single source of truth for preset configurations and device model compatibility:
+
+```dart
+class PresetsConfig {
+  /// Gets all available presets for a specific device model.
+  static List<PresetOption> getPresetsForModel(String? model) {
+    if (model == null) return [];
+    
+    final presetNames = _modelPresetNames[model.toUpperCase()] ?? _getDefaultPresetNames();
+    return presetNames.map((presetName) => _allPresetsMap[presetName]!).whereType<PresetOption>().toList();
+  }
+
+  /// Gets preset information by preset name.
+  static PresetOption? getPresetInfo(String? name) {
+    if (name == null) return null;
+    return _allPresetsMap[name];
+  }
+
+  /// Extracts sampling frequency from preset description.
+  static double? getSamplingFrequency(String? presetName) {
+    if (presetName == null) return null;
+    
+    final presetInfo = getPresetInfo(presetName);
+    if (presetInfo == null) return null;
+    
+    return _extractFrequencyFromDescription(presetInfo.description);
+  }
 }
 ```
 
@@ -192,13 +248,24 @@ class PresetOption {
 }
 ```
 
-### 4. Dart Controller Layer
+### 5. Dart Controller Layer
 
 **File**: `lib/controllers/muse_controller.dart`
 
-High-level preset management with state tracking:
+High-level preset management with state tracking, delegating to PresetManager:
 
 ```dart
+/// Get supported presets for a specific device.
+Future<List<PresetOption>> getSupportedPresets(String deviceId) async {
+  try {
+    final device = _devices.firstWhere((d) => d.id == deviceId, orElse: () => throw StateError('Device not found'));
+    return _presetManager.getSupportedPresets(deviceId, device.model ?? 'UNKNOWN');
+  } catch (e) {
+    _log.error('Failed to fetch supported presets for device $deviceId: $e');
+    return [];
+  }
+}
+
 /// Set preset for a specific device
 Future<bool> setPreset(String deviceId, String presetName) async {
   final state = _deviceSignals[deviceId];
@@ -209,15 +276,13 @@ Future<bool> setPreset(String deviceId, String presetName) async {
     state.isApplyingPreset = true;
     _signalsController.add(Map.from(_deviceSignals));
     
-    final success = await _channel.setPreset(deviceId, presetName);
+    final success = await _presetManager.setPreset(deviceId, presetName);
     
     if (success) {
       // Update device signal state
       state.currentPreset = presetName;
-      final preset = state.availablePresets.firstWhere(
-        (p) => p.name == presetName,
-        orElse: () => PresetOption.fromMap({}),
-      );
+      // Update signal support based on new preset
+      final preset = _presetManager.getPresetInfo(presetName) ?? PresetOption.fromMap({});
       state.updateSignalSupport(preset);
       
       // Automatically stop unsupported signals
@@ -228,6 +293,32 @@ Future<bool> setPreset(String deviceId, String presetName) async {
   } finally {
     state.isApplyingPreset = false;
     _signalsController.add(Map.from(_deviceSignals));
+  }
+}
+
+/// Fetch and update preset information for a device.
+Future<void> fetchPresetInfo(String deviceId) async {
+  final state = _deviceSignals[deviceId];
+  if (state == null) return;
+  
+  try {
+    // Fetch available presets and current preset in parallel
+    final device = _devices.firstWhere((d) => d.id == deviceId, orElse: () => throw StateError('Device not found'));
+    final results = await Future.wait([
+      Future.value(_presetManager.getSupportedPresets(deviceId, device.model ?? 'UNKNOWN')),
+      _presetManager.getCurrentPreset(deviceId),
+    ]);
+    
+    state.availablePresets = results[0] as List<PresetOption>;
+    state.currentPreset = results[1] as String?;
+    state.updateSignalSupport(state.availablePresets.firstWhere(
+      (preset) => preset.name == state.currentPreset,
+      orElse: () => PresetOption.fromMap({}),
+    ));
+    
+    _signalsController.add(Map.from(_deviceSignals));
+  } catch (e) {
+    _log.error('Failed to fetch preset info for device $deviceId: $e');
   }
 }
 ```
@@ -315,7 +406,7 @@ Different presets provide different data characteristics:
 ### Getting Available Presets
 
 ```dart
-// Get all presets supported by a device
+// Get all presets supported by a device (based on device model via PresetsConfig)
 final presets = await museController.getSupportedPresets(deviceId);
 for (final preset in presets) {
   print('${preset.name}: ${preset.description}');
@@ -446,10 +537,12 @@ Enable logging to troubleshoot preset issues:
 final currentPreset = await museController.getCurrentPreset(deviceId);
 print('Current preset: $currentPreset');
 
-// Check available presets
+// Check available presets (sourced from PresetsConfig based on device model)
 final presets = await museController.getSupportedPresets(deviceId);
 print('Available presets: ${presets.map((p) => p.name).toList()}');
 ```
+
+**Note**: Supported preset list is sourced from Dart `PresetsConfig`. If you modify `lib/config/presets_config.dart`, rebuild/restart the app to apply updates.
 
 ## Conclusion
 
