@@ -147,8 +147,7 @@ android/app/src/main/kotlin/com/example/muse_app/
 │       └── EventPayloadMapper.kt     # Event payload mapping
 ├── config/                           # Configuration and constants
 │   ├── Constants.kt                  # Application constants
-│   ├── HsiPrecision.kt               # HSI precision configuration
-│   └── (PresetsConfig.kt removed)    # Preset config moved to Dart layer
+│   └── HsiPrecision.kt               # HSI precision configuration
 ├── muse/                             # Muse SDK integration
 │   ├── MuseService.kt                # Core Muse service implementation
 │   ├── DeviceInfoMapper.kt           # Device information mapping
@@ -591,7 +590,8 @@ androidTest/
 ### Version Compatibility
 - **Muse SDK**: Compatible with Muse SDK 8.0.0+
 - **Android API**: Minimum API level 21 (Android 5.0)
-- **Flutter**: Compatible with Flutter 3.0.0+
+- **Flutter**: Compatible with Flutter 3.35.0+
+- **Kotlin**: Compatible with Kotlin 1.8.0+
 
 ### Breaking Changes
 - **API Changes**: Documented in release notes
@@ -601,4 +601,4 @@ androidTest/
 ---
 
 **Last Updated**: Android Native Layer Documentation v1.0.0  
-**Compatible With**: Muse SDK 8.0.0+, Flutter 3.0.0+, Android API 21+
+**Compatible With**: Muse SDK 8.0.0+, Flutter 3.35.0+, Android API 21+

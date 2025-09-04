@@ -36,7 +36,9 @@ lib/
 │   ├── connection_retry_manager.dart  # Auto-reconnect and retry logic
 │   ├── connection_state_manager.dart  # Connection state management
 │   ├── connection_error_handler.dart  # Error handling and recovery
-
+│   └── preset_manager.dart            # Device preset management service
+├── config/                            # ⚙️ Configuration and presets
+│   └── presets_config.dart            # Device preset configurations
 └── README.md                          # 📚 This documentation file
 ```
 
@@ -79,6 +81,7 @@ The service layer provides specialized functionality and handles external integr
 - **ConnectionStateManager**: Connection state tracking and management
 - **ConnectionErrorHandler**: Error handling and recovery strategies
 - **LoggingService**: Centralized logging with structured output
+- **PresetManager**: Device preset configuration and management
 
 
 ### 4. Model Layer (`models/`)
@@ -555,15 +558,15 @@ void dispose() {
 7. **Start signals**: `await controller.startEeg(deviceId);`
 
 ### Dependencies
-- **Flutter**: 3.0.0+
-- **Dart**: 3.0.0+
+- **Flutter**: 3.35.0+
+- **Dart**: 3.9.0+
 - **Platform Channels**: Built-in Flutter platform channel support
 - **Native SDK**: Muse SDK 8.0.0+ (handled by native layer)
 
 ---
 
 **Last Updated**: Dart Application Layer Documentation v1.0.0  
-**Compatible With**: Flutter 3.0.0+, Dart 3.0.0+, Muse SDK 8.0.0+
+**Compatible With**: Flutter 3.35.0+, Dart 3.9.0+, Muse SDK 8.0.0+
 
 ## Architecture Overview
 

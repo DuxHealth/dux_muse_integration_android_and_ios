@@ -186,7 +186,8 @@ muse_app/
 
 ### Prerequisites
 
-- **Flutter SDK** (3.0.0 or higher)
+- **Flutter SDK** (3.35.0 or higher)
+- **Dart SDK** (3.9.0 or higher)
 - **Android Studio** (for Android development)
 - **Xcode** (for iOS development, macOS only)
 - **Muse EEG Device** (Muse 2, Muse 2 Gen 3, or MuseS 2025)
@@ -299,7 +300,7 @@ The project includes comprehensive testing at multiple levels:
 
 ### Test Coverage
 
-- **Unit Tests**: 36 tests covering models and services
+- **Unit Tests**: 188+ tests covering models, services, and controllers
 - **Integration Tests**: End-to-end device communication flows
 - **Widget Tests**: UI component testing
 - **Platform Tests**: Native layer validation
@@ -322,8 +323,8 @@ flutter test test/services/   # Service tests
 
 ### Project Requirements
 
-- **Flutter**: 3.0.0+
-- **Dart**: 3.0.0+
+- **Flutter**: 3.35.0+
+- **Dart**: 3.9.0+
 - **Android**: API level 21+ (Android 5.0)
 - **iOS**: 12.0+
 - **Muse SDK**: 8.0.0+
@@ -388,9 +389,9 @@ This project utilizes the following open source software components:
 - **Dart SDK**: BSD-3-Clause
 - **Flutter SDK**: BSD-3-Clause
 - **cupertino_icons (1.0.8)**: MIT
-- **logging (1.3.0)**: BSD-3-Clause
-- **logger (2.6.1)**: MIT
-- **shared_preferences (2.5.3)**: BSD-3-Clause
+- **logging (1.2.0)**: BSD-3-Clause
+- **logger (2.0.2)**: MIT
+- **shared_preferences (2.2.2)**: BSD-3-Clause
 - **async (2.13.0)**: BSD-3-Clause
 - **boolean_selector (2.1.2)**: BSD-3-Clause
 - **characters (1.4.0)**: BSD-3-Clause
