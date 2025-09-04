@@ -8,7 +8,9 @@ import 'package:muse_app/controllers/muse_controller.dart';
 import 'package:muse_app/services/muse_platform_channel.dart';
 import 'package:muse_app/services/logging_service.dart';
 import 'package:muse_app/services/connection_state_manager.dart';
+import 'package:muse_app/services/connection_error_handler.dart';
 import 'package:muse_app/models/connection_state.dart';
+import 'package:muse_app/models/muse_error_event.dart';
 
 void main() {
   group('MuseController ConnectionStateManager Integration', () {
@@ -276,6 +278,129 @@ void main() {
       // Act & Assert - These should not throw exceptions
       expect(() => controller.retryManagerForTesting.resetScanRetryCount(), returnsNormally);
       expect(() => controller.retryManagerForTesting.scheduleScanRetry(() async {}), returnsNormally);
+    });
+  });
+
+  group('MuseController ErrorHandler Integration', () {
+    late MuseController controller;
+    late MusePlatformChannel mockChannel;
+    late LoggingService mockLog;
+
+    setUp(() {
+      mockChannel = MusePlatformChannel();
+      mockLog = LoggingService();
+      controller = MuseController(
+        channel: mockChannel,
+        log: mockLog,
+      );
+    });
+
+    tearDown(() {
+      controller.dispose();
+    });
+
+    test('should delegate device error stats to ConnectionErrorHandler', () {
+      // Arrange
+      const deviceId = '00:11:22:33:44:55';
+
+      // Act
+      final stats = controller.getDeviceErrorStats(deviceId);
+
+      // Assert
+      expect(stats, isA<Map<String, dynamic>>());
+      expect(stats['deviceId'], deviceId);
+      expect(stats['totalErrors'], 0);
+      expect(stats['categories'], isA<Map<String, int>>());
+      expect(stats['severities'], isA<Map<String, int>>());
+    });
+
+    test('should delegate all error stats to ConnectionErrorHandler', () {
+      // Act
+      final allStats = controller.getAllErrorStats();
+
+      // Assert
+      expect(allStats, isA<Map<String, dynamic>>());
+      expect(allStats['totalDevicesWithErrors'], 0);
+      expect(allStats['devices'], isA<Map<String, dynamic>>());
+    });
+
+    test('should delegate general error handling to ConnectionErrorHandler', () {
+      // Arrange
+      const errorMessage = 'Test connection error';
+
+      // Act
+      final processedError = controller.errorHandlerForTesting.handleError(
+        errorMessage: errorMessage,
+        isRecoverable: true,
+      );
+
+      // Assert
+      expect(processedError, isA<ProcessedError>());
+      expect(processedError.originalMessage, errorMessage);
+      expect(processedError.isRecoverable, true);
+      expect(processedError.userFriendlyMessage, isNotEmpty);
+      expect(processedError.recoverySuggestions, isA<List<String>>());
+    });
+
+    test('should delegate typed error handling to ConnectionErrorHandler', () {
+      // Arrange
+      const deviceId = '00:11:22:33:44:55';
+      final errorEvent = MuseErrorEvent(
+        deviceId: deviceId,
+        code: 'CONNECT_FAILURE',
+        message: 'Connection failed',
+        operation: 'connect',
+        timestamp: DateTime.now().millisecondsSinceEpoch,
+      );
+
+      // Act
+      final processedError = controller.errorHandlerForTesting.handleTypedError(errorEvent);
+
+      // Assert
+      expect(processedError, isA<ProcessedError>());
+      expect(processedError.deviceId, deviceId);
+      expect(processedError.originalMessage, 'Connection failed');
+      expect(processedError.category, ConnectionErrorCategory.network);
+      expect(processedError.severity, ErrorSeverity.high);
+    });
+
+    test('should delegate operation error handling to ConnectionErrorHandler', () {
+      // Arrange
+      const deviceId = '00:11:22:33:44:55';
+      final eventData = {
+        'error': 'Device not found',
+        'code': 'DEVICE_NOT_FOUND',
+        'details': 'Device is not in range',
+        'deviceId': deviceId,
+      };
+
+      // Act
+      final processedError = controller.errorHandlerForTesting.handleOperationError(eventData);
+
+      // Assert
+      expect(processedError, isA<ProcessedError>());
+      expect(processedError.deviceId, deviceId);
+      expect(processedError.originalMessage, 'Device not found');
+      expect(processedError.category, ConnectionErrorCategory.device);
+      expect(processedError.severity, ErrorSeverity.high);
+      expect(processedError.userFriendlyMessage, contains('Device not found'));
+      expect(processedError.recoverySuggestions, isNotEmpty);
+    });
+
+    test('should provide user-friendly error messages with recovery suggestions', () {
+      // Arrange
+      const errorMessage = 'Connection timeout occurred';
+
+      // Act
+      final processedError = controller.errorHandlerForTesting.handleError(
+        errorMessage: errorMessage,
+        isRecoverable: true,
+      );
+
+      // Assert
+      expect(processedError.completeMessage, contains('Connection timeout'));
+      expect(processedError.completeMessage, contains('Suggestions:'));
+      expect(processedError.formattedRecoverySuggestions, isNotEmpty);
     });
   });
 }

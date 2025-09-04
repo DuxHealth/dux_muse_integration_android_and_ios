@@ -21,6 +21,7 @@ import '../models/preset_option.dart';
 import '../services/logging_service.dart';
 import '../services/connection_retry_manager.dart';
 import '../services/connection_state_manager.dart';
+import '../services/connection_error_handler.dart';
 import '../models/muse_device.dart';
 import '../models/muse_error_event.dart';
 import '../models/device_signal_state.dart';
@@ -103,11 +104,17 @@ class MuseController {
   // Connection state management
   final ConnectionStateManager _stateManager = ConnectionStateManager();
   
+  // Error handling
+  final ConnectionErrorHandler _errorHandler = ConnectionErrorHandler();
+  
   /// Getter for testing access to state manager
   ConnectionStateManager get stateManagerForTesting => _stateManager;
   
   /// Getter for testing access to retry manager
   ConnectionRetryManager get retryManagerForTesting => _retryManager;
+  
+  /// Getter for testing access to error handler
+  ConnectionErrorHandler get errorHandlerForTesting => _errorHandler;
 
   // Per-device signal state
   final Map<String, DeviceSignalState> _deviceSignals = {};
@@ -840,6 +847,22 @@ class MuseController {
     return _retryManager.getAllRetrySummary();
   }
 
+  /// Get error statistics for a specific device.
+  /// 
+  /// [deviceId] The unique identifier of the device.
+  /// 
+  /// Returns a map with error statistics for the device.
+  Map<String, dynamic> getDeviceErrorStats(String deviceId) {
+    return _errorHandler.getDeviceErrorStats(deviceId);
+  }
+
+  /// Get all error statistics.
+  /// 
+  /// Returns a map with error statistics for all devices.
+  Map<String, dynamic> getAllErrorStats() {
+    return _errorHandler.getAllErrorSummary();
+  }
+
   // === Private Preset Helper Methods ===
   /// Automatically stop signals that are no longer supported by the current preset.
   /// 
@@ -1180,32 +1203,11 @@ class MuseController {
                     entry.value,
                   )),
             );
-      final error = data['error'] as String? ?? 'Unknown error';
-      final details = data['details'] as String?;
       
-      String userMessage = error == 'Unknown error'
-          ? 'Error occurred while connecting to the device'
-          : error;
+      // Delegate error handling to ConnectionErrorHandler
+      final processedError = _errorHandler.handleOperationError(data);
       
-      // Provide friendlier message for common codes
-      final code = (data['code'] as String?)?.toUpperCase();
-      if (code == 'CONNECT_FAILURE' || code == 'DEVICE_NOT_FOUND') {
-        userMessage = 'Device not found. Please make sure your device is on and in pairing mode';
-      }
-      if (details != null) {
-        userMessage += '\n\nDetails: $details';
-      }
-      
-      // Add recovery suggestions based on error type
-      if (error.toLowerCase().contains('scan')) {
-        userMessage += '\n\nSuggestion: Try stopping and restarting the scan.';
-      } else if (error.toLowerCase().contains('connection')) {
-        userMessage += '\n\nSuggestion: Check if the device is still nearby and try reconnecting.';
-      } else if (error.toLowerCase().contains('permission')) {
-        userMessage += '\n\nSuggestion: Grant the required permissions in device settings.';
-      }
-      
-      _handleError(userMessage, isRecoverable: true);
+      _handleError(processedError.completeMessage, isRecoverable: processedError.isRecoverable);
     } catch (e) {
       _handleError('Error processing operation error: $e');
     }
@@ -1263,25 +1265,34 @@ class MuseController {
   }
 
   void _handleError(String errorMessage, {bool isRecoverable = true}) {
-    _lastError = errorMessage;
-    _updateStatus(errorMessage);
+    // Delegate error handling to ConnectionErrorHandler
+    final processedError = _errorHandler.handleError(
+      errorMessage: errorMessage,
+      isRecoverable: isRecoverable,
+    );
+    
+    _lastError = processedError.completeMessage;
+    _updateStatus(processedError.userFriendlyMessage);
     
     // Emit error
     _errorMessageController.add(_lastError);
     
     // Auto-recovery for scan errors
-    if (isRecoverable && _isScanning) {
+    if (processedError.isRecoverable && _isScanning) {
       _retryManager.scheduleScanRetry(() => _channel.startDeviceScan());
     }
     
     // Log error for debugging
-    _log.error('Muse Controller Error: $errorMessage');
+    _log.error('Muse Controller Error: ${processedError.originalMessage}');
   }
 
   void _handleTypedError(MuseErrorEvent errorEvent) {
     final deviceId = errorEvent.deviceId;
     if (deviceId == null) return;
 
+    // Delegate error handling to ConnectionErrorHandler
+    _errorHandler.handleTypedError(errorEvent);
+    
     // Log the error
     _log.error('Typed Error: ${errorEvent.code} - ${errorEvent.message} for device $deviceId');
     
