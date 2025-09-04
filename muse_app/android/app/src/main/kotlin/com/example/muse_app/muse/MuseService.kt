@@ -281,7 +281,7 @@ class MuseService(
         val listener = DataListenerFactory.create(deviceId, type, { id, t, payload ->
             val event = AppEvent.DataPacket(deviceId = id, type = t.name, payload = payload)
             if (emitter is EventEmitterEx) (emitter as EventEmitterEx).emitEvent(event) else emitter.emit(Constants.EventTypes.DATA_PACKET, mapOf(
-                "deviceId" to id, "type" to t.name, "payload" to payload, "timestamp" to System.currentTimeMillis()
+                "deviceId" to id, "type" to t.name, "payload" to payload, "app_timestamp" to System.currentTimeMillis()
             ))
         }, { deviceId -> 
             // Connection state checker - use existing connection state tracking
@@ -575,7 +575,7 @@ class MuseService(
                     val listener = DataListenerFactory.create(id, type, { devId, t, payload ->
                         val event = AppEvent.DataPacket(deviceId = devId, type = t.name, payload = payload)
                         if (emitter is EventEmitterEx) (emitter as EventEmitterEx).emitEvent(event) else emitter.emit(Constants.EventTypes.DATA_PACKET, mapOf(
-                            "deviceId" to devId, "type" to t.name, "payload" to payload, "timestamp" to System.currentTimeMillis()
+                            "deviceId" to devId, "type" to t.name, "payload" to payload, "app_timestamp" to System.currentTimeMillis()
                         ))
                     }, { deviceId -> 
                         // Connection state checker
