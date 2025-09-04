@@ -58,7 +58,6 @@ object Constants {
         const val GET_DEVICE_INFO = "getDeviceInfo"
         const val GET_ALL_DEVICE_INFO = "getAllDeviceInfo"
         // Preset management
-        const val GET_SUPPORTED_PRESETS = "getSupportedPresets"
         const val GET_CURRENT_PRESET = "getCurrentPreset"
         const val SET_PRESET = "setPreset"
     }

@@ -98,8 +98,6 @@ class FlutterBridge(
         /** Gets device information for all devices */
         fun getAllDeviceInfo(result: MethodChannel.Result)
         // Preset management
-        /** Gets supported presets for a device */
-        fun getSupportedPresets(deviceId: String?, result: MethodChannel.Result)
         /** Gets current preset for a device */
         fun getCurrentPreset(deviceId: String?, result: MethodChannel.Result)
         /** Sets preset for a device */
@@ -276,11 +274,6 @@ class FlutterBridge(
                         Constants.Methods.GET_ALL_DEVICE_INFO -> {
                             MuseLogger.d("Calling getAllDeviceInfo", TAG)
                             callbacks.getAllDeviceInfo(result)
-                        }
-                        Constants.Methods.GET_SUPPORTED_PRESETS -> {
-                            val deviceId = call.argument<String>("deviceId")
-                            MuseLogger.d("Calling getSupportedPresets with ID: $deviceId", TAG)
-                            callbacks.getSupportedPresets(deviceId, result)
                         }
                         Constants.Methods.GET_CURRENT_PRESET -> {
                             val deviceId = call.argument<String>("deviceId")

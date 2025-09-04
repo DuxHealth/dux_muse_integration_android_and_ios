@@ -2,7 +2,6 @@ package com.example.muse_app.muse
 
 import com.choosemuse.libmuse.Muse
 import com.example.muse_app.config.Constants
-import com.example.muse_app.config.PresetsConfig
 
 /**
  * Object responsible for mapping Muse device instances to device information maps.
@@ -89,14 +88,7 @@ object DeviceInfoMapper {
             if (config != null) {
                 config.getSerialNumber()?.let { configInfo["serialNumber"] = it }
                 config.getAfeGain()?.let { configInfo["gain"] = it.toDouble() }
-                
-                // Extract sampling frequency from current preset
-                val currentPreset = config.preset?.name
-                if (currentPreset != null) {
-                    val samplingFreq = PresetsConfig.getSamplingFrequency(currentPreset)
-                    samplingFreq?.let { configInfo["samplingFrequencyHz"] = it }
-                }
-                
+
                 // Try to get battery percent from configuration first, fallback to snapshot
                 val configBattery = config.getBatteryPercentRemaining()
                 if (configBattery != null) {
