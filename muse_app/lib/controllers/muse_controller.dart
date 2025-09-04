@@ -1181,6 +1181,8 @@ class MuseController {
       if (connectionState == 'CONNECTED') {
         _ensureDeviceSignalState(deviceId);
         _ensureDeviceSubscriptions(deviceId);
+        // Fetch device info to get accurate battery level
+        _fetchDeviceInfo(deviceId);
       } else if (connectionState == 'DISCONNECTED') {
         _teardownDeviceSubscriptions(_deviceSignals[deviceId]);
         _deviceSignals.remove(deviceId);
@@ -1447,6 +1449,27 @@ class MuseController {
         state.dataTxEnabled = false;
         _signalsController.add(Map.from(_deviceSignals));
       }
+    }
+  }
+
+  /// Fetches device info to get accurate battery level and other details.
+  void _fetchDeviceInfo(String deviceId) async {
+    try {
+      final deviceInfo = await _channel.getDeviceInfo(deviceId);
+      if (deviceInfo != null && deviceInfo.batteryPercent != null) {
+        final deviceIndex = _devices.indexWhere((d) => d.id == deviceId);
+        if (deviceIndex != -1) {
+          _devices[deviceIndex] = _devices[deviceIndex].copyWith(
+            batteryLevel: deviceInfo.batteryPercent!.toInt(),
+          );
+          
+          // Emit updated devices
+          _devicesController.add(_devices);
+          _log.info('Updated device $deviceId battery level from device info: ${deviceInfo.batteryPercent}%');
+        }
+      }
+    } catch (e) {
+      _log.error('Failed to fetch device info for $deviceId: $e');
     }
   }
 }
