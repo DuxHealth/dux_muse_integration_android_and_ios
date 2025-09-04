@@ -41,7 +41,7 @@ object EventPayloadMapper {
             "deviceId" to event.deviceId,
             "type" to event.type,
             "payload" to event.payload,
-            "timestamp" to event.timestamp
+            "app_timestamp" to event.timestamp
         )
     }
 }

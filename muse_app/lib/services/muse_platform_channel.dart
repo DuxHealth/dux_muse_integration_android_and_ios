@@ -668,43 +668,43 @@ class MusePlatformChannel {
   }
 
   /// Emits raw data packet maps for EEG packets. Shape:
-  /// { deviceId, type: 'EEG', payload: { timestamp, channels: {...} }, timestamp }
+  /// { deviceId, type: 'EEG', payload: { timestamp, channels: {...} }, app_timestamp }
   Stream<Map<String, dynamic>> get eegStream => _signalEventsOf('EEG');
 
   /// Emits raw data packet maps for PPG packets. Shape:
-  /// { deviceId, type: 'PPG', payload: { timestamp, channels: {...} }, timestamp }
+  /// { deviceId, type: 'PPG', payload: { timestamp, channels: {...} }, app_timestamp }
   Stream<Map<String, dynamic>> get ppgStream => _signalEventsOf('PPG');
 
   /// Emits raw data packet maps for FNIR/Optics packets. Shape:
-  /// { deviceId, type: 'OPTICS', payload: { timestamp, channels: {...} }, timestamp }
+  /// { deviceId, type: 'OPTICS', payload: { timestamp, channels: {...} }, app_timestamp }
   Stream<Map<String, dynamic>> get fnirStream => _signalEventsOf('OPTICS');
 
   /// Emits raw data packet maps for QUANTIZATION packets. Shape:
-  /// { deviceId, type: 'QUANTIZATION', payload: { timestamp, channels: { EEG1: number, EEG2: number, EEG3: number, EEG4: number } }, timestamp }
+  /// { deviceId, type: 'QUANTIZATION', payload: { timestamp, channels: { EEG1: number, EEG2: number, EEG3: number, EEG4: number } }, app_timestamp }
   /// Values range 1-16 (higher indicates worse quantization)
   Stream<Map<String, dynamic>> get quantizationStream => _signalEventsOf('QUANTIZATION');
 
   // --- Quality measurement streams ---
   /// Emits EEG quality data packets. Shape:
-  /// { deviceId, type: 'IS_GOOD', payload: { timestamp, channels: { EEG1: bool, EEG2: bool, EEG3: bool, EEG4: bool } }, timestamp }
+  /// { deviceId, type: 'IS_GOOD', payload: { timestamp, channels: { EEG1: bool, EEG2: bool, EEG3: bool, EEG4: bool } }, app_timestamp }
   /// Boolean values indicate good electrode contact (>0.5 threshold)
   Stream<Map<String, dynamic>> get eegQualityStream => _signalEventsOf('IS_GOOD');
   
   /// Emits PPG quality data packets (boolean flags from IS_PPG_GOOD). Shape:
-  /// { deviceId, type: 'IS_PPG_GOOD', payload: { timestamp, channels: { AMBIENT: bool, IR: bool, RED: bool } }, timestamp }
+  /// { deviceId, type: 'IS_PPG_GOOD', payload: { timestamp, channels: { AMBIENT: bool, IR: bool, RED: bool } }, app_timestamp }
   Stream<Map<String, dynamic>> get ppgQualityStream => _signalEventsOf('IS_PPG_GOOD');
   
   /// Emits heart rate quality data packets (boolean flag from IS_HEART_GOOD). Shape:
-  /// { deviceId, type: 'IS_HEART_GOOD', payload: { timestamp, channels: { HEART: bool } }, timestamp }
+  /// { deviceId, type: 'IS_HEART_GOOD', payload: { timestamp, channels: { HEART: bool } }, app_timestamp }
   Stream<Map<String, dynamic>> get heartQualityStream => _signalEventsOf('IS_HEART_GOOD');
   
   /// Emits artifacts detection data packets. Shape:
-  /// { deviceId, type: 'ARTIFACTS', payload: { timestamp, headbandOn: bool, blink: bool, jawClench: bool }, timestamp }
+  /// { deviceId, type: 'ARTIFACTS', payload: { timestamp, headbandOn: bool, blink: bool, jawClench: bool }, app_timestamp }
   /// Boolean values indicate detection of various artifacts
   Stream<Map<String, dynamic>> get artifactsStream => _signalEventsOf('ARTIFACTS');
   
   /// Emits battery data packets. Shape:
-  /// { deviceId, type: 'BATTERY', payload: { timestamp, battery_level: double }, timestamp }
+  /// { deviceId, type: 'BATTERY', payload: { timestamp, battery_level: double }, app_timestamp }
   /// Battery level represents charge percentage remaining (0-100)
   Stream<Map<String, dynamic>> get batteryStream => _signalEventsOf('BATTERY');
   
@@ -731,7 +731,7 @@ class MusePlatformChannel {
   }
 
   /// Emits QUANTIZATION data packets for a specific device. Shape:
-  /// { deviceId, type: 'QUANTIZATION', payload: { timestamp, channels: { EEG1: number, EEG2: number, EEG3: number, EEG4: number } }, timestamp }
+  /// { deviceId, type: 'QUANTIZATION', payload: { timestamp, channels: { EEG1: number, EEG2: number, EEG3: number, EEG4: number } }, app_timestamp }
   /// Values range 1-16 (higher indicates worse quantization)
   Stream<Map<String, dynamic>> quantizationStreamFor(String deviceId) {
     return _dataPacketEvents.where((data) =>
@@ -740,35 +740,35 @@ class MusePlatformChannel {
 
   // Per-device filtered quality streams
   /// Emits EEG quality data packets for a specific device. Shape:
-  /// { deviceId, type: 'IS_GOOD', payload: { timestamp, channels: { EEG1: bool, EEG2: bool, EEG3: bool, EEG4: bool } }, timestamp }
+  /// { deviceId, type: 'IS_GOOD', payload: { timestamp, channels: { EEG1: bool, EEG2: bool, EEG3: bool, EEG4: bool } }, app_timestamp }
   Stream<Map<String, dynamic>> eegQualityStreamFor(String deviceId) {
     return _dataPacketEvents.where((data) =>
       data['deviceId'] == deviceId && data['type'] == 'IS_GOOD');
   }
 
   /// Emits PPG quality data packets for a specific device. Shape:
-  /// { deviceId, type: 'IS_PPG_GOOD', payload: { timestamp, channels: { AMBIENT: bool, IR: bool, RED: bool } }, timestamp }
+  /// { deviceId, type: 'IS_PPG_GOOD', payload: { timestamp, channels: { AMBIENT: bool, IR: bool, RED: bool } }, app_timestamp }
   Stream<Map<String, dynamic>> ppgQualityStreamFor(String deviceId) {
     return _dataPacketEvents.where((data) =>
       data['deviceId'] == deviceId && data['type'] == 'IS_PPG_GOOD');
   }
 
   /// Emits heart rate quality data packets for a specific device. Shape:
-  /// { deviceId, type: 'IS_HEART_GOOD', payload: { timestamp, channels: { HEART: bool } }, timestamp }
+  /// { deviceId, type: 'IS_HEART_GOOD', payload: { timestamp, channels: { HEART: bool } }, app_timestamp }
   Stream<Map<String, dynamic>> heartQualityStreamFor(String deviceId) {
     return _dataPacketEvents.where((data) =>
       data['deviceId'] == deviceId && data['type'] == 'IS_HEART_GOOD');
   }
 
   /// Emits artifacts detection data packets for a specific device. Shape:
-  /// { deviceId, type: 'ARTIFACTS', payload: { timestamp, headbandOn: bool, blink: bool, jawClench: bool }, timestamp }
+  /// { deviceId, type: 'ARTIFACTS', payload: { timestamp, headbandOn: bool, blink: bool, jawClench: bool }, app_timestamp }
   Stream<Map<String, dynamic>> artifactsStreamFor(String deviceId) {
     return _dataPacketEvents.where((data) =>
       data['deviceId'] == deviceId && data['type'] == 'ARTIFACTS');
   }
 
   /// Emits battery data packets for a specific device. Shape:
-  /// { deviceId, type: 'BATTERY', payload: { timestamp, battery_level: double }, timestamp }
+  /// { deviceId, type: 'BATTERY', payload: { timestamp, battery_level: double }, app_timestamp }
   /// Battery level represents charge percentage remaining (0-100)
   Stream<Map<String, dynamic>> batteryStreamFor(String deviceId) {
     return _dataPacketEvents.where((data) =>
@@ -783,14 +783,14 @@ class MusePlatformChannel {
 
   // --- New EEG-Derived Data Streams ---
   /// Emits HSI precision data packets for a specific device. Shape:
-  /// { deviceId, type: 'HSI_PRECISION', payload: { timestamp, channels: { EEG1: 'good'|'mediocre'|'poor'|'unknown', ... } }, timestamp }
+  /// { deviceId, type: 'HSI_PRECISION', payload: { timestamp, channels: { EEG1: 'good'|'mediocre'|'poor'|'unknown', ... } }, app_timestamp }
   Stream<Map<String, dynamic>> hsiPrecisionStreamFor(String deviceId) {
     return _dataPacketEvents.where((data) =>
       data['deviceId'] == deviceId && data['type'] == 'HSI_PRECISION');
   }
 
   /// Emits band powers data packets for a specific device. Shape:
-  /// { deviceId, type: 'ALPHA_ABSOLUTE'|'ALPHA_RELATIVE'|'ALPHA_SCORE'|..., payload: { timestamp, channels: { EEG1: double, ... } }, timestamp }
+  /// { deviceId, type: 'ALPHA_ABSOLUTE'|'ALPHA_RELATIVE'|'ALPHA_SCORE'|..., payload: { timestamp, channels: { EEG1: double, ... } }, app_timestamp }
   Stream<Map<String, dynamic>> bandPowersStreamFor(String deviceId) {
     return _dataPacketEvents.where((data) {
       final type = data['type'] as String?;
@@ -802,7 +802,7 @@ class MusePlatformChannel {
   }
 
   /// Emits other EEG-derived data packets for a specific device. Shape:
-  /// { deviceId, type: 'NOTCH_FILTERED_EEG'|'VARIANCE_EEG'|'VARIANCE_NOTCH_FILTERED_EEG', payload: { timestamp, channels: { EEG1: double, ... } }, timestamp }
+  /// { deviceId, type: 'NOTCH_FILTERED_EEG'|'VARIANCE_EEG'|'VARIANCE_NOTCH_FILTERED_EEG', payload: { timestamp, channels: { EEG1: double, ... } }, app_timestamp }
   Stream<Map<String, dynamic>> eegDerivedStreamFor(String deviceId) {
     return _dataPacketEvents.where((data) {
       final type = data['type'] as String?;
