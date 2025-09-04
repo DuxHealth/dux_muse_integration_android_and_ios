@@ -20,9 +20,11 @@ import '../services/muse_platform_channel.dart';
 import '../models/preset_option.dart';
 import '../services/logging_service.dart';
 import '../services/connection_retry_manager.dart';
+import '../services/connection_state_manager.dart';
 import '../models/muse_device.dart';
 import '../models/muse_error_event.dart';
 import '../models/device_signal_state.dart';
+import '../models/connection_state.dart';
 
 /// High-level UI-friendly controller for Muse SDK operations.
 /// 
@@ -62,6 +64,7 @@ class MuseController {
     _retryManager = ConnectionRetryManager();
     _setupEventListeners();
     _setupRetryManager();
+    _initializeStateManager();
   }
 
   /// Creates a new Muse controller with default dependencies.
@@ -97,6 +100,12 @@ class MuseController {
 
   // Retry management
   late final ConnectionRetryManager _retryManager;
+
+  // Connection state management
+  final ConnectionStateManager _stateManager = ConnectionStateManager();
+  
+  /// Getter for testing access to state manager
+  ConnectionStateManager get stateManagerForTesting => _stateManager;
 
   // Per-device signal state
   final Map<String, DeviceSignalState> _deviceSignals = {};
@@ -907,6 +916,14 @@ class MuseController {
     _log.info('Retry manager initialized');
   }
 
+  void _initializeStateManager() {
+    _log.info('Initializing connection state manager...');
+    // Initialize the state manager asynchronously
+    _stateManager.initialize().catchError((error) {
+      _log.error('Failed to initialize connection state manager: $error');
+    });
+  }
+
   void _setupEventListeners() {
     _log.info('Setting up event listeners...');
     
@@ -942,6 +959,11 @@ class MuseController {
 
     // Note: Retry attempts are now handled by the ConnectionRetryManager
     // and forwarded to our stream in _setupRetryManager()
+  }
+
+  /// Public method for testing event handling
+  void handleEventForTesting(dynamic event) {
+    _handleEvent(event);
   }
 
   void _handleEvent(dynamic event) {
@@ -1105,6 +1127,18 @@ class MuseController {
       
       _updateDeviceConnectionState(deviceId, connectionState);
       
+      // Update connection state manager
+      final stateEnum = _mapStringToConnectionState(connectionState);
+      _stateManager.updateDeviceState(
+        deviceId, 
+        stateEnum,
+        reason: 'Platform connection status update',
+        metadata: {'platformState': connectionState},
+      ).catchError((error) {
+        _log.error('Failed to update device state in state manager: $error');
+        return false; // Return false to indicate failure
+      });
+      
       // Update status message
       final device = _devices.firstWhere((d) => d.id == deviceId, orElse: () => throw StateError('Device not found'));
       if (connectionState == 'CONNECTED') {
@@ -1189,6 +1223,27 @@ class MuseController {
 
   void _updateScanStatus(String scanStatus) {
     _scanStatusController.add(scanStatus);
+  }
+
+  /// Maps platform connection state strings to ConnectionState enum values
+  ConnectionState _mapStringToConnectionState(String connectionState) {
+    switch (connectionState.toUpperCase()) {
+      case 'CONNECTED':
+        return ConnectionState.connected;
+      case 'CONNECTING':
+        return ConnectionState.connecting;
+      case 'DISCONNECTED':
+        return ConnectionState.disconnected;
+      case 'DISCONNECTING':
+        return ConnectionState.transitioning;
+      case 'FAILED':
+        return ConnectionState.failed;
+      case 'RECONNECTING':
+        return ConnectionState.reconnecting;
+      default:
+        _log.warn('Unknown connection state: $connectionState, defaulting to disconnected');
+        return ConnectionState.disconnected;
+    }
   }
 
   void _updateDeviceConnectionState(String deviceId, String connectionState) {
