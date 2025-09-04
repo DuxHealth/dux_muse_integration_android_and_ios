@@ -22,6 +22,7 @@ import '../services/logging_service.dart';
 import '../services/connection_retry_manager.dart';
 import '../services/connection_state_manager.dart';
 import '../services/connection_error_handler.dart';
+import '../services/preset_manager.dart';
 import '../models/muse_device.dart';
 import '../models/muse_error_event.dart';
 import '../models/device_signal_state.dart';
@@ -58,10 +59,12 @@ class MuseController {
   /// 
   /// The [channel] parameter provides the platform channel for native SDK communication.
   /// The [log] parameter provides the logging service for debug output.
+  /// The [presetManager] parameter provides preset management operations.
   MuseController({
     required MusePlatformChannel channel,
     required LoggingService log,
-  }) : _channel = channel, _log = log {
+    PresetManager? presetManager,
+  }) : _channel = channel, _log = log, _presetManager = presetManager ?? PresetManager(channel: channel) {
     _retryManager = ConnectionRetryManager();
     _setupEventListeners();
     _setupRetryManager();
@@ -73,14 +76,17 @@ class MuseController {
   /// This factory constructor creates a controller with default service instances,
   /// hiding the service layer dependencies from the UI layer.
   factory MuseController.createDefault() {
+    final channel = MusePlatformChannel();
     return MuseController(
-      channel: MusePlatformChannel(),
+      channel: channel,
       log: LoggingService(),
+      presetManager: PresetManager(channel: channel),
     );
   }
 
   final MusePlatformChannel _channel;
   final LoggingService _log;
+  final PresetManager _presetManager;
 
   // === Stream Controllers ===
   final StreamController<List<MuseDevice>> _devicesController = StreamController<List<MuseDevice>>.broadcast();
@@ -698,7 +704,8 @@ class MuseController {
   Future<List<PresetOption>> getSupportedPresets(String deviceId) async {
     try {
       _log.info('Fetching supported presets for $deviceId');
-      return await _channel.getSupportedPresets(deviceId);
+      final device = _devices.firstWhere((d) => d.id == deviceId, orElse: () => throw StateError('Device not found'));
+      return _presetManager.getSupportedPresets(deviceId, device.model ?? 'UNKNOWN');
     } catch (e) {
       _log.error('Failed to fetch supported presets for device $deviceId: $e');
       return [];
@@ -713,7 +720,7 @@ class MuseController {
   Future<String?> getCurrentPreset(String deviceId) async {
     try {
       _log.info('Fetching current preset for $deviceId');
-      return await _channel.getCurrentPreset(deviceId);
+      return await _presetManager.getCurrentPreset(deviceId);
     } catch (e) {
       _log.error('Failed to fetch current preset for device $deviceId: $e');
       return null;
@@ -737,16 +744,13 @@ class MuseController {
       state.isApplyingPreset = true;
       _signalsController.add(Map.from(_deviceSignals));
       
-      final success = await _channel.setPreset(deviceId, presetName);
+      final success = await _presetManager.setPreset(deviceId, presetName);
       
       if (success) {
         // Update device signal state
         state.currentPreset = presetName;
         // Update signal support based on new preset
-        final preset = state.availablePresets.firstWhere(
-          (p) => p.name == presetName,
-          orElse: () => PresetOption.fromMap({}),
-        );
+        final preset = _presetManager.getPresetInfo(presetName) ?? PresetOption.fromMap({});
         state.updateSignalSupport(preset);
         
         // Automatically stop unsupported signals
@@ -775,9 +779,10 @@ class MuseController {
       _log.info('Fetching preset info for $deviceId');
       
       // Fetch available presets and current preset in parallel
+      final device = _devices.firstWhere((d) => d.id == deviceId, orElse: () => throw StateError('Device not found'));
       final results = await Future.wait([
-        _channel.getSupportedPresets(deviceId),
-        _channel.getCurrentPreset(deviceId),
+        Future.value(_presetManager.getSupportedPresets(deviceId, device.model ?? 'UNKNOWN')),
+        _presetManager.getCurrentPreset(deviceId),
       ]);
       
       state.availablePresets = results[0] as List<PresetOption>;
@@ -807,7 +812,7 @@ class MuseController {
     final state = _deviceSignals[deviceId];
     if (state == null) return false;
     
-    return state.isSignalSupported(signalType);
+    return _presetManager.canStartSignal(deviceId, signalType, state.currentPreset);
   }
 
   /// Get error message for unsupported signal.
