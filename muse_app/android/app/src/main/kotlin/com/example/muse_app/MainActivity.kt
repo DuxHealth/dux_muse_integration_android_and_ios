@@ -390,20 +390,6 @@ class MainActivity : FlutterActivity() {
                 }
                 
                 // Preset management callbacks
-                override fun getSupportedPresets(deviceId: String?, result: MethodChannel.Result) {
-                    try {
-                        if (!isSdkInitialized) {
-                            result.error(Constants.ErrorCodes.SDK_NOT_INITIALIZED, "Muse SDK not initialized", null)
-                            return
-                        }
-                        
-                        val supportedPresets = museService.getSupportedPresets(deviceId)
-                        result.success(supportedPresets)
-                    } catch (e: Exception) {
-                        MuseLogger.e("Error getting supported presets for device $deviceId", TAG, e)
-                        result.error(Constants.ErrorCodes.DEVICE_INFO_ERROR, "Failed to get supported presets", e.message)
-                    }
-                }
                 
                 override fun getCurrentPreset(deviceId: String?, result: MethodChannel.Result) {
                     try {

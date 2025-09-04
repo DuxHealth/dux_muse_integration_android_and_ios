@@ -148,7 +148,7 @@ android/app/src/main/kotlin/com/example/muse_app/
 ├── config/                           # Configuration and constants
 │   ├── Constants.kt                  # Application constants
 │   ├── HsiPrecision.kt               # HSI precision configuration
-│   └── PresetsConfig.kt              # Device preset configurations
+│   └── (PresetsConfig.kt removed)    # Preset config moved to Dart layer
 ├── muse/                             # Muse SDK integration
 │   ├── MuseService.kt                # Core Muse service implementation
 │   ├── DeviceInfoMapper.kt           # Device information mapping
@@ -350,7 +350,6 @@ fun getDeviceInfo(deviceId: String?): Map<String, Any>?
 fun getAllDeviceInfo(): List<Map<String, Any>>
 
 // Preset management
-fun getSupportedPresets(deviceId: String?): List<Map<String, Any>>
 fun getCurrentPreset(deviceId: String?): String?
 fun setPreset(deviceId: String?, presetName: String): Boolean
 ```

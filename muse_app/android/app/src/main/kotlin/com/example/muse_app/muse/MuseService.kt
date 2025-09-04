@@ -6,6 +6,7 @@ import com.choosemuse.libmuse.MuseListener
 import com.choosemuse.libmuse.MuseConnectionListener
 import com.choosemuse.libmuse.MuseErrorListener
 import com.choosemuse.libmuse.MuseManagerAndroid
+import com.choosemuse.libmuse.MusePreset
 import com.example.muse_app.config.Constants
 import com.example.muse_app.muse.listeners.ConnectionListenerFactory
 import com.example.muse_app.muse.listeners.ErrorListenerFactory
@@ -982,41 +983,6 @@ class MuseService(
         }
     }
 
-    /**
-     * Get supported presets for a device based on its model.
-     * Queries the preset configuration to determine which presets are available for the device.
-     * @param deviceId The device ID to get presets for
-     * @return List of supported preset information maps
-     */
-    fun getSupportedPresets(deviceId: String?): List<Map<String, Any>> {
-        return try {
-            if (deviceId == null) {
-                MuseLogger.w("Device ID is null in getSupportedPresets", TAG)
-                return emptyList()
-            }
-            
-            val model = getModel(deviceId)
-            if (model == null) {
-                MuseLogger.w("Could not determine model for device $deviceId", TAG)
-                return emptyList()
-            }
-            
-            val presets = com.example.muse_app.config.PresetsConfig.getPresetsForModel(model)
-            presets.map { preset ->
-                mapOf(
-                    "name" to preset.name,
-                    "description" to preset.description,
-                    "supportsEeg" to preset.supportsEeg,
-                    "supportsPpg" to preset.supportsPpg,
-                    "supportsOptics" to preset.supportsOptics,
-                    "supportsThermistor" to preset.supportsThermistor
-                )
-            }
-        } catch (e: Exception) {
-            MuseLogger.e("Error getting supported presets for device $deviceId", TAG, e)
-            emptyList()
-        }
-    }
 
     /**
      * Set preset for a device.
@@ -1043,18 +1009,34 @@ class MuseService(
                 return false
             }
             
-            val presetInfo = com.example.muse_app.config.PresetsConfig.getPresetInfoByName(presetName)
-            if (presetInfo == null) {
-                MuseLogger.w("Preset not found: $presetName", TAG)
+            val preset = convertPresetNameToEnum(presetName)
+            if (preset == null) {
+                MuseLogger.w("Invalid preset name: $presetName", TAG)
                 return false
             }
             
-            muse.setPreset(presetInfo.preset)
+            muse.setPreset(preset)
             MuseLogger.d("Successfully set preset $presetName for device $deviceId", TAG)
             true
         } catch (e: Exception) {
             MuseLogger.e("Error setting preset $presetName for device $deviceId", TAG, e)
             false
+        }
+    }
+    
+    /**
+     * Converts preset name string to MusePreset enum value.
+     * This is a minimal mapping for native preset operations.
+     * 
+     * @param presetName The preset name (e.g., "PRESET_20", "PRESET_1025")
+     * @return MusePreset enum value or null if not found
+     */
+    private fun convertPresetNameToEnum(presetName: String): MusePreset? {
+        return try {
+            MusePreset.valueOf(presetName)
+        } catch (e: IllegalArgumentException) {
+            MuseLogger.w("Unknown preset name: $presetName", TAG)
+            null
         }
     }
 }
