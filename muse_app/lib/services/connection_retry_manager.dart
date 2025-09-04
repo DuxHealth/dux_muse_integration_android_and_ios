@@ -78,6 +78,11 @@ class ConnectionRetryManager {
   StreamSubscription<MuseStatus>? _statusSubscription;
   Future<bool> Function(String deviceId)? _reconnect;
   
+  // Scan retry management
+  int _scanRetryCount = 0;
+  static const int _maxScanRetries = 3;
+  Timer? _scanRetryTimer;
+  
   /// Default retry configuration
   static const RetryConfig defaultConfig = RetryConfig();
 
@@ -134,6 +139,50 @@ class ConnectionRetryManager {
       stopAutoReconnect(id);
     }
     _log.info('Stopped all auto-reconnect sessions');
+  }
+
+  /// Schedule a scan retry with exponential backoff
+  void scheduleScanRetry(Future<void> Function() scanFunction) {
+    if (_scanRetryCount >= _maxScanRetries) {
+      _log.error('Scan failed after $_maxScanRetries attempts. Please try manually.');
+      return;
+    }
+
+    _scanRetryCount++;
+    _log.info('Scheduling scan retry ${_scanRetryCount}/$_maxScanRetries');
+
+    // Exponential backoff: 1s, 2s, 4s
+    final delay = Duration(seconds: 1 << (_scanRetryCount - 1));
+    
+    _scanRetryTimer?.cancel();
+    _scanRetryTimer = Timer(delay, () async {
+      try {
+        await scanFunction();
+        resetScanRetryCount();
+        _log.info('Scan retry successful');
+      } catch (e) {
+        _log.error('Scan retry failed: $e');
+        scheduleScanRetry(scanFunction);
+      }
+    });
+  }
+
+  /// Reset scan retry count
+  void resetScanRetryCount() {
+    _scanRetryCount = 0;
+    _scanRetryTimer?.cancel();
+    _scanRetryTimer = null;
+  }
+
+  /// Get scan retry status information
+  Map<String, dynamic> getScanRetryStatus() {
+    return {
+      'isRetrying': _scanRetryCount > 0,
+      'currentAttempt': _scanRetryCount,
+      'maxAttempts': _maxScanRetries,
+      'remainingAttempts': _maxScanRetries - _scanRetryCount,
+      'status': _scanRetryCount > 0 ? 'Retrying scan... (${_scanRetryCount}/$_maxScanRetries)' : 'Ready to scan',
+    };
   }
 
   /// Check if device can attempt retry
@@ -337,6 +386,8 @@ class ConnectionRetryManager {
     _statusSubscription?.cancel();
     _errorSubscription = null;
     _statusSubscription = null;
+    _scanRetryTimer?.cancel();
+    _scanRetryTimer = null;
     _reconnect = null;
     _log.info('ConnectionRetryManager disposed');
     try {

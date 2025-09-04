@@ -204,4 +204,78 @@ void main() {
       expect(controller.stateManagerForTesting, isA<ConnectionStateManager>());
     });
   });
+
+  group('MuseController RetryManager Integration', () {
+    late MuseController controller;
+    late MusePlatformChannel mockChannel;
+    late LoggingService mockLog;
+
+    setUp(() {
+      mockChannel = MusePlatformChannel();
+      mockLog = LoggingService();
+      controller = MuseController(
+        channel: mockChannel,
+        log: mockLog,
+      );
+    });
+
+    tearDown(() {
+      controller.dispose();
+    });
+
+    test('should delegate scan retry status to ConnectionRetryManager', () {
+      // Act
+      final status = controller.getScanRetryStatus();
+
+      // Assert
+      expect(status, isA<Map<String, dynamic>>());
+      expect(status['isRetrying'], isFalse);
+      expect(status['currentAttempt'], 0);
+      expect(status['maxAttempts'], 3);
+      expect(status['remainingAttempts'], 3);
+      expect(status['status'], 'Ready to scan');
+    });
+
+    test('should delegate device retry stats to ConnectionRetryManager', () {
+      // Arrange
+      const deviceId = '00:11:22:33:44:55';
+
+      // Act
+      final stats = controller.getDeviceRetryStats(deviceId);
+
+      // Assert
+      expect(stats, isA<Map<String, dynamic>>());
+      expect(stats['deviceId'], deviceId);
+      expect(stats['totalAttempts'], 0);
+      expect(stats['successfulAttempts'], 0);
+      expect(stats['failedAttempts'], 0);
+    });
+
+    test('should delegate all retry stats to ConnectionRetryManager', () {
+      // Act
+      final allStats = controller.getAllRetryStats();
+
+      // Assert
+      expect(allStats, isA<Map<String, dynamic>>());
+      expect(allStats['totalDevices'], 0);
+      expect(allStats['totalAttempts'], 0);
+      expect(allStats['successfulAttempts'], 0);
+      expect(allStats['failedAttempts'], 0);
+    });
+
+    test('should delegate auto-reconnect operations to ConnectionRetryManager', () {
+      // Arrange
+      const deviceId = '00:11:22:33:44:55';
+
+      // Act & Assert - These should not throw exceptions
+      expect(() => controller.startAutoReconnectForTesting(deviceId), returnsNormally);
+      expect(() => controller.stopAutoReconnectForTesting(deviceId), returnsNormally);
+    });
+
+    test('should delegate scan retry operations to ConnectionRetryManager', () {
+      // Act & Assert - These should not throw exceptions
+      expect(() => controller.retryManagerForTesting.resetScanRetryCount(), returnsNormally);
+      expect(() => controller.retryManagerForTesting.scheduleScanRetry(() async {}), returnsNormally);
+    });
+  });
 }

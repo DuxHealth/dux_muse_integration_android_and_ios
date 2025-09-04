@@ -95,8 +95,7 @@ class MuseController {
   List<MuseDevice> _devices = [];
   String _status = 'Not initialized';
   String? _lastError;
-  int _scanRetryCount = 0;
-  static const int _maxScanRetries = 3;
+  // Scan retry logic moved to ConnectionRetryManager
 
   // Retry management
   late final ConnectionRetryManager _retryManager;
@@ -106,6 +105,9 @@ class MuseController {
   
   /// Getter for testing access to state manager
   ConnectionStateManager get stateManagerForTesting => _stateManager;
+  
+  /// Getter for testing access to retry manager
+  ConnectionRetryManager get retryManagerForTesting => _retryManager;
 
   // Per-device signal state
   final Map<String, DeviceSignalState> _deviceSignals = {};
@@ -190,7 +192,7 @@ class MuseController {
     try {
       _log.info('Stopping device scan...');
       await _channel.stopDeviceScan();
-      _scanRetryCount = 0; // Reset retry count when manually stopping
+      _retryManager.resetScanRetryCount(); // Reset retry count when manually stopping
     } catch (e) {
       _handleError('Stop scan operation failed: $e');
     }
@@ -819,13 +821,7 @@ class MuseController {
   /// 
   /// Returns a map with scan retry status information.
   Map<String, dynamic> getScanRetryStatus() {
-    return {
-      'isRetrying': _scanRetryCount > 0,
-      'currentAttempt': _scanRetryCount,
-      'maxAttempts': _maxScanRetries,
-      'remainingAttempts': _maxScanRetries - _scanRetryCount,
-      'status': _scanRetryCount > 0 ? 'Retrying scan... (${_scanRetryCount + 1}/$_maxScanRetries)' : 'Ready to scan',
-    };
+    return _retryManager.getScanRetryStatus();
   }
 
   /// Get retry statistics for a specific device.
@@ -1053,7 +1049,7 @@ class MuseController {
       }).where((device) => device != null).cast<MuseDevice>().toList();
       
       _isScanning = scanActive;
-      _scanRetryCount = 0; // Reset retry count on successful discovery
+      _retryManager.resetScanRetryCount(); // Reset retry count on successful discovery
       
       // Emit updated devices
       _devicesController.add(_devices);
@@ -1088,7 +1084,7 @@ class MuseController {
       _updateStatus(message);
       
       if (status == 'started') {
-        _scanRetryCount = 0; // Reset retry count when scan starts
+        _retryManager.resetScanRetryCount(); // Reset retry count when scan starts
         _updateScanStatus('Ready to scan');
       } else if (status == 'stopped') {
         _updateScanStatus('Ready to scan');
@@ -1274,8 +1270,8 @@ class MuseController {
     _errorMessageController.add(_lastError);
     
     // Auto-recovery for scan errors
-    if (isRecoverable && _isScanning && _scanRetryCount < _maxScanRetries) {
-      _scheduleScanRetry();
+    if (isRecoverable && _isScanning) {
+      _retryManager.scheduleScanRetry(() => _channel.startDeviceScan());
     }
     
     // Log error for debugging
@@ -1314,35 +1310,13 @@ class MuseController {
     _log.info('Stopped auto-reconnect for device $deviceId');
   }
 
+  /// Public methods for testing auto-reconnect operations
+  void startAutoReconnectForTesting(String deviceId) => _startAutoReconnect(deviceId);
+  void stopAutoReconnectForTesting(String deviceId) => _stopAutoReconnect(deviceId);
 
 
-  void _scheduleScanRetry() {
-    if (_scanRetryCount >= _maxScanRetries) {
-      _handleError('Scan failed after $_maxScanRetries attempts. Please try manually.', isRecoverable: false);
-      _updateScanStatus('Scan failed - please try manually');
-      return;
-    }
 
-    _scanRetryCount++;
-    final retryStatus = 'Retrying scan... (${_scanRetryCount}/$_maxScanRetries)';
-    _updateStatus(retryStatus);
-    _updateScanStatus(retryStatus);
-
-    // Exponential backoff: 1s, 2s, 4s
-    final delay = Duration(seconds: 1 << (_scanRetryCount - 1));
-    
-    Future.delayed(delay, () async {
-      if (_isScanning) {
-        try {
-          await _channel.startDeviceScan();
-          _scanRetryCount = 0; // Reset on success
-          _updateScanStatus('Ready to scan');
-        } catch (e) {
-          _scheduleScanRetry();
-        }
-      }
-    });
-  }
+  // Scan retry logic moved to ConnectionRetryManager
 
   void _ensureDeviceSignalState(String deviceId) {
     _deviceSignals.putIfAbsent(deviceId, () => DeviceSignalState(deviceId: deviceId));
