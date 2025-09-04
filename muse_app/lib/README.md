@@ -35,7 +35,6 @@ lib/
 │   ├── logging_service.dart           # Centralized logging service
 │   ├── connection_retry_manager.dart  # Auto-reconnect and retry logic
 │   ├── connection_state_manager.dart  # Connection state management
-│   ├── connection_health_monitor.dart # Connection health monitoring
 │   ├── connection_error_handler.dart  # Error handling and recovery
 
 └── README.md                          # 📚 This documentation file
@@ -78,7 +77,6 @@ The service layer provides specialized functionality and handles external integr
 - **MusePlatformChannel**: Low-level platform channel communication
 - **ConnectionRetryManager**: Auto-reconnect with exponential backoff
 - **ConnectionStateManager**: Connection state tracking and management
-- **ConnectionHealthMonitor**: Connection health monitoring and diagnostics
 - **ConnectionErrorHandler**: Error handling and recovery strategies
 - **LoggingService**: Centralized logging with structured output
 

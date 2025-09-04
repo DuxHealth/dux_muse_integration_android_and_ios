@@ -30,7 +30,6 @@ test/
 │   ├── logging_service_test.dart      # Logging service tests
 │   ├── connection_retry_manager_test.dart # Retry logic tests
 │   ├── connection_state_manager_test.dart # State management tests
-│   ├── connection_health_monitor_test.dart # Health monitoring tests
 │   ├── connection_error_handler_test.dart # Error handling tests
 
 ├── controllers/                        # 🎮 Controller layer tests
@@ -78,7 +77,6 @@ test/
 - **LoggingService**: Logging levels, structured output, performance impact
 - **ConnectionRetryManager**: Retry logic, exponential backoff, failure handling
 - **ConnectionStateManager**: State tracking, device management, lifecycle handling
-- **ConnectionHealthMonitor**: Health monitoring, diagnostics, alert generation
 - **ConnectionErrorHandler**: Error processing, recovery strategies, user messaging
 
 
