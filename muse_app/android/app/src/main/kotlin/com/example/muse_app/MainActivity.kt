@@ -21,6 +21,7 @@ import com.example.muse_app.config.Constants
 import com.example.muse_app.permissions.PermissionManager
 import com.example.muse_app.bridge.FlutterBridge
 import com.example.muse_app.muse.MuseService
+import com.example.muse_app.muse.MuseBluetoothService
 
 /**
  * Main activity for the Muse Android application.
@@ -850,5 +851,17 @@ class MainActivity : FlutterActivity() {
             }
             MuseLogger.d("MainActivity destroyed, requested service cleanup", TAG)
         } catch (_: Exception) { }
+    }
+    
+    override fun onPause() {
+        super.onPause()
+        if (museService?.hasConnectedDevices() == true) {
+            MuseBluetoothService.startService(this)
+        }
+    }
+    
+    override fun onResume() {
+        super.onResume()
+        MuseBluetoothService.stopService(this)
     }
 }
