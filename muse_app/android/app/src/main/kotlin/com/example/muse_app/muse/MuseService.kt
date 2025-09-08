@@ -1039,6 +1039,12 @@ class MuseService(
             null
         }
     }
+    
+    fun hasConnectedDevices(): Boolean {
+        return deviceRegistry.values().any { device ->
+            device.connectionState == com.choosemuse.libmuse.ConnectionState.CONNECTED
+        }
+    }
 }
 
 
