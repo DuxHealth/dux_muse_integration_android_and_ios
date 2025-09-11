@@ -8,6 +8,14 @@ import UIKit
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
     GeneratedPluginRegistrant.register(with: self)
+    
+    // Register Muse channel handler
+    guard let controller = window?.rootViewController as? FlutterViewController else {
+      fatalError("rootViewController is not of type FlutterViewController")
+    }
+    
+    let museChannelHandler = MuseChannelHandler(messenger: controller.binaryMessenger)
+    
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 }
