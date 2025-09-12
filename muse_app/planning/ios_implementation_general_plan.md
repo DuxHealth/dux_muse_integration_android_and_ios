@@ -8,15 +8,60 @@ Add full iOS support that mirrors the current Android app’s behavior and publi
 - **Dart ownership**: Keep all higher-level logic in Dart (`MuseController` facade, retry, state, presets), with iOS acting as a thin bridge to Muse SDK, consistent with Android and our facade rule.
 - **Event shapes**: Preserve existing event payload shapes used by Dart streams (deviceDiscovery, scanStatus, connectionStatus, dataPacket, ...Error), so no UI changes are needed.
 
+### Android Kotlin architecture snapshot (for parity)
+- `bridge/FlutterBridge.kt`: Sets up method/event channels; delegates to callbacks; centralizes platform I/O.
+- `bridge/events/AppEvent.kt`, `EventPayloadMapper.kt`: Strongly typed events and mapping to payloads.
+- `muse/MuseService.kt`: Core orchestration of Muse SDK (init, scan, connect, per-signal start/stop, presets, streaming).
+- `muse/DeviceRegistry.kt`: Tracks discovered/connected devices by ID; resolves lookups.
+- `muse/DeviceInfoMapper.kt`: Maps SDK objects/enums to Dart maps (model names, presets, etc.).
+- `muse/listeners/*Factory.kt`: Creates SDK listeners (connection, data, error) with consistent logging.
+- `permissions/PermissionManager.kt`: Runtime permission handling.
+- `config/Constants.kt`, `config/HsiPrecision.kt`: Constants and feature toggles.
+- `utils/DuxMuseLogger.kt`: Structured logger used everywhere.
+
 ## Native iOS implementation (Swift) – files and responsibilities
-Create the following iOS sources and minimal AppDelegate hook:
-- ios/Runner/MuseChannelHandler.swift
-  - Set up `MethodChannel("muse_methods")` and `EventChannel("muse_events")` on the main `FlutterViewController` messenger
-  - Implement `FlutterStreamHandler` to cache a single `FlutterEventSink`
-  - Manage lifecycle: `initializeSDK`, `startDeviceScan`, `stopDeviceScan`, `connectDevice`, `disconnectDevice`, per-signal start/stop, data TX on/off, presets, device info
-  - Translate Muse SDK callbacks/listeners into unified `dataPacket` and typed events
+Mirror the Kotlin structure with Swift modules. Keep code minimal and readable; compose existing code incrementally (do not break current functionality while migrating).
+
+- ios/Runner/bridge/FlutterBridge.swift
+  - Owns `MethodChannel("muse_methods")` and `EventChannel("muse_events")`
+  - Delegates to `MuseService` via a `Callbacks`-style protocol (parity with Kotlin)
+  - Serializes events using `EventPayloadMapper`
+
+- ios/Runner/bridge/events/AppEvent.swift
+  - Swift enums/structs describing event types and payload contracts
+
+- ios/Runner/bridge/events/EventPayloadMapper.swift
+  - Maps typed events to the exact Dart payload shapes consumed today
+
+- ios/Runner/muse/MuseService.swift
+  - Core orchestration: init, scan, connect/disconnect, per-signal start/stop, presets, info
+  - Depends on `DeviceRegistry`, `DeviceInfoMapper`, and listener adapters
+
+- ios/Runner/muse/DeviceRegistry.swift
+  - Tracks discovered and connected devices; resolves lookups by `deviceId`
+
+- ios/Runner/muse/DeviceInfoMapper.swift
+  - Maps `IXNMuse`/`IXNMuseModel`/`IXNMusePreset` to Dart-compatible maps/strings
+
+- ios/Runner/muse/listeners/ConnectionListenerAdapter.swift
+- ios/Runner/muse/listeners/DataListenerAdapter.swift
+- ios/Runner/muse/listeners/ErrorListenerAdapter.swift
+  - Small adapter classes implementing Muse SDK listener protocols; forward to `MuseService`
+
+- ios/Runner/permissions/PermissionManager.swift
+  - iOS-tailored permission no-ops/minimal checks (Bluetooth usage description present, etc.)
+
+- ios/Runner/config/Constants.swift
+  - Small constant set mirroring Android `Constants.kt` (defaults, event names)
+
+- ios/Runner/utils/MuseLogger.swift
+  - Already present; keep as shared logger across modules
+
+- ios/Runner/platform/MuseChannelHandler.swift (temporary)
+  - Thin compatibility layer to preserve current behavior while `FlutterBridge` is introduced. Will delegate to `FlutterBridge` and be phased out.
+
 - ios/Runner/AppDelegate.swift (edit)
-  - Acquire the `FlutterViewController` and register `MuseChannelHandler` once, after `GeneratedPluginRegistrant.register(with:)`
+  - Acquire the `FlutterViewController` and register `FlutterBridge` once, after `GeneratedPluginRegistrant.register(with:)`
 
 Muse SDK integration (Swift), using the bundled `Muse.framework` headers:
 - Core types to use:
@@ -145,42 +190,56 @@ Implement the following methods in Swift, returning the same shapes/types as And
 - Implement: `initializeSDK`, `startDeviceScan`, `stopDeviceScan`, `deviceDiscovery` events
 - Build: `flutter build ios` and run on device; verify discovered devices stream in UI
 
-3) Connect/Disconnect + ConnectionStatus
+3) Swift architecture stubs (buildable, no-op)
+- Goal: Create a buildable skeleton that mirrors the Kotlin architecture with Swift files, classes, and method signatures. No behavior changes; wire through to current working implementation to avoid regressions.
+- Implementation note: Keep code minimal and modular. Maintain Android parity for names and responsibilities. Prefer protocols for inversion of control.
+- Files to add (empty or minimal stubs that compile):
+  - `bridge/FlutterBridge.swift` with `Callbacks` protocol matching Kotlin surface (initializeSdk, startDeviceScan, connectDevice, disconnectDevice, start/stop per-signal, presets, device info)
+  - `bridge/events/AppEvent.swift`, `bridge/events/EventPayloadMapper.swift`
+  - `muse/MuseService.swift` exposing the same public methods as callbacks
+  - `muse/DeviceRegistry.swift`, `muse/DeviceInfoMapper.swift`
+  - `muse/listeners/*Adapter.swift` (connection, data, error)
+  - `permissions/PermissionManager.swift`, `config/Constants.swift`
+  - `platform/MuseChannelHandler.swift` updated to delegate to `FlutterBridge` (no logic change yet)
+- Build: Ensure project compiles and runs on device; existing flows remain functional.
+- Tests: Add minimal Swift unit test targets for file existence and simple instantiation (build verification).
+
+4) Connect/Disconnect + ConnectionStatus
 - Implementation note: Add only the minimal connect/disconnect logic and event mapping; keep code small and modular, aligned with Android’s architecture.
 - Implement: `connectDevice`, `disconnectDevice`, `connectionStatus` events
 - Verify: Connect/Disconnect lifecycle, reconnect delay
 
-4) EEG streaming (first data path)
+5) EEG streaming (first data path)
 - Implementation note: Stream only essential EEG data first; keep the mapping minimal and mirror Android’s packet shapes.
 - Implement: `startDataStream`, `stopDataStream`, `startEeg`/`stopEeg`, map `EEG` data packets
 - Verify: Dart `eegStream` receives packets; counts increment in `DeviceSignalState`
 
-5) PPG + quality + artifacts
+6) PPG + quality + artifacts
 - Implementation note: Add the smallest surface to emit PPG and quality/artifact events; reuse existing event types and structures.
 - Implement: `startPpg`/`stopPpg`, quality (`IS_PPG_GOOD`, `IS_HEART_GOOD`), `ARTIFACTS`
 - Verify: PPG stream and quality streams deliver boolean maps
 
-6) fNIRS (Optics)
+7) fNIRS (Optics)
 - Implementation note: Implement only optics start/stop and basic packet mapping, consistent with Android naming.
 - Implement: `startFnir`/`stopFnir`, map `OPTICS` packets
 - Verify: `fnirStream` receives packets
 
-7) Presets
+8) Presets
 - Implementation note: Keep preset APIs minimal and mirror Android behavior; avoid extra logic beyond mapping to SDK calls.
 - Implement: `getSupportedPresets`, `getCurrentPreset`, `setPreset`
 - Verify: Controller `PresetManager` flows work unchanged; auto-stop unsupported signals
 
-8) Device info
+9) Device info
 - Implementation note: Expose only the fields the Dart layer already consumes; keep mapping small and clear.
 - Implement: `getDeviceInfo`, `getAllDeviceInfo`
 - Verify: Battery and channels reflected in UI; AUX mapping matches device
 
-9) Advanced/Derived (HSI, BandPowers, Quantization)
+10) Advanced/Derived (HSI, BandPowers, Quantization)
 - Implementation note: Add features only if available; otherwise return safe no-ops. Keep code modular to drop-in later.
 - Implement if available; otherwise safe no-ops returning `false`
 - Verify: Streams present or methods return `false` without errors
 
-10) Hardening
+11) Hardening
 - Implementation note: Keep fixes targeted and contained; preserve the simple bridge pattern and Android parity.
 - Error mapping (`...Error`), reconnection delay, memory/thread cleanup on disconnect
 - Documentation updates (`lib/README.md` iOS notes)
@@ -203,4 +262,4 @@ Implement the following methods in Swift, returning the same shapes/types as And
 - Stable device identifier choice on iOS; confirm best from `IXNMuse`
 
 ## Next action
-- Implement Milestone 1 and run on a physical iOS device.
+- Implement Milestone 3 (Swift architecture stubs) to generate buildable skeletons mirroring Kotlin modules, then keep subsequent milestones focused on filling those stubs with logic.
