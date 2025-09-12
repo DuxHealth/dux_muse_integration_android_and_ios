@@ -18,7 +18,7 @@ import UIKit
       fatalError("rootViewController is not of type FlutterViewController")
     }
     
-    // Create and retain the Muse channel handler
+    // Create and retain the Muse channel handler (now using new architecture)
     self.museChannelHandler = MuseChannelHandler(messenger: controller.binaryMessenger)
     
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
