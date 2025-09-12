@@ -22,6 +22,7 @@
 		98EF8EFD2E741A250092508C /* AVFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 98EF8EFC2E741A250092508C /* AVFoundation.framework */; };
 		98EF8EFF2E741A380092508C /* AudioToolbox.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 98EF8EFE2E741A380092508C /* AudioToolbox.framework */; };
 		98EF8F012E741A4D0092508C /* CoreBluetooth.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 98EF8F002E741A4C0092508C /* CoreBluetooth.framework */; };
+		98EF8F032E7452710092508C /* MuseLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98EF8F022E7452710092508C /* MuseLogger.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -72,6 +73,7 @@
 		98EF8EFC2E741A250092508C /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFoundation.framework; path = System/Library/Frameworks/AVFoundation.framework; sourceTree = SDKROOT; };
 		98EF8EFE2E741A380092508C /* AudioToolbox.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AudioToolbox.framework; path = System/Library/Frameworks/AudioToolbox.framework; sourceTree = SDKROOT; };
 		98EF8F002E741A4C0092508C /* CoreBluetooth.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreBluetooth.framework; path = System/Library/Frameworks/CoreBluetooth.framework; sourceTree = SDKROOT; };
+		98EF8F022E7452710092508C /* MuseLogger.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = MuseLogger.swift; path = Runner/MuseLogger.swift; sourceTree = "<group>"; };
 		A602F4047B12BCCA562D95FE /* Pods_RunnerTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_RunnerTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		B03F23A0CF150A25FC36A24A /* Pods-Runner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"; sourceTree = "<group>"; };
 		BB752912D90D50BCCFD8F85F /* Pods_Runner.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Runner.framework; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -139,6 +141,7 @@
 		97C146E51CF9000F007C117D = {
 			isa = PBXGroup;
 			children = (
+				98EF8F022E7452710092508C /* MuseLogger.swift */,
 				98EF8EF42E73787D0092508C /* Muse.framework */,
 				98EF8EF02E7375060092508C /* MuseChannelHandler.swift */,
 				9740EEB11CF90186004384FC /* Flutter */,
@@ -400,6 +403,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
+				98EF8F032E7452710092508C /* MuseLogger.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				98EF8EF12E7375060092508C /* MuseChannelHandler.swift in Sources */,
 			);

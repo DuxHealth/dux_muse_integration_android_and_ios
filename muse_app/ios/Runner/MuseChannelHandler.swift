@@ -54,6 +54,9 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
     }
     
     private func handleMethodCall(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+        // Log platform call (matching Android behavior)
+        MuseLogger.platformCall(call.method, parameters: call.arguments as? [String: Any])
+        
         switch call.method {
         case "initializeSDK":
             handleInitializeSDK(result: result)
@@ -147,6 +150,22 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
     private func emitEvent(type: String, data: [String: Any]) {
         guard let eventSink = eventSink else { return }
         
+        // Log data packet emissions (matching Android behavior)
+        if type == "dataPacket" {
+            let deviceId = data["deviceId"] as? String ?? "unknown"
+            let packetType = data["type"] as? String ?? "unknown"
+            let payload = data["payload"] as? [String: Any]
+            let payloadKeys = payload?.keys.map { String($0) }
+            
+            // For EEG packets, show sample values
+            var sampleValues: [Double]? = nil
+            if packetType == "EEG", let eeg1 = payload?["eeg1"] as? [Double], !eeg1.isEmpty {
+                sampleValues = Array(eeg1.prefix(5))
+            }
+            
+            MuseLogger.dataPacket(packetType, deviceId: deviceId, payloadKeys: payloadKeys, sampleValues: sampleValues)
+        }
+        
         let event: [String: Any] = [
             "type": type,
             "data": data
@@ -160,6 +179,9 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
     private func handleInitializeSDK(result: @escaping FlutterResult) {
         // iOS typically doesn't require manual permission dialogs for Bluetooth
         // The permissions are handled at the system level
+        print("🔧 TEST: MuseLogger should be working now")
+        MuseLogger.info("MuseLogger test - this should appear in logs")
+        MuseLogger.platformResponse("initializeSDK", result: true)
         result(true)
     }
     
@@ -186,6 +208,7 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
             "message": "Scanning for Muse devices..."
         ])
         
+        MuseLogger.platformResponse("startDeviceScan", result: true)
         result(true)
     }
     
@@ -226,7 +249,7 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
         
         // Find the device in discovered devices
         guard let muse = discoveredMuses[deviceId] else {
-            print("Device not found: \(deviceId)")
+            MuseLogger.warn("Device not found: \(deviceId)", tag: "MuseChannelHandler")
             result(false)
             return
         }
@@ -296,7 +319,7 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
         
         // Find the connected device
         guard let muse = connectedMuses[deviceId] else {
-            print("Device not found for data streaming: \(deviceId)")
+            MuseLogger.warn("Device not found for data streaming: \(deviceId)", tag: "MuseChannelHandler")
             result(false)
             return
         }
@@ -305,7 +328,7 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
         muse.enableDataTransmission(true)
         isDataStreaming = true
         
-        print("Started data streaming for device: \(deviceId)")
+        MuseLogger.info("Started data streaming for device: \(deviceId)", tag: "MuseChannelHandler")
         result(true)
     }
     
@@ -318,7 +341,7 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
         
         // Find the connected device
         guard let muse = connectedMuses[deviceId] else {
-            print("Device not found for stopping data streaming: \(deviceId)")
+            MuseLogger.warn("Device not found for stopping data streaming: \(deviceId)", tag: "MuseChannelHandler")
             result(false)
             return
         }
@@ -330,7 +353,7 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
         // Clear active signals
         activeSignals.removeAll()
         
-        print("Stopped data streaming for device: \(deviceId)")
+        MuseLogger.info("Stopped data streaming for device: \(deviceId)", tag: "MuseChannelHandler")
         result(true)
     }
     
@@ -345,7 +368,7 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
         
         // Find the connected device
         guard let muse = connectedMuses[deviceId] else {
-            print("Device not found for starting EEG: \(deviceId)")
+            MuseLogger.warn("Device not found for starting EEG: \(deviceId)", tag: "MuseChannelHandler")
             result(false)
             return
         }
@@ -354,7 +377,7 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
         muse.register(self, type: IXNMuseDataPacketType.eeg)
         activeSignals.insert("eeg")
         
-        print("Started EEG streaming for device: \(deviceId)")
+        MuseLogger.info("Started EEG streaming for device: \(deviceId)", tag: "MuseChannelHandler")
         result(true)
     }
     
@@ -367,7 +390,7 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
         
         // Find the connected device
         guard let muse = connectedMuses[deviceId] else {
-            print("Device not found for stopping EEG: \(deviceId)")
+            MuseLogger.warn("Device not found for stopping EEG: \(deviceId)", tag: "MuseChannelHandler")
             result(false)
             return
         }
@@ -376,7 +399,7 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
         muse.unregisterDataListener(self, type: IXNMuseDataPacketType.eeg)
         activeSignals.remove("eeg")
         
-        print("Stopped EEG streaming for device: \(deviceId)")
+        MuseLogger.info("Stopped EEG streaming for device: \(deviceId)", tag: "MuseChannelHandler")
         result(true)
     }
     
@@ -489,7 +512,7 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
     private func handleGetSupportedPresets(call: FlutterMethodCall, result: @escaping FlutterResult) {
         // Note: getSupportedPresets is handled by Dart PresetManager using PresetsConfig
         // This method should not be called by the Flutter app, but we return empty list for safety
-        print("Warning: getSupportedPresets called on native side - this should be handled by Dart")
+        MuseLogger.warn("getSupportedPresets called on native side - this should be handled by Dart", tag: "MuseChannelHandler")
         result([])
     }
     
@@ -502,14 +525,14 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
         
         // Find the connected device
         guard let muse = connectedMuses[deviceId] else {
-            print("Device not found for getting preset: \(deviceId)")
+            MuseLogger.warn("Device not found for getting preset: \(deviceId)", tag: "MuseChannelHandler")
             result(nil)
             return
         }
         
         // Get configuration to access current preset
         guard let config = muse.getConfiguration() else {
-            print("Configuration not available for device: \(deviceId)")
+            MuseLogger.warn("Configuration not available for device: \(deviceId)", tag: "MuseChannelHandler")
             result(nil)
             return
         }
@@ -517,28 +540,28 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
         let currentPreset = config.getPreset()
         let presetString = presetToString(currentPreset)
         
-        print("Current preset for device \(deviceId): \(presetString)")
+        MuseLogger.info("Current preset for device \(deviceId): \(presetString)", tag: "MuseChannelHandler")
         result(presetString)
     }
     
     private func handleSetPreset(call: FlutterMethodCall, result: @escaping FlutterResult) {
         guard let args = call.arguments as? [String: Any],
               let deviceId = args["deviceId"] as? String,
-              let presetString = args["preset"] as? String else {
+              let presetString = args["presetName"] as? String else {
             result(false)
             return
         }
         
         // Find the connected device
         guard let muse = connectedMuses[deviceId] else {
-            print("Device not found for setting preset: \(deviceId)")
+            MuseLogger.warn("Device not found for setting preset: \(deviceId)", tag: "MuseChannelHandler")
             result(false)
             return
         }
         
         // Convert string to preset enum
         guard let preset = stringToPreset(presetString) else {
-            print("Invalid preset string: \(presetString)")
+            MuseLogger.error("Invalid preset string: \(presetString)", tag: "MuseChannelHandler")
             result(false)
             return
         }
@@ -546,7 +569,7 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
         // Set the preset
         muse.setPreset(preset)
         
-        print("Set preset \(presetString) for device: \(deviceId)")
+        MuseLogger.info("Set preset \(presetString) for device: \(deviceId)", tag: "MuseChannelHandler")
         result(true)
     }
     
@@ -751,18 +774,36 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
     // MARK: - Helper Methods
     
     private func createDeviceMap(from muse: IXNMuse) -> [String: Any] {
+        return createDeviceMap(from: muse, isConnected: false)
+    }
+    
+    private func createDeviceMap(from muse: IXNMuse, isConnected: Bool) -> [String: Any] {
         // iOS Muse SDK returns UUID format, but Flutter expects MAC address format
         let rawDeviceId = muse.getMacAddress() ?? "unknown"
         let deviceId = convertUuidToMacAddress(rawDeviceId)
+        
+        // Get model - use "Unknown" as fallback like Android if not available during discovery
+        let model: String
+        if isConnected {
+            // After connection, we can get the correct model
+            model = convertMuseModelToString(muse.getModel())
+        } else {
+            // During discovery, try to get model but fallback to "Unknown" like Android
+            do {
+                model = convertMuseModelToString(muse.getModel())
+            } catch {
+                model = "Unknown"
+            }
+        }
         
         return [
             "id": deviceId,
             "name": muse.getName() ?? "Muse Device",
             "address": deviceId, // Use same as ID for parity
-            "isConnected": false,
-            "connectionState": "DISCONNECTED",
+            "isConnected": isConnected,
+            "connectionState": isConnected ? "CONNECTED" : "DISCONNECTED",
             "rssi": muse.getRssi(),
-            "model": muse.getModel().rawValue,
+            "model": model,
             "firmwareVersion": "unknown", // Not available in iOS SDK
             "batteryLevel": 0, // Will be updated when connected
             "lastSeen": Int(Date().timeIntervalSince1970 * 1000),
@@ -792,6 +833,28 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
         }
         
         return macAddress
+    }
+    
+    /// Converts IXNMuseModel enum to string format expected by Flutter
+    private func convertMuseModelToString(_ model: IXNMuseModel) -> String {
+        switch model.rawValue {
+        case 0: // IXNMuseModelMu01
+            return "MU_01"
+        case 1: // IXNMuseModelMu02
+            return "MU_02"
+        case 2: // IXNMuseModelMu03
+            return "MU_03"
+        case 3: // IXNMuseModelMu04
+            return "MU_04"
+        case 4: // IXNMuseModelMu05
+            return "MU_05"
+        case 5: // IXNMuseModelMu06
+            return "MU_06"
+        case 6: // IXNMuseModelMs03
+            return "MS_03"
+        default:
+            return "UNKNOWN"
+        }
     }
 }
 
@@ -836,6 +899,9 @@ extension MuseChannelHandler: IXNMuseDataListener {
         let packetType = packet.packetType()
         let eventType = mapPacketTypeToEventType(packetType)
         
+        // Log packet reception (matching Android behavior)
+        MuseLogger.packetReceived(eventType, deviceId: deviceId)
+        
         // Create payload based on packet type
         var payload: [String: Any] = [:]
         
@@ -851,7 +917,7 @@ extension MuseChannelHandler: IXNMuseDataListener {
             return
         default:
             // For now, just log unsupported packet types
-            print("Unsupported packet type: \(packetType)")
+            MuseLogger.warn("Unsupported packet type: \(packetType)", tag: "MuseChannelHandler")
             return
         }
         
@@ -938,6 +1004,9 @@ extension MuseChannelHandler: IXNMuseDataListener {
         // Get device ID from the muse object
         let deviceId = getDeviceId(for: muse)
         
+        // Log artifact packet reception (matching Android behavior)
+        MuseLogger.artifactPacketReceived(deviceId)
+        
         // Create artifacts payload
         let payload = createArtifactsPayload(from: packet)
         
@@ -976,7 +1045,18 @@ extension MuseChannelHandler: IXNMuseConnectionListener {
         
         switch packet.currentConnectionState {
         case .connected:
-            print("Device connected: \(deviceId)")
+            MuseLogger.info("Device connected: \(deviceId)", tag: "MuseChannelHandler")
+            
+            // Re-emit device info with correct model after connection (like Android)
+            if let connectedMuse = muse {
+                let updatedDevice = createDeviceMap(from: connectedMuse, isConnected: true)
+                emitEvent(type: "deviceDiscovery", data: [
+                    "devices": [updatedDevice],
+                    "scanActive": isScanning
+                ])
+                MuseLogger.info("Re-emitted device info with correct model after connection", tag: "MuseChannelHandler")
+            }
+            
             emitEvent(type: "connectionStatus", data: [
                 "id": deviceId,
                 "connectionState": "CONNECTED",
@@ -984,7 +1064,7 @@ extension MuseChannelHandler: IXNMuseConnectionListener {
             ])
             
         case .connecting:
-            print("Device connecting: \(deviceId)")
+            MuseLogger.info("Device connecting: \(deviceId)", tag: "MuseChannelHandler")
             emitEvent(type: "connectionStatus", data: [
                 "id": deviceId,
                 "connectionState": "CONNECTING",
@@ -992,7 +1072,7 @@ extension MuseChannelHandler: IXNMuseConnectionListener {
             ])
             
         case .disconnected:
-            print("Device disconnected: \(deviceId)")
+            MuseLogger.info("Device disconnected: \(deviceId)", tag: "MuseChannelHandler")
             // Remove from connected devices
             connectedMuses.removeValue(forKey: deviceId)
             emitEvent(type: "connectionStatus", data: [
@@ -1002,7 +1082,7 @@ extension MuseChannelHandler: IXNMuseConnectionListener {
             ])
             
         case .needsUpdate:
-            print("Device needs update: \(deviceId)")
+            MuseLogger.warn("Device needs update: \(deviceId)", tag: "MuseChannelHandler")
             emitEvent(type: "connectionStatus", data: [
                 "id": deviceId,
                 "connectionState": "NEEDS_UPDATE",
@@ -1010,7 +1090,7 @@ extension MuseChannelHandler: IXNMuseConnectionListener {
             ])
             
         case .unknown:
-            print("Device unknown state: \(deviceId)")
+            MuseLogger.warn("Device unknown state: \(deviceId)", tag: "MuseChannelHandler")
             emitEvent(type: "connectionStatus", data: [
                 "id": deviceId,
                 "connectionState": "UNKNOWN",
@@ -1018,7 +1098,7 @@ extension MuseChannelHandler: IXNMuseConnectionListener {
             ])
             
         @unknown default:
-            print("Device unknown connection state: \(deviceId)")
+            MuseLogger.warn("Device unknown connection state: \(deviceId)", tag: "MuseChannelHandler")
             emitEvent(type: "connectionStatus", data: [
                 "id": deviceId,
                 "connectionState": "UNKNOWN",
