@@ -6,7 +6,7 @@ import Foundation
 /// 
 /// - Parameters:
 ///   - emitter: The event emitter for sending events to Flutter
-class MuseService: Callbacks {
+nclass MuseService: Callbacks, EventEmitter {
     private let emitter: EventEmitter
     private let deviceRegistry: DeviceRegistry
     private let deviceInfoMapper: DeviceInfoMapper
@@ -30,6 +30,12 @@ class MuseService: Callbacks {
         
         // Start the Muse SDK event loop
         IXNRunEventLoop()
+    }
+    
+    // MARK: - EventEmitter Implementation
+    
+    func emitEvent(type: String, data: [String: Any]) {
+        emitter.emitEvent(type: type, data: data)
     }
     
     // MARK: - Callbacks Implementation
@@ -58,11 +64,84 @@ class MuseService: Callbacks {
     
     func connectDevice(deviceId: String, result: @escaping FlutterResult) {
         MuseLogger.info("Connecting to device: \(deviceId)", tag: "MuseService")
+        
+        // Find the device in discovered devices
+        guard let muse = deviceRegistry.getDiscoveredDevice(deviceId: deviceId) else {
+            MuseLogger.warn("Device not found: \(deviceId)", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        // Critical: Stop listening before connecting (required by iOS SDK)
+        if isScanning {
+            museManager.stopListening()
+            isScanning = false
+        }
+        
+        // Register connection listener for this device
+        muse.register(ConnectionListenerAdapter(
+            museService: self,
+            deviceRegistry: deviceRegistry,
+            deviceInfoMapper: deviceInfoMapper,
+            emitter: emitter
+        ))
+        
+        // Use runAsynchronously for easier connection management
+        muse.runAsynchronously()
+        
+        // Store the device as connecting
+        deviceRegistry.addConnectedDevice(muse, deviceId: deviceId)
+        
+        // Emit connection status
+        emitter.emitEvent(type: "connectionStatus", data: [
+            "id": deviceId,
+            "connectionState": "CONNECTING",
+            "message": "Connecting to device..."
+        ])
+        
         result(true)
     }
     
     func disconnectDevice(deviceId: String?, result: @escaping FlutterResult) {
-        MuseLogger.info("Disconnecting device: \(deviceId ?? "all")", tag: "MuseService")
+        let targetDeviceId = deviceId ?? "all"
+        MuseLogger.info("Disconnecting device: \(targetDeviceId)", tag: "MuseService")
+        
+        if let deviceId = deviceId {
+            // Disconnect specific device
+            guard let muse = deviceRegistry.getConnectedDevice(deviceId: deviceId) else {
+                MuseLogger.warn("Connected device not found: \(deviceId)", tag: "MuseService")
+                result(false)
+                return
+            }
+            
+            // Disconnect the device
+            muse.disconnect()
+            
+            // Remove from connected devices
+            deviceRegistry.removeConnectedDevice(deviceId: deviceId)
+            
+            // Emit disconnection status
+            emitter.emitEvent(type: "connectionStatus", data: [
+                "id": deviceId,
+                "connectionState": "DISCONNECTED",
+                "message": "Device disconnected"
+            ])
+        } else {
+            // Disconnect all devices
+            let connectedDevices = deviceRegistry.getAllConnectedDevices()
+            for (deviceId, muse) in connectedDevices {
+                muse.disconnect()
+                deviceRegistry.removeConnectedDevice(deviceId: deviceId)
+                
+                // Emit disconnection status for each device
+                emitter.emitEvent(type: "connectionStatus", data: [
+                    "id": deviceId,
+                    "connectionState": "DISCONNECTED",
+                    "message": "Device disconnected"
+                ])
+            }
+        }
+        
         result(true)
     }
     

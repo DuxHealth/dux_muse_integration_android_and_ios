@@ -4,7 +4,7 @@ import Foundation
 class DeviceInfoMapper {
     
     /// Maps IXNMuse to DeviceInfo
-    static func mapToDeviceInfo(from muse: IXNMuse, isConnected: Bool = false) -> DeviceInfo {
+    func mapToDeviceInfo(from muse: IXNMuse, isConnected: Bool = false) -> DeviceInfo {
         let rawDeviceId = muse.getMacAddress() ?? "unknown"
         let deviceId = convertUuidToMacAddress(rawDeviceId)
         
@@ -37,7 +37,7 @@ class DeviceInfoMapper {
     }
     
     /// Converts UUID from SDK to MAC address format
-    private static func convertUuidToMacAddress(_ uuid: String) -> String {
+    private func convertUuidToMacAddress(_ uuid: String) -> String {
         // Remove hyphens and convert to MAC format
         let cleanUuid = uuid.replacingOccurrences(of: "-", with: "")
         let macAddress = String(cleanUuid.prefix(12))
@@ -55,7 +55,7 @@ class DeviceInfoMapper {
     }
     
     /// Converts IXNMuseModel enum to string
-    private static func convertMuseModelToString(_ model: IXNMuseModel) -> String {
+    private func convertMuseModelToString(_ model: IXNMuseModel) -> String {
         switch model.rawValue {
         case 0: return "MU_01" // IXNMuseModelMu01
         case 1: return "MU_02" // IXNMuseModelMu02
