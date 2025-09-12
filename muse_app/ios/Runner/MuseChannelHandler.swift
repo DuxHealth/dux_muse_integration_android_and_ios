@@ -1,6 +1,5 @@
 import Flutter
 import UIKit
-import Muse
 
 /// Handles Flutter platform channel communication for Muse SDK operations on iOS.
 /// 
@@ -16,7 +15,7 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
     private var eventSink: FlutterEventSink?
     
     // Muse SDK components
-    private let museManager = IXNMuseManagerIos.sharedManager()
+    private let museManager: IXNMuseManagerIos
     private var discoveredMuses: [String: IXNMuse] = [:]
     private var connectedMuses: [String: IXNMuse] = [:]
     private var isScanning = false
@@ -26,6 +25,12 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
     init(messenger: FlutterBinaryMessenger) {
         self.methodChannel = FlutterMethodChannel(name: "muse_methods", binaryMessenger: messenger)
         self.eventChannel = FlutterEventChannel(name: "muse_events", binaryMessenger: messenger)
+        
+        // Initialize Muse manager
+        guard let manager = IXNMuseManagerIos.sharedManager() else {
+            fatalError("Failed to initialize Muse manager")
+        }
+        self.museManager = manager
         
         super.init()
         
@@ -389,7 +394,7 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
             "connectionState": "DISCONNECTED",
             "rssi": muse.getRssi(),
             "model": muse.getModel().rawValue,
-            "firmwareVersion": muse.getFirmwareVersion() ?? "unknown",
+            "firmwareVersion": "unknown", // Not available in iOS SDK
             "batteryLevel": 0, // Will be updated when connected
             "lastSeen": Int(Date().timeIntervalSince1970 * 1000),
             "isPaired": false
