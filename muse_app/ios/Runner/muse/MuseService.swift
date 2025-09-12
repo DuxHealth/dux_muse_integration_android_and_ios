@@ -6,7 +6,7 @@ import Foundation
 /// 
 /// - Parameters:
 ///   - emitter: The event emitter for sending events to Flutter
-nclass MuseService: Callbacks, EventEmitter {
+class MuseService: Callbacks, EventEmitter {
     private let emitter: EventEmitter
     private let deviceRegistry: DeviceRegistry
     private let deviceInfoMapper: DeviceInfoMapper
@@ -15,6 +15,9 @@ nclass MuseService: Callbacks, EventEmitter {
     // Muse SDK components
     private let museManager: IXNMuseManagerIos
     private var isScanning = false
+    private var isDataStreaming = false
+    private var activeSignals: Set<String> = []
+    private var dataListenerAdapter: DataListenerAdapter?
     
     init(emitter: EventEmitter, deviceRegistry: DeviceRegistry, deviceInfoMapper: DeviceInfoMapper, permissionManager: PermissionManager) {
         self.emitter = emitter
@@ -30,6 +33,14 @@ nclass MuseService: Callbacks, EventEmitter {
         
         // Start the Muse SDK event loop
         IXNRunEventLoop()
+        
+        // Initialize data listener adapter
+        self.dataListenerAdapter = DataListenerAdapter(
+            museService: self,
+            deviceRegistry: deviceRegistry,
+            deviceInfoMapper: deviceInfoMapper,
+            emitter: emitter
+        )
     }
     
     // MARK: - EventEmitter Implementation
@@ -146,22 +157,111 @@ nclass MuseService: Callbacks, EventEmitter {
     }
     
     func startDataStream(deviceId: String?, result: @escaping FlutterResult) {
-        MuseLogger.info("Starting data stream for device: \(deviceId ?? "all")", tag: "MuseService")
+        let targetDeviceId = deviceId ?? "all"
+        MuseLogger.info("Starting data stream for device: \(targetDeviceId)", tag: "MuseService")
+        
+        if let deviceId = deviceId {
+            // Start data stream for specific device
+            guard let muse = deviceRegistry.getConnectedDevice(deviceId: deviceId) else {
+                MuseLogger.warn("Connected device not found for data streaming: \(deviceId)", tag: "MuseService")
+                result(false)
+                return
+            }
+            
+            // Enable data transmission
+            muse.enableDataTransmission(true)
+            isDataStreaming = true
+            
+            MuseLogger.info("Started data streaming for device: \(deviceId)", tag: "MuseService")
+        } else {
+            // Start data stream for all connected devices
+            let connectedDevices = deviceRegistry.getAllConnectedDevices()
+            for (deviceId, muse) in connectedDevices {
+                muse.enableDataTransmission(true)
+            }
+            isDataStreaming = true
+            
+            MuseLogger.info("Started data streaming for all devices: \(connectedDevices.count) devices", tag: "MuseService")
+        }
+        
         result(true)
     }
     
     func stopDataStream(deviceId: String?, result: @escaping FlutterResult) {
-        MuseLogger.info("Stopping data stream for device: \(deviceId ?? "all")", tag: "MuseService")
+        let targetDeviceId = deviceId ?? "all"
+        MuseLogger.info("Stopping data stream for device: \(targetDeviceId)", tag: "MuseService")
+        
+        if let deviceId = deviceId {
+            // Stop data stream for specific device
+            guard let muse = deviceRegistry.getConnectedDevice(deviceId: deviceId) else {
+                MuseLogger.warn("Connected device not found for stopping data stream: \(deviceId)", tag: "MuseService")
+                result(false)
+                return
+            }
+            
+            // Disable data transmission
+            muse.enableDataTransmission(false)
+            
+            MuseLogger.info("Stopped data streaming for device: \(deviceId)", tag: "MuseService")
+        } else {
+            // Stop data stream for all connected devices
+            let connectedDevices = deviceRegistry.getAllConnectedDevices()
+            for (deviceId, muse) in connectedDevices {
+                muse.enableDataTransmission(false)
+            }
+            isDataStreaming = false
+            
+            MuseLogger.info("Stopped data streaming for all devices: \(connectedDevices.count) devices", tag: "MuseService")
+        }
+        
         result(true)
     }
     
     func startEeg(deviceId: String, result: @escaping FlutterResult) {
         MuseLogger.info("Starting EEG for device: \(deviceId)", tag: "MuseService")
+        
+        // Find the connected device
+        guard let muse = deviceRegistry.getConnectedDevice(deviceId: deviceId) else {
+            MuseLogger.warn("Device not found for starting EEG: \(deviceId)", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        // Register data listener for EEG packets
+        guard let dataListener = dataListenerAdapter else {
+            MuseLogger.error("Data listener adapter not initialized", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        muse.register(dataListener, type: IXNMuseDataPacketType.eeg)
+        activeSignals.insert("eeg")
+        
+        MuseLogger.info("Started EEG streaming for device: \(deviceId)", tag: "MuseService")
         result(true)
     }
     
     func stopEeg(deviceId: String, result: @escaping FlutterResult) {
         MuseLogger.info("Stopping EEG for device: \(deviceId)", tag: "MuseService")
+        
+        // Find the connected device
+        guard let muse = deviceRegistry.getConnectedDevice(deviceId: deviceId) else {
+            MuseLogger.warn("Device not found for stopping EEG: \(deviceId)", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        // Unregister data listener for EEG packets
+        guard let dataListener = dataListenerAdapter else {
+            MuseLogger.error("Data listener adapter not initialized", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        muse.unregisterDataListener(dataListener, type: IXNMuseDataPacketType.eeg)
+        activeSignals.remove("eeg")
+        
+        MuseLogger.info("Stopped EEG streaming for device: \(deviceId)", tag: "MuseService")
         result(true)
     }
     

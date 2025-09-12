@@ -4,11 +4,13 @@ import Foundation
 class DataListenerAdapter: NSObject, IXNMuseDataListener {
     private let museService: MuseService
     private let deviceRegistry: DeviceRegistry
+    private let deviceInfoMapper: DeviceInfoMapper
     private let emitter: EventEmitter
     
-    init(museService: MuseService, deviceRegistry: DeviceRegistry, emitter: EventEmitter) {
+    init(museService: MuseService, deviceRegistry: DeviceRegistry, deviceInfoMapper: DeviceInfoMapper, emitter: EventEmitter) {
         self.museService = museService
         self.deviceRegistry = deviceRegistry
+        self.deviceInfoMapper = deviceInfoMapper
         self.emitter = emitter
         super.init()
     }
@@ -78,12 +80,28 @@ class DataListenerAdapter: NSObject, IXNMuseDataListener {
         
         // Get EEG values (4 channels: EEG1, EEG2, EEG3, EEG4)
         if let values = packet.values() as? [NSNumber] {
-            payload["channels"] = [
+            var channels: [String: Double] = [
                 "EEG1": values.count > 0 ? values[0].doubleValue : 0.0,
                 "EEG2": values.count > 1 ? values[1].doubleValue : 0.0,
                 "EEG3": values.count > 2 ? values[2].doubleValue : 0.0,
                 "EEG4": values.count > 3 ? values[3].doubleValue : 0.0
             ]
+            
+            // Add AUX channels based on device model
+            // MS_03 has AUX1-4, others have AUX_LEFT/RIGHT
+            if values.count > 7 {
+                // MS_03 model with AUX1-4
+                channels["AUX1"] = values.count > 4 ? values[4].doubleValue : 0.0
+                channels["AUX2"] = values.count > 5 ? values[5].doubleValue : 0.0
+                channels["AUX3"] = values.count > 6 ? values[6].doubleValue : 0.0
+                channels["AUX4"] = values.count > 7 ? values[7].doubleValue : 0.0
+            } else if values.count > 5 {
+                // Other models with AUX_LEFT/RIGHT
+                channels["AUX_LEFT"] = values.count > 4 ? values[4].doubleValue : 0.0
+                channels["AUX_RIGHT"] = values.count > 5 ? values[5].doubleValue : 0.0
+            }
+            
+            payload["channels"] = channels
         }
         
         // Add timestamp

@@ -210,9 +210,9 @@ Implement the following methods in Swift, returning the same shapes/types as And
 - Verify: Connect/Disconnect lifecycle, reconnect delay
 
 5) EEG streaming (first data path)
-- Implementation note: Stream only essential EEG data first; keep the mapping minimal and mirror Android’s packet shapes.
-- Implement: `startDataStream`, `stopDataStream`, `startEeg`/`stopEeg`, map `EEG` data packets
-- Verify: Dart `eegStream` receives packets; counts increment in `DeviceSignalState`
+- Implementation note: Stream essential EEG data including AUX channels; keep the mapping minimal and mirror Android's packet shapes.
+- Implement: `startDataStream`, `stopDataStream`, `startEeg`/`stopEeg`, map `EEG` data packets with AUX channels
+- Verify: Dart `eegStream` receives packets with EEG1-4 and AUX channels; counts increment in `DeviceSignalState`
 
 6) PPG + quality + artifacts
 - Implementation note: Add the smallest surface to emit PPG and quality/artifact events; reuse existing event types and structures.
