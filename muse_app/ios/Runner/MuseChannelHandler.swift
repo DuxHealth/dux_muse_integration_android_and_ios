@@ -20,6 +20,10 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
     private var connectedMuses: [String: IXNMuse] = [:]
     private var isScanning = false
     
+    // Data streaming state
+    private var isDataStreaming = false
+    private var activeSignals: Set<String> = []
+    
     // MARK: - Initialization
     
     init(messenger: FlutterBinaryMessenger) {
@@ -273,8 +277,8 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
         
         // Emit disconnection status
         emitEvent(type: "connectionStatus", data: [
-            "deviceId": deviceId,
-            "status": "DISCONNECTED",
+            "id": deviceId,
+            "connectionState": "DISCONNECTED",
             "message": "Device disconnected"
         ])
         
@@ -284,25 +288,96 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
     // MARK: - Data Streaming (Placeholder for Milestone 3)
     
     private func handleStartDataStream(call: FlutterMethodCall, result: @escaping FlutterResult) {
-        // TODO: Implement in Milestone 3
-        result(false)
+        guard let args = call.arguments as? [String: Any],
+              let deviceId = args["deviceId"] as? String else {
+            result(false)
+            return
+        }
+        
+        // Find the connected device
+        guard let muse = connectedMuses[deviceId] else {
+            print("Device not found for data streaming: \(deviceId)")
+            result(false)
+            return
+        }
+        
+        // Start data transmission
+        muse.enableDataTransmission(true)
+        isDataStreaming = true
+        
+        print("Started data streaming for device: \(deviceId)")
+        result(true)
     }
     
     private func handleStopDataStream(call: FlutterMethodCall, result: @escaping FlutterResult) {
-        // TODO: Implement in Milestone 3
-        result(false)
+        guard let args = call.arguments as? [String: Any],
+              let deviceId = args["deviceId"] as? String else {
+            result(false)
+            return
+        }
+        
+        // Find the connected device
+        guard let muse = connectedMuses[deviceId] else {
+            print("Device not found for stopping data streaming: \(deviceId)")
+            result(false)
+            return
+        }
+        
+        // Stop data transmission
+        muse.enableDataTransmission(false)
+        isDataStreaming = false
+        
+        // Clear active signals
+        activeSignals.removeAll()
+        
+        print("Stopped data streaming for device: \(deviceId)")
+        result(true)
     }
     
     // MARK: - Signal Control (Placeholders for later milestones)
     
     private func handleStartEeg(call: FlutterMethodCall, result: @escaping FlutterResult) {
-        // TODO: Implement in Milestone 3
-        result(false)
+        guard let args = call.arguments as? [String: Any],
+              let deviceId = args["deviceId"] as? String else {
+            result(false)
+            return
+        }
+        
+        // Find the connected device
+        guard let muse = connectedMuses[deviceId] else {
+            print("Device not found for starting EEG: \(deviceId)")
+            result(false)
+            return
+        }
+        
+        // Register data listener for EEG packets
+        muse.register(self, type: IXNMuseDataPacketType.eeg)
+        activeSignals.insert("eeg")
+        
+        print("Started EEG streaming for device: \(deviceId)")
+        result(true)
     }
     
     private func handleStopEeg(call: FlutterMethodCall, result: @escaping FlutterResult) {
-        // TODO: Implement in Milestone 3
-        result(false)
+        guard let args = call.arguments as? [String: Any],
+              let deviceId = args["deviceId"] as? String else {
+            result(false)
+            return
+        }
+        
+        // Find the connected device
+        guard let muse = connectedMuses[deviceId] else {
+            print("Device not found for stopping EEG: \(deviceId)")
+            result(false)
+            return
+        }
+        
+        // Unregister data listener for EEG packets
+        muse.unregisterDataListener(self, type: IXNMuseDataPacketType.eeg)
+        activeSignals.remove("eeg")
+        
+        print("Stopped EEG streaming for device: \(deviceId)")
+        result(true)
     }
     
     private func handleStartPpg(call: FlutterMethodCall, result: @escaping FlutterResult) {
@@ -412,18 +487,253 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
     // MARK: - Preset Management (Placeholders for Milestone 6)
     
     private func handleGetSupportedPresets(call: FlutterMethodCall, result: @escaping FlutterResult) {
-        // TODO: Implement in Milestone 6
+        // Note: getSupportedPresets is handled by Dart PresetManager using PresetsConfig
+        // This method should not be called by the Flutter app, but we return empty list for safety
+        print("Warning: getSupportedPresets called on native side - this should be handled by Dart")
         result([])
     }
     
     private func handleGetCurrentPreset(call: FlutterMethodCall, result: @escaping FlutterResult) {
-        // TODO: Implement in Milestone 6
-        result(nil)
+        guard let args = call.arguments as? [String: Any],
+              let deviceId = args["deviceId"] as? String else {
+            result(nil)
+            return
+        }
+        
+        // Find the connected device
+        guard let muse = connectedMuses[deviceId] else {
+            print("Device not found for getting preset: \(deviceId)")
+            result(nil)
+            return
+        }
+        
+        // Get configuration to access current preset
+        guard let config = muse.getConfiguration() else {
+            print("Configuration not available for device: \(deviceId)")
+            result(nil)
+            return
+        }
+        
+        let currentPreset = config.getPreset()
+        let presetString = presetToString(currentPreset)
+        
+        print("Current preset for device \(deviceId): \(presetString)")
+        result(presetString)
     }
     
     private func handleSetPreset(call: FlutterMethodCall, result: @escaping FlutterResult) {
-        // TODO: Implement in Milestone 6
-        result(false)
+        guard let args = call.arguments as? [String: Any],
+              let deviceId = args["deviceId"] as? String,
+              let presetString = args["preset"] as? String else {
+            result(false)
+            return
+        }
+        
+        // Find the connected device
+        guard let muse = connectedMuses[deviceId] else {
+            print("Device not found for setting preset: \(deviceId)")
+            result(false)
+            return
+        }
+        
+        // Convert string to preset enum
+        guard let preset = stringToPreset(presetString) else {
+            print("Invalid preset string: \(presetString)")
+            result(false)
+            return
+        }
+        
+        // Set the preset
+        muse.setPreset(preset)
+        
+        print("Set preset \(presetString) for device: \(deviceId)")
+        result(true)
+    }
+    
+    // MARK: - Preset Helper Functions
+    
+    /// Converts IXNMusePreset enum to string
+    private func presetToString(_ preset: IXNMusePreset) -> String {
+        switch preset {
+        case IXNMusePreset.preset10:
+            return "PRESET_10"
+        case IXNMusePreset.preset12:
+            return "PRESET_12"
+        case IXNMusePreset.preset14:
+            return "PRESET_14"
+        case IXNMusePreset.preset20:
+            return "PRESET_20"
+        case IXNMusePreset.preset21:
+            return "PRESET_21"
+        case IXNMusePreset.preset22:
+            return "PRESET_22"
+        case IXNMusePreset.preset23:
+            return "PRESET_23"
+        case IXNMusePreset.presetAb:
+            return "PRESET_AB"
+        case IXNMusePreset.presetAd:
+            return "PRESET_AD"
+        case IXNMusePreset.preset31:
+            return "PRESET_31"
+        case IXNMusePreset.preset32:
+            return "PRESET_32"
+        case IXNMusePreset.preset50:
+            return "PRESET_50"
+        case IXNMusePreset.preset51:
+            return "PRESET_51"
+        case IXNMusePreset.preset52:
+            return "PRESET_52"
+        case IXNMusePreset.preset53:
+            return "PRESET_53"
+        case IXNMusePreset.preset54:
+            return "PRESET_54"
+        case IXNMusePreset.preset55:
+            return "PRESET_55"
+        case IXNMusePreset.preset60:
+            return "PRESET_60"
+        case IXNMusePreset.preset61:
+            return "PRESET_61"
+        case IXNMusePreset.preset63:
+            return "PRESET_63"
+        case IXNMusePreset.preset1021:
+            return "PRESET_1021"
+        case IXNMusePreset.preset1022:
+            return "PRESET_1022"
+        case IXNMusePreset.preset1023:
+            return "PRESET_1023"
+        case IXNMusePreset.preset1024:
+            return "PRESET_1024"
+        case IXNMusePreset.preset1025:
+            return "PRESET_1025"
+        case IXNMusePreset.preset1026:
+            return "PRESET_1026"
+        case IXNMusePreset.preset1027:
+            return "PRESET_1027"
+        case IXNMusePreset.preset1028:
+            return "PRESET_1028"
+        case IXNMusePreset.preset1029:
+            return "PRESET_1029"
+        case IXNMusePreset.preset102A:
+            return "PRESET_102A"
+        case IXNMusePreset.preset1031:
+            return "PRESET_1031"
+        case IXNMusePreset.preset1032:
+            return "PRESET_1032"
+        case IXNMusePreset.preset1033:
+            return "PRESET_1033"
+        case IXNMusePreset.preset1034:
+            return "PRESET_1034"
+        case IXNMusePreset.preset1035:
+            return "PRESET_1035"
+        case IXNMusePreset.preset1036:
+            return "PRESET_1036"
+        case IXNMusePreset.preset1041:
+            return "PRESET_1041"
+        case IXNMusePreset.preset1042:
+            return "PRESET_1042"
+        case IXNMusePreset.preset1043:
+            return "PRESET_1043"
+        case IXNMusePreset.preset1044:
+            return "PRESET_1044"
+        case IXNMusePreset.preset1045:
+            return "PRESET_1045"
+        case IXNMusePreset.preset1046:
+            return "PRESET_1046"
+        default:
+            return "UNKNOWN"
+        }
+    }
+    
+    /// Converts string to IXNMusePreset enum
+    private func stringToPreset(_ presetString: String) -> IXNMusePreset? {
+        switch presetString {
+        case "PRESET_10":
+            return IXNMusePreset.preset10
+        case "PRESET_12":
+            return IXNMusePreset.preset12
+        case "PRESET_14":
+            return IXNMusePreset.preset14
+        case "PRESET_20":
+            return IXNMusePreset.preset20
+        case "PRESET_21":
+            return IXNMusePreset.preset21
+        case "PRESET_22":
+            return IXNMusePreset.preset22
+        case "PRESET_23":
+            return IXNMusePreset.preset23
+        case "PRESET_AB":
+            return IXNMusePreset.presetAb
+        case "PRESET_AD":
+            return IXNMusePreset.presetAd
+        case "PRESET_31":
+            return IXNMusePreset.preset31
+        case "PRESET_32":
+            return IXNMusePreset.preset32
+        case "PRESET_50":
+            return IXNMusePreset.preset50
+        case "PRESET_51":
+            return IXNMusePreset.preset51
+        case "PRESET_52":
+            return IXNMusePreset.preset52
+        case "PRESET_53":
+            return IXNMusePreset.preset53
+        case "PRESET_54":
+            return IXNMusePreset.preset54
+        case "PRESET_55":
+            return IXNMusePreset.preset55
+        case "PRESET_60":
+            return IXNMusePreset.preset60
+        case "PRESET_61":
+            return IXNMusePreset.preset61
+        case "PRESET_63":
+            return IXNMusePreset.preset63
+        case "PRESET_1021":
+            return IXNMusePreset.preset1021
+        case "PRESET_1022":
+            return IXNMusePreset.preset1022
+        case "PRESET_1023":
+            return IXNMusePreset.preset1023
+        case "PRESET_1024":
+            return IXNMusePreset.preset1024
+        case "PRESET_1025":
+            return IXNMusePreset.preset1025
+        case "PRESET_1026":
+            return IXNMusePreset.preset1026
+        case "PRESET_1027":
+            return IXNMusePreset.preset1027
+        case "PRESET_1028":
+            return IXNMusePreset.preset1028
+        case "PRESET_1029":
+            return IXNMusePreset.preset1029
+        case "PRESET_102A":
+            return IXNMusePreset.preset102A
+        case "PRESET_1031":
+            return IXNMusePreset.preset1031
+        case "PRESET_1032":
+            return IXNMusePreset.preset1032
+        case "PRESET_1033":
+            return IXNMusePreset.preset1033
+        case "PRESET_1034":
+            return IXNMusePreset.preset1034
+        case "PRESET_1035":
+            return IXNMusePreset.preset1035
+        case "PRESET_1036":
+            return IXNMusePreset.preset1036
+        case "PRESET_1041":
+            return IXNMusePreset.preset1041
+        case "PRESET_1042":
+            return IXNMusePreset.preset1042
+        case "PRESET_1043":
+            return IXNMusePreset.preset1043
+        case "PRESET_1044":
+            return IXNMusePreset.preset1044
+        case "PRESET_1045":
+            return IXNMusePreset.preset1045
+        case "PRESET_1046":
+            return IXNMusePreset.preset1046
+        default:
+            return nil
+        }
     }
     
     // MARK: - Device Info (Placeholders for Milestone 7)
@@ -510,6 +820,149 @@ extension MuseChannelHandler: IXNMuseListener {
             "devices": devices,
             "scanActive": isScanning
         ])
+    }
+}
+
+// MARK: - IXNMuseDataListener
+
+extension MuseChannelHandler: IXNMuseDataListener {
+    
+    func receive(_ packet: IXNMuseDataPacket?, muse: IXNMuse?) {
+        guard let packet = packet else { return }
+        // Get device ID from the muse object
+        let deviceId = getDeviceId(for: muse)
+        
+        // Map packet type to our event type
+        let packetType = packet.packetType()
+        let eventType = mapPacketTypeToEventType(packetType)
+        
+        // Create payload based on packet type
+        var payload: [String: Any] = [:]
+        
+        switch packetType {
+        case IXNMuseDataPacketType.eeg:
+            payload = createEegPayload(from: packet)
+        case IXNMuseDataPacketType.ppg:
+            payload = createPpgPayload(from: packet)
+        case IXNMuseDataPacketType.battery:
+            payload = createBatteryPayload(from: packet)
+        case IXNMuseDataPacketType.artifacts:
+            // Artifacts are handled by receiveMuseArtifactPacket method
+            return
+        default:
+            // For now, just log unsupported packet types
+            print("Unsupported packet type: \(packetType)")
+            return
+        }
+        
+        // Emit data packet event
+        emitEvent(type: "dataPacket", data: [
+            "deviceId": deviceId,
+            "type": eventType,
+            "payload": payload,
+            "app_timestamp": Int64(Date().timeIntervalSince1970 * 1000) // milliseconds
+        ])
+    }
+    
+    /// Maps Muse SDK packet types to our event types
+    private func mapPacketTypeToEventType(_ packetType: IXNMuseDataPacketType) -> String {
+        switch packetType {
+        case IXNMuseDataPacketType.eeg:
+            return "EEG"
+        case IXNMuseDataPacketType.ppg:
+            return "PPG"
+        case IXNMuseDataPacketType.battery:
+            return "BATTERY"
+        case IXNMuseDataPacketType.artifacts:
+            return "ARTIFACTS"
+        default:
+            return "UNKNOWN"
+        }
+    }
+    
+    /// Creates EEG payload from Muse data packet
+    private func createEegPayload(from packet: IXNMuseDataPacket) -> [String: Any] {
+        var payload: [String: Any] = [:]
+        
+        // Get EEG values (4 channels: EEG1, EEG2, EEG3, EEG4)
+        if let values = packet.values() as? [NSNumber] {
+            payload["channels"] = [
+                "EEG1": values.count > 0 ? values[0].doubleValue : 0.0,
+                "EEG2": values.count > 1 ? values[1].doubleValue : 0.0,
+                "EEG3": values.count > 2 ? values[2].doubleValue : 0.0,
+                "EEG4": values.count > 3 ? values[3].doubleValue : 0.0
+            ]
+        }
+        
+        // Add timestamp
+        payload["timestamp"] = packet.timestamp()
+        
+        return payload
+    }
+    
+    /// Creates PPG payload from Muse data packet
+    private func createPpgPayload(from packet: IXNMuseDataPacket) -> [String: Any] {
+        var payload: [String: Any] = [:]
+        
+        // Get PPG values (AMBIENT, IR, RED)
+        if let values = packet.values() as? [NSNumber] {
+            payload["channels"] = [
+                "AMBIENT": values.count > 0 ? values[0].doubleValue : 0.0,
+                "IR": values.count > 1 ? values[1].doubleValue : 0.0,
+                "RED": values.count > 2 ? values[2].doubleValue : 0.0
+            ]
+        }
+        
+        // Add timestamp
+        payload["timestamp"] = packet.timestamp()
+        
+        return payload
+    }
+    
+    /// Creates battery payload from Muse data packet
+    private func createBatteryPayload(from packet: IXNMuseDataPacket) -> [String: Any] {
+        var payload: [String: Any] = [:]
+        
+        if let values = packet.values() as? [NSNumber], values.count > 0 {
+            payload["battery_level"] = values[0].doubleValue
+        }
+        
+        // Add timestamp
+        payload["timestamp"] = packet.timestamp()
+        
+        return payload
+    }
+    
+    
+    func receive(_ packet: IXNMuseArtifactPacket, muse: IXNMuse?) {
+        // Get device ID from the muse object
+        let deviceId = getDeviceId(for: muse)
+        
+        // Create artifacts payload
+        let payload = createArtifactsPayload(from: packet)
+        
+        // Emit data packet event
+        emitEvent(type: "dataPacket", data: [
+            "deviceId": deviceId,
+            "type": "ARTIFACTS",
+            "payload": payload,
+            "app_timestamp": Int64(Date().timeIntervalSince1970 * 1000) // milliseconds
+        ])
+    }
+    
+    /// Creates artifacts payload from Muse artifact packet
+    private func createArtifactsPayload(from packet: IXNMuseArtifactPacket) -> [String: Any] {
+        var payload: [String: Any] = [:]
+        
+        // Get artifact values directly from properties
+        payload["headbandOn"] = packet.headbandOn
+        payload["blink"] = packet.blink
+        payload["jawClench"] = packet.jawClench
+        
+        // Add timestamp
+        payload["timestamp"] = packet.timestamp
+        
+        return payload
     }
 }
 
