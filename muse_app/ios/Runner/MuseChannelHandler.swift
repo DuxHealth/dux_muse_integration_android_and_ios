@@ -211,16 +211,74 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
         result(devices)
     }
     
-    // MARK: - Device Connection (Placeholder for Milestone 2)
+    // MARK: - Device Connection
     
     private func handleConnectDevice(call: FlutterMethodCall, result: @escaping FlutterResult) {
-        // TODO: Implement in Milestone 2
-        result(false)
+        guard let args = call.arguments as? [String: Any],
+              let deviceId = args["deviceId"] as? String else {
+            result(false)
+            return
+        }
+        
+        // Find the device in discovered devices
+        guard let muse = discoveredMuses[deviceId] else {
+            print("Device not found: \(deviceId)")
+            result(false)
+            return
+        }
+        
+        // Critical: Stop listening before connecting (required by iOS SDK)
+        if isScanning {
+            museManager.stopListening()
+            isScanning = false
+        }
+        
+        // Register connection listener for this device
+        muse.register(self)
+        
+        // Use runAsynchronously for easier connection management
+        muse.runAsynchronously()
+        
+        // Store the device as connecting
+        connectedMuses[deviceId] = muse
+        
+        // Emit connection status
+        emitEvent(type: "connectionStatus", data: [
+            "id": deviceId,
+            "connectionState": "CONNECTING",
+            "message": "Connecting to device..."
+        ])
+        
+        result(true)
     }
     
     private func handleDisconnectDevice(call: FlutterMethodCall, result: @escaping FlutterResult) {
-        // TODO: Implement in Milestone 2
-        result(false)
+        guard let args = call.arguments as? [String: Any],
+              let deviceId = args["deviceId"] as? String else {
+            result(false)
+            return
+        }
+        
+        // Find the connected device
+        guard let muse = connectedMuses[deviceId] else {
+            result(false)
+            return
+        }
+        
+        // Disconnect the device
+        muse.disconnect()
+        
+        // Remove from connected devices
+        connectedMuses.removeValue(forKey: deviceId)
+        
+        // Emit disconnection status
+        emitEvent(type: "connectionStatus", data: [
+            "deviceId": deviceId,
+            "status": "DISCONNECTED",
+            "message": "Device disconnected"
+        ])
+        
+        result(true)
     }
     
     // MARK: - Data Streaming (Placeholder for Milestone 3)
@@ -383,8 +441,9 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
     // MARK: - Helper Methods
     
     private func createDeviceMap(from muse: IXNMuse) -> [String: Any] {
-        // Use a stable identifier - iOS doesn't expose MAC addresses
-        let deviceId = muse.getMacAddress() ?? "unknown"
+        // iOS Muse SDK returns UUID format, but Flutter expects MAC address format
+        let rawDeviceId = muse.getMacAddress() ?? "unknown"
+        let deviceId = convertUuidToMacAddress(rawDeviceId)
         
         return [
             "id": deviceId,
@@ -400,6 +459,30 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
             "isPaired": false
         ]
     }
+    
+    /// Converts UUID format device ID to MAC address format for Flutter compatibility
+    private func convertUuidToMacAddress(_ uuid: String) -> String {
+        // If it's already in MAC format, return as-is
+        if uuid.contains(":") && uuid.count == 17 {
+            return uuid
+        }
+        
+        // If it's a UUID format, convert to MAC address format
+        // Remove hyphens and take first 12 characters
+        let cleanUuid = uuid.replacingOccurrences(of: "-", with: "")
+        let macPrefix = String(cleanUuid.prefix(12))
+        
+        // Format as MAC address (XX:XX:XX:XX:XX:XX)
+        var macAddress = ""
+        for (index, char) in macPrefix.enumerated() {
+            if index > 0 && index % 2 == 0 {
+                macAddress += ":"
+            }
+            macAddress += String(char)
+        }
+        
+        return macAddress
+    }
 }
 
 // MARK: - IXNMuseListener
@@ -413,7 +496,8 @@ extension MuseChannelHandler: IXNMuseListener {
         // Update our discovered devices
         discoveredMuses.removeAll()
         for muse in muses {
-            let deviceId = muse.getMacAddress() ?? "unknown"
+            let rawDeviceId = muse.getMacAddress() ?? "unknown"
+            let deviceId = convertUuidToMacAddress(rawDeviceId)
             discoveredMuses[deviceId] = muse
         }
         
@@ -426,5 +510,75 @@ extension MuseChannelHandler: IXNMuseListener {
             "devices": devices,
             "scanActive": isScanning
         ])
+    }
+}
+
+// MARK: - IXNMuseConnectionListener
+
+extension MuseChannelHandler: IXNMuseConnectionListener {
+    
+    func receive(_ packet: IXNMuseConnectionPacket, muse: IXNMuse?) {
+        // Get device ID from the muse object
+        let deviceId = getDeviceId(for: muse)
+        
+        switch packet.currentConnectionState {
+        case .connected:
+            print("Device connected: \(deviceId)")
+            emitEvent(type: "connectionStatus", data: [
+                "id": deviceId,
+                "connectionState": "CONNECTED",
+                "message": "Device connected successfully"
+            ])
+            
+        case .connecting:
+            print("Device connecting: \(deviceId)")
+            emitEvent(type: "connectionStatus", data: [
+                "id": deviceId,
+                "connectionState": "CONNECTING",
+                "message": "Connecting to device..."
+            ])
+            
+        case .disconnected:
+            print("Device disconnected: \(deviceId)")
+            // Remove from connected devices
+            connectedMuses.removeValue(forKey: deviceId)
+            emitEvent(type: "connectionStatus", data: [
+                "id": deviceId,
+                "connectionState": "DISCONNECTED",
+                "message": "Device disconnected"
+            ])
+            
+        case .needsUpdate:
+            print("Device needs update: \(deviceId)")
+            emitEvent(type: "connectionStatus", data: [
+                "id": deviceId,
+                "connectionState": "NEEDS_UPDATE",
+                "message": "Device firmware needs update"
+            ])
+            
+        case .unknown:
+            print("Device unknown state: \(deviceId)")
+            emitEvent(type: "connectionStatus", data: [
+                "id": deviceId,
+                "connectionState": "UNKNOWN",
+                "message": "Device in unknown state"
+            ])
+            
+        @unknown default:
+            print("Device unknown connection state: \(deviceId)")
+            emitEvent(type: "connectionStatus", data: [
+                "id": deviceId,
+                "connectionState": "UNKNOWN",
+                "message": "Device in unknown state"
+            ])
+        }
+    }
+    
+    /// Helper method to get device ID from muse object
+    private func getDeviceId(for muse: IXNMuse?) -> String {
+        guard let muse = muse else { return "unknown" }
+        
+        let rawDeviceId = muse.getMacAddress() ?? "unknown"
+        return convertUuidToMacAddress(rawDeviceId)
     }
 }
