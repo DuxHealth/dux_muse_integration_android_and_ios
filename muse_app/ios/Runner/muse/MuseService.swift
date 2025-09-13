@@ -267,11 +267,49 @@ class MuseService: Callbacks, EventEmitter {
     
     func startPpg(deviceId: String, result: @escaping FlutterResult) {
         MuseLogger.info("Starting PPG for device: \(deviceId)", tag: "MuseService")
+        
+        // Find the connected device
+        guard let muse = deviceRegistry.getConnectedDevice(deviceId: deviceId) else {
+            MuseLogger.warn("Device not found for starting PPG: \(deviceId)", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        // Register data listener for PPG packets
+        guard let dataListener = dataListenerAdapter else {
+            MuseLogger.error("Data listener adapter not initialized", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        muse.register(dataListener, type: IXNMuseDataPacketType.ppg)
+        activeSignals.insert("ppg")
+        
+        MuseLogger.info("Started PPG streaming for device: \(deviceId)", tag: "MuseService")
         result(true)
     }
     
     func stopPpg(deviceId: String, result: @escaping FlutterResult) {
         MuseLogger.info("Stopping PPG for device: \(deviceId)", tag: "MuseService")
+        
+        // Find the connected device
+        guard let muse = deviceRegistry.getConnectedDevice(deviceId: deviceId) else {
+            MuseLogger.warn("Device not found for stopping PPG: \(deviceId)", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        // Unregister data listener for PPG packets
+        guard let dataListener = dataListenerAdapter else {
+            MuseLogger.error("Data listener adapter not initialized", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        muse.unregisterDataListener(dataListener, type: IXNMuseDataPacketType.ppg)
+        activeSignals.remove("ppg")
+        
+        MuseLogger.info("Stopped PPG streaming for device: \(deviceId)", tag: "MuseService")
         result(true)
     }
     
@@ -297,11 +335,51 @@ class MuseService: Callbacks, EventEmitter {
     
     func startPpgQuality(deviceId: String, result: @escaping FlutterResult) {
         MuseLogger.info("Starting PPG quality for device: \(deviceId)", tag: "MuseService")
+        
+        // Find the connected device
+        guard let muse = deviceRegistry.getConnectedDevice(deviceId: deviceId) else {
+            MuseLogger.warn("Device not found for starting PPG quality: \(deviceId)", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        // Register data listener for PPG quality packets
+        guard let dataListener = dataListenerAdapter else {
+            MuseLogger.error("Data listener adapter not initialized", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        muse.register(dataListener, type: IXNMuseDataPacketType.isPpgGood)
+        muse.register(dataListener, type: IXNMuseDataPacketType.isHeartGood)
+        activeSignals.insert("ppg_quality")
+        
+        MuseLogger.info("Started PPG quality streaming for device: \(deviceId)", tag: "MuseService")
         result(true)
     }
     
     func stopPpgQuality(deviceId: String, result: @escaping FlutterResult) {
         MuseLogger.info("Stopping PPG quality for device: \(deviceId)", tag: "MuseService")
+        
+        // Find the connected device
+        guard let muse = deviceRegistry.getConnectedDevice(deviceId: deviceId) else {
+            MuseLogger.warn("Device not found for stopping PPG quality: \(deviceId)", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        // Unregister data listener for PPG quality packets
+        guard let dataListener = dataListenerAdapter else {
+            MuseLogger.error("Data listener adapter not initialized", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        muse.unregisterDataListener(dataListener, type: IXNMuseDataPacketType.isPpgGood)
+        muse.unregisterDataListener(dataListener, type: IXNMuseDataPacketType.isHeartGood)
+        activeSignals.remove("ppg_quality")
+        
+        MuseLogger.info("Stopped PPG quality streaming for device: \(deviceId)", tag: "MuseService")
         result(true)
     }
     
@@ -317,11 +395,49 @@ class MuseService: Callbacks, EventEmitter {
     
     func startArtifacts(deviceId: String, result: @escaping FlutterResult) {
         MuseLogger.info("Starting artifacts for device: \(deviceId)", tag: "MuseService")
+        
+        // Find the connected device
+        guard let muse = deviceRegistry.getConnectedDevice(deviceId: deviceId) else {
+            MuseLogger.warn("Device not found for starting artifacts: \(deviceId)", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        // Register artifact listener
+        guard let dataListener = dataListenerAdapter else {
+            MuseLogger.error("Data listener adapter not initialized", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        muse.registerArtifactListener(dataListener)
+        activeSignals.insert("artifacts")
+        
+        MuseLogger.info("Started artifacts streaming for device: \(deviceId)", tag: "MuseService")
         result(true)
     }
     
     func stopArtifacts(deviceId: String, result: @escaping FlutterResult) {
         MuseLogger.info("Stopping artifacts for device: \(deviceId)", tag: "MuseService")
+        
+        // Find the connected device
+        guard let muse = deviceRegistry.getConnectedDevice(deviceId: deviceId) else {
+            MuseLogger.warn("Device not found for stopping artifacts: \(deviceId)", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        // Unregister artifact listener
+        guard let dataListener = dataListenerAdapter else {
+            MuseLogger.error("Data listener adapter not initialized", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        muse.unregisterArtifactListener(dataListener)
+        activeSignals.remove("artifacts")
+        
+        MuseLogger.info("Stopped artifacts streaming for device: \(deviceId)", tag: "MuseService")
         result(true)
     }
     
@@ -372,11 +488,49 @@ class MuseService: Callbacks, EventEmitter {
     
     func getCurrentPreset(deviceId: String, result: @escaping FlutterResult) {
         MuseLogger.info("Getting current preset for device: \(deviceId)", tag: "MuseService")
-        result(nil)
+        
+        // Find the connected device
+        guard let muse = deviceRegistry.getConnectedDevice(deviceId: deviceId) else {
+            MuseLogger.warn("Device not found for getting preset: \(deviceId)", tag: "MuseService")
+            result(nil)
+            return
+        }
+        
+        // Get configuration to access current preset
+        guard let config = muse.getConfiguration() else {
+            MuseLogger.warn("Configuration not available for device: \(deviceId)", tag: "MuseService")
+            result(nil)
+            return
+        }
+        
+        let currentPreset = config.getPreset()
+        let presetString = DeviceInfoMapper.presetToString(currentPreset)
+        
+        MuseLogger.info("Current preset for device \(deviceId): \(presetString)", tag: "MuseService")
+        result(presetString)
     }
     
     func setPreset(deviceId: String, presetName: String, result: @escaping FlutterResult) {
         MuseLogger.info("Setting preset \(presetName) for device: \(deviceId)", tag: "MuseService")
+        
+        // Find the connected device
+        guard let muse = deviceRegistry.getConnectedDevice(deviceId: deviceId) else {
+            MuseLogger.warn("Device not found for setting preset: \(deviceId)", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        // Convert preset name to IXNMusePreset
+        guard let preset = DeviceInfoMapper.stringToPreset(presetName) else {
+            MuseLogger.warn("Invalid preset name: \(presetName)", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        // Set preset directly on the Muse object
+        muse.setPreset(preset)
+        
+        MuseLogger.info("Successfully set preset \(presetName) for device: \(deviceId)", tag: "MuseService")
         result(true)
     }
     

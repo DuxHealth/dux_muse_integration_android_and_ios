@@ -404,13 +404,47 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
     }
     
     private func handleStartPpg(call: FlutterMethodCall, result: @escaping FlutterResult) {
-        // TODO: Implement in Milestone 4
-        result(false)
+        guard let args = call.arguments as? [String: Any],
+              let deviceId = args["deviceId"] as? String else {
+            result(false)
+            return
+        }
+
+        // Find the connected device
+        guard let muse = connectedMuses[deviceId] else {
+            MuseLogger.warn("Device not found for starting PPG: \(deviceId)", tag: "MuseChannelHandler")
+            result(false)
+            return
+        }
+
+        // Register data listener for PPG packets
+        muse.register(self, type: IXNMuseDataPacketType.ppg)
+        activeSignals.insert("ppg")
+
+        MuseLogger.info("Started PPG streaming for device: \(deviceId)", tag: "MuseChannelHandler")
+        result(true)
     }
     
     private func handleStopPpg(call: FlutterMethodCall, result: @escaping FlutterResult) {
-        // TODO: Implement in Milestone 4
-        result(false)
+        guard let args = call.arguments as? [String: Any],
+              let deviceId = args["deviceId"] as? String else {
+            result(false)
+            return
+        }
+
+        // Find the connected device
+        guard let muse = connectedMuses[deviceId] else {
+            MuseLogger.warn("Device not found for stopping PPG: \(deviceId)", tag: "MuseChannelHandler")
+            result(false)
+            return
+        }
+
+        // Unregister data listener for PPG packets
+        muse.unregisterDataListener(self, type: IXNMuseDataPacketType.ppg)
+        activeSignals.remove("ppg")
+
+        MuseLogger.info("Stopped PPG streaming for device: \(deviceId)", tag: "MuseChannelHandler")
+        result(true)
     }
     
     private func handleStartFnir(call: FlutterMethodCall, result: @escaping FlutterResult) {

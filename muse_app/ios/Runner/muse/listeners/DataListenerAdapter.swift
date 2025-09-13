@@ -35,6 +35,10 @@ class DataListenerAdapter: NSObject, IXNMuseDataListener {
             payload = createPpgPayload(from: packet)
         case IXNMuseDataPacketType.battery:
             payload = createBatteryPayload(from: packet)
+        case IXNMuseDataPacketType.isPpgGood:
+            payload = createPpgQualityPayload(from: packet)
+        case IXNMuseDataPacketType.isHeartGood:
+            payload = createHeartQualityPayload(from: packet)
         case IXNMuseDataPacketType.artifacts:
             // Artifacts are handled by receiveMuseArtifactPacket method
             return
@@ -151,6 +155,40 @@ class DataListenerAdapter: NSObject, IXNMuseDataListener {
         ]
     }
     
+    private func createPpgQualityPayload(from packet: IXNMuseDataPacket) -> [String: Any] {
+        var payload: [String: Any] = [:]
+        
+        // Get PPG quality values (AMBIENT, IR, RED)
+        if let values = packet.values() as? [NSNumber] {
+            payload["channels"] = [
+                "AMBIENT": values.count > 0 ? values[0].boolValue : false,
+                "IR": values.count > 1 ? values[1].boolValue : false,
+                "RED": values.count > 2 ? values[2].boolValue : false
+            ]
+        }
+        
+        // Add timestamp
+        payload["timestamp"] = packet.timestamp()
+        
+        return payload
+    }
+    
+    private func createHeartQualityPayload(from packet: IXNMuseDataPacket) -> [String: Any] {
+        var payload: [String: Any] = [:]
+        
+        // Get heart quality value
+        if let values = packet.values() as? [NSNumber], values.count > 0 {
+            payload["channels"] = [
+                "HEART": values[0].boolValue
+            ]
+        }
+        
+        // Add timestamp
+        payload["timestamp"] = packet.timestamp()
+        
+        return payload
+    }
+    
     /// Maps Muse SDK packet types to our event types
     private func mapPacketTypeToEventType(_ packetType: IXNMuseDataPacketType) -> String {
         switch packetType {
@@ -160,6 +198,10 @@ class DataListenerAdapter: NSObject, IXNMuseDataListener {
             return "PPG"
         case IXNMuseDataPacketType.battery:
             return "BATTERY"
+        case IXNMuseDataPacketType.isPpgGood:
+            return "IS_PPG_GOOD"
+        case IXNMuseDataPacketType.isHeartGood:
+            return "IS_HEART_GOOD"
         case IXNMuseDataPacketType.artifacts:
             return "ARTIFACTS"
         default:

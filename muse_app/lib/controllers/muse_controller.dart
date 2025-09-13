@@ -796,8 +796,19 @@ class MuseController {
             PresetOption.fromMap({});
         state.updateSignalSupport(preset);
 
+        // Debug logging for preset update
+        _log.info(
+          'Updated signal support for preset $presetName: supportsEeg=${preset.supportsEeg}, supportsPpg=${preset.supportsPpg}',
+        );
+
         // Automatically stop unsupported signals
         await _stopUnsupportedSignals(deviceId, preset);
+
+        // Emit updated state to UI
+        _log.info(
+          'Emitting updated state to UI for device $deviceId: currentPreset=${state.currentPreset}, supportsPpg=${state.supportsPpg}',
+        );
+        _signalsController.add(Map.from(_deviceSignals));
       }
 
       return success;
@@ -837,12 +848,26 @@ class MuseController {
       ]);
 
       state.availablePresets = results[0] as List<PresetOption>;
-      state.currentPreset = results[1] as String?;
-      state.updateSignalSupport(
-        state.availablePresets.firstWhere(
-          (preset) => preset.name == state.currentPreset,
-          orElse: () => PresetOption.fromMap({}),
-        ),
+      final deviceCurrentPreset = results[1] as String?;
+
+      // Only update preset if we haven't recently set one, or if the device reports a different preset
+      if (state.currentPreset == null ||
+          state.currentPreset != deviceCurrentPreset) {
+        state.currentPreset = deviceCurrentPreset;
+
+        // Use preset manager to get preset info instead of searching available presets
+        final presetInfo = _presetManager.getPresetInfo(
+          state.currentPreset ?? '',
+        );
+        state.updateSignalSupport(presetInfo);
+      }
+
+      // Debug logging for preset info fetch
+      final currentPresetInfo = _presetManager.getPresetInfo(
+        state.currentPreset ?? '',
+      );
+      _log.info(
+        'Fetched preset info for ${state.currentPreset}: presetInfo=${currentPresetInfo?.name}, supportsEeg=${currentPresetInfo?.supportsEeg}, supportsPpg=${currentPresetInfo?.supportsPpg}',
       );
 
       _signalsController.add(Map.from(_deviceSignals));
@@ -865,11 +890,30 @@ class MuseController {
     final state = _deviceSignals[deviceId];
     if (state == null) return false;
 
-    return _presetManager.canStartSignal(
+    final canStart = _presetManager.canStartSignal(
       deviceId,
       signalType,
       state.currentPreset,
     );
+
+    // Debug logging for preset validation issues
+    if (!canStart && signalType.toLowerCase() == 'ppg') {
+      _log.warn(
+        'PPG signal blocked for device $deviceId. Current preset: ${state.currentPreset}',
+      );
+      final presetInfo = _presetManager.getPresetInfo(
+        state.currentPreset ?? '',
+      );
+      if (presetInfo != null) {
+        _log.warn(
+          'Preset info for ${state.currentPreset}: supportsEeg=${presetInfo.supportsEeg}, supportsPpg=${presetInfo.supportsPpg}',
+        );
+      } else {
+        _log.warn('No preset info found for preset: ${state.currentPreset}');
+      }
+    }
+
+    return canStart;
   }
 
   /// Get error message for unsupported signal.
