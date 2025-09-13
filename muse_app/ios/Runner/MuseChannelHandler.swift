@@ -735,6 +735,28 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
         }
     }
     
+    /// Converts IXNMuseModel enum to string
+    private func modelToString(_ model: IXNMuseModel) -> String {
+        switch model {
+        case IXNMuseModel.mu01:
+            return "MU-01"
+        case IXNMuseModel.mu02:
+            return "MU-02"
+        case IXNMuseModel.mu03:
+            return "MU-03"
+        case IXNMuseModel.mu04:
+            return "MU-04"
+        case IXNMuseModel.mu05:
+            return "MU-05"
+        case IXNMuseModel.mu06:
+            return "MU-06"
+        case IXNMuseModel.ms03:
+            return "MS-03"
+        default:
+            return "UNKNOWN"
+        }
+    }
+    
     /// Converts string to IXNMusePreset enum
     private func stringToPreset(_ presetString: String) -> IXNMusePreset? {
         switch presetString {
@@ -827,16 +849,72 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
         }
     }
     
-    // MARK: - Device Info (Placeholders for Milestone 7)
+    // MARK: - Device Info Handlers
     
     private func handleGetDeviceInfo(call: FlutterMethodCall, result: @escaping FlutterResult) {
-        // TODO: Implement in Milestone 7
-        result(nil)
+        guard let args = call.arguments as? [String: Any],
+              let deviceId = args["deviceId"] as? String else {
+            result(nil)
+            return
+        }
+        
+        // Find the connected device
+        guard let muse = connectedMuses[deviceId] else {
+            MuseLogger.warn("Device not found for getting device info: \(deviceId)", tag: "MuseChannelHandler")
+            result(nil)
+            return
+        }
+        
+        // Create device info map
+        let deviceInfo = createDeviceInfoMap(from: muse)
+        
+        MuseLogger.info("Got device info for device: \(deviceId)", tag: "MuseChannelHandler")
+        result(deviceInfo)
     }
     
     private func handleGetAllDeviceInfo(result: @escaping FlutterResult) {
-        // TODO: Implement in Milestone 7
-        result([])
+        // Get all connected devices
+        let allDevices = connectedMuses.values.map { muse in
+            createDeviceInfoMap(from: muse)
+        }
+        
+        MuseLogger.info("Got all device info: \(allDevices.count) devices", tag: "MuseChannelHandler")
+        result(allDevices)
+    }
+    
+    /// Creates device info map from Muse object
+    private func createDeviceInfoMap(from muse: IXNMuse) -> [String: Any] {
+        var deviceInfo: [String: Any] = [:]
+        
+        // Basic device info
+        deviceInfo["id"] = convertUuidToMacAddress(muse.getMacAddress() ?? "unknown")
+        deviceInfo["name"] = muse.getName() ?? "Unknown"
+        deviceInfo["address"] = convertUuidToMacAddress(muse.getMacAddress() ?? "unknown")
+        deviceInfo["isConnected"] = true
+        deviceInfo["connectionState"] = "CONNECTED"
+        deviceInfo["rssi"] = muse.getRssi()
+        deviceInfo["model"] = modelToString(muse.getModel())
+        
+        // Version info
+        if let version = muse.getVersion() {
+            deviceInfo["firmwareVersion"] = version.getFirmwareVersion()
+            deviceInfo["hardwareVersion"] = version.getHardwareVersion()
+        } else {
+            deviceInfo["firmwareVersion"] = "Unknown"
+        }
+        deviceInfo["lastSeen"] = Int64(Date().timeIntervalSince1970 * 1000) // milliseconds
+        deviceInfo["isPaired"] = true
+        
+        // Additional device-specific info
+        if let configuration = muse.getConfiguration() {
+            deviceInfo["preset"] = presetToString(configuration.getPreset())
+            deviceInfo["eegChannelCount"] = configuration.getEegChannelCount()
+            deviceInfo["batteryDataEnabled"] = configuration.getBatteryDataEnabled()
+            deviceInfo["batteryPercentRemaining"] = configuration.getBatteryPercentRemaining()
+            deviceInfo["batteryLevel"] = Int(configuration.getBatteryPercentRemaining())
+        }
+        
+        return deviceInfo
     }
     
     // MARK: - Helper Methods
