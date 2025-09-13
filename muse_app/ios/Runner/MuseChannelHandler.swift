@@ -448,13 +448,47 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
     }
     
     private func handleStartFnir(call: FlutterMethodCall, result: @escaping FlutterResult) {
-        // TODO: Implement in Milestone 5
-        result(false)
+        guard let args = call.arguments as? [String: Any],
+              let deviceId = args["deviceId"] as? String else {
+            result(false)
+            return
+        }
+
+        // Find the connected device
+        guard let muse = connectedMuses[deviceId] else {
+            MuseLogger.warn("Device not found for starting fNIR: \(deviceId)", tag: "MuseChannelHandler")
+            result(false)
+            return
+        }
+
+        // Register data listener for OPTICS packets
+        muse.register(self, type: IXNMuseDataPacketType.optics)
+        activeSignals.insert("fnir")
+
+        MuseLogger.info("Started fNIR streaming for device: \(deviceId)", tag: "MuseChannelHandler")
+        result(true)
     }
     
     private func handleStopFnir(call: FlutterMethodCall, result: @escaping FlutterResult) {
-        // TODO: Implement in Milestone 5
-        result(false)
+        guard let args = call.arguments as? [String: Any],
+              let deviceId = args["deviceId"] as? String else {
+            result(false)
+            return
+        }
+
+        // Find the connected device
+        guard let muse = connectedMuses[deviceId] else {
+            MuseLogger.warn("Device not found for stopping fNIR: \(deviceId)", tag: "MuseChannelHandler")
+            result(false)
+            return
+        }
+
+        // Unregister data listener for OPTICS packets
+        muse.unregisterDataListener(self, type: IXNMuseDataPacketType.optics)
+        activeSignals.remove("fnir")
+
+        MuseLogger.info("Stopped fNIR streaming for device: \(deviceId)", tag: "MuseChannelHandler")
+        result(true)
     }
     
     // MARK: - Quality Measurements (Placeholders for later milestones)
@@ -944,6 +978,8 @@ extension MuseChannelHandler: IXNMuseDataListener {
             payload = createEegPayload(from: packet)
         case IXNMuseDataPacketType.ppg:
             payload = createPpgPayload(from: packet)
+        case IXNMuseDataPacketType.optics:
+            payload = createOpticsPayload(from: packet)
         case IXNMuseDataPacketType.battery:
             payload = createBatteryPayload(from: packet)
         case IXNMuseDataPacketType.artifacts:
@@ -971,6 +1007,8 @@ extension MuseChannelHandler: IXNMuseDataListener {
             return "EEG"
         case IXNMuseDataPacketType.ppg:
             return "PPG"
+        case IXNMuseDataPacketType.optics:
+            return "OPTICS"
         case IXNMuseDataPacketType.battery:
             return "BATTERY"
         case IXNMuseDataPacketType.artifacts:
@@ -1011,6 +1049,25 @@ extension MuseChannelHandler: IXNMuseDataListener {
                 "IR": values.count > 1 ? values[1].doubleValue : 0.0,
                 "RED": values.count > 2 ? values[2].doubleValue : 0.0
             ]
+        }
+        
+        // Add timestamp
+        payload["timestamp"] = packet.timestamp()
+        
+        return payload
+    }
+    
+    /// Creates OPTICS payload from Muse data packet
+    private func createOpticsPayload(from packet: IXNMuseDataPacket) -> [String: Any] {
+        var payload: [String: Any] = [:]
+        
+        // Get OPTICS values (16 channels, units are microamps)
+        if let values = packet.values() as? [NSNumber] {
+            var channels: [String: Double] = [:]
+            for i in 0..<min(values.count, 16) {
+                channels["OPTICS\(i + 1)"] = values[i].doubleValue
+            }
+            payload["channels"] = channels
         }
         
         // Add timestamp
