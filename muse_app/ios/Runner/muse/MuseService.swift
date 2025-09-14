@@ -18,8 +18,6 @@ class MuseService: Callbacks, EventEmitter {
     private var isScanning = false
     private var isDataStreaming = false
     private var activeSignals: Set<String> = []
-    private var dataListenerAdapter: DataListenerAdapter?
-    
     // Data listener tracking (similar to Kotlin's dataListeners map)
     private var dataListeners: [String: [IXNMuseDataPacketType: IXNMuseDataListener]] = [:]
     private var artifactListeners: [String: IXNMuseArtifactListener] = [:]
@@ -43,18 +41,104 @@ class MuseService: Callbacks, EventEmitter {
         IXNRunEventLoop()
         
         // Initialize data listener adapter
-        self.dataListenerAdapter = DataListenerAdapter(
-            museService: self,
-            deviceRegistry: deviceRegistry,
-            deviceInfoMapper: deviceInfoMapper,
-            emitter: emitter
-        )
+        // DataListenerFactory is stateless, no initialization needed
     }
     
     // MARK: - EventEmitter Implementation
     
     func emitEvent(type: String, data: [String: Any]) {
         emitter.emitEvent(type: type, data: data)
+    }
+    
+    /// Maps Muse SDK packet types to our event types
+    private func mapPacketTypeToEventType(_ packetType: IXNMuseDataPacketType) -> String {
+        switch packetType {
+        case .eeg:
+            return "EEG"
+        case .ppg:
+            return "PPG"
+        case .battery:
+            return "BATTERY"
+        case .isPpgGood:
+            return "IS_PPG_GOOD"
+        case .isHeartGood:
+            return "IS_HEART_GOOD"
+        case .artifacts:
+            return "ARTIFACTS"
+        // Advanced/Derived Features - Band Powers
+        case .alphaAbsolute:
+            return "ALPHA_ABSOLUTE"
+        case .betaAbsolute:
+            return "BETA_ABSOLUTE"
+        case .deltaAbsolute:
+            return "DELTA_ABSOLUTE"
+        case .thetaAbsolute:
+            return "THETA_ABSOLUTE"
+        case .gammaAbsolute:
+            return "GAMMA_ABSOLUTE"
+        case .alphaRelative:
+            return "ALPHA_RELATIVE"
+        case .betaRelative:
+            return "BETA_RELATIVE"
+        case .deltaRelative:
+            return "DELTA_RELATIVE"
+        case .thetaRelative:
+            return "THETA_RELATIVE"
+        case .gammaRelative:
+            return "GAMMA_RELATIVE"
+        case .alphaScore:
+            return "ALPHA_SCORE"
+        case .betaScore:
+            return "BETA_SCORE"
+        case .deltaScore:
+            return "DELTA_SCORE"
+        case .thetaScore:
+            return "THETA_SCORE"
+        case .gammaScore:
+            return "GAMMA_SCORE"
+        // Advanced/Derived Features - Quality and Status
+        case .isGood:
+            return "IS_GOOD"
+        case .hsiPrecision:
+            return "HSI_PRECISION"
+        // Advanced/Derived Features - EEG Processing
+        case .notchFilteredEeg:
+            return "NOTCH_FILTERED_EEG"
+        case .varianceEeg:
+            return "VARIANCE_EEG"
+        case .varianceNotchFilteredEeg:
+            return "VARIANCE_NOTCH_FILTERED_EEG"
+        // Advanced/Derived Features - Quantization
+        case .quantization:
+            return "QUANTIZATION"
+        // Additional sensor data
+        case .optics:
+            return "OPTICS"
+        case .accelerometer:
+            return "ACCELEROMETER"
+        case .gyro:
+            return "GYRO"
+        case .magnetometer:
+            return "MAGNETOMETER"
+        case .pressure:
+            return "PRESSURE"
+        case .temperature:
+            return "TEMPERATURE"
+        case .ultraViolet:
+            return "ULTRA_VIOLET"
+        case .thermistor:
+            return "THERMISTOR"
+        case .isThermistorGood:
+            return "IS_THERMISTOR_GOOD"
+        case .avgBodyTemperature:
+            return "AVG_BODY_TEMPERATURE"
+        case .drlRef:
+            return "DRL_REF"
+        case .cloudComputed:
+            return "CLOUD_COMPUTED"
+        default:
+            return "UNKNOWN"
+        }
     }
     
     // MARK: - Callbacks Implementation
@@ -636,11 +720,6 @@ class MuseService: Callbacks, EventEmitter {
                 return false
             }
             
-            guard let dataListener = dataListenerAdapter else {
-                MuseLogger.error("Data listener adapter not initialized", tag: "MuseService")
-                return false
-            }
-            
             var allSuccessful = true
             for id in targetDeviceIds {
                 guard let muse = deviceRegistry.get(id) else {
@@ -655,14 +734,31 @@ class MuseService: Callbacks, EventEmitter {
                     continue
                 }
                 
+                // Create a specialized listener for this packet type using DataListenerFactory
+                let listener = DataListenerFactory.create(
+                    deviceId: id,
+                    type: type,
+                    onData: { [weak self] deviceId, packetType, payload in
+                        self?.emitEvent(type: "dataPacket", data: [
+                            "deviceId": deviceId,
+                            "type": self?.mapPacketTypeToEventType(packetType) ?? "UNKNOWN",
+                            "payload": payload,
+                            "app_timestamp": Int64(Date().timeIntervalSince1970 * 1000)
+                        ])
+                    },
+                    isConnected: { [weak self] deviceId in
+                        self?.deviceRegistry.get(deviceId)?.getConnectionState() == .connected
+                    }
+                )
+                
                 // Register the listener
-                muse.registerDataListener(dataListener, type: type)
+                muse.registerDataListener(listener, type: type)
                 
                 // Track the listener
                 if dataListeners[id] == nil {
                     dataListeners[id] = [:]
                 }
-                dataListeners[id]?[type] = dataListener
+                dataListeners[id]?[type] = listener
                 
                 MuseLogger.info("Registered listener for \(type) on device \(id)", tag: "MuseService")
             }
@@ -760,11 +856,6 @@ class MuseService: Callbacks, EventEmitter {
                 return false
             }
             
-            guard let dataListener = dataListenerAdapter else {
-                MuseLogger.error("Data listener adapter not initialized", tag: "MuseService")
-                return false
-            }
-            
             var allSuccessful = true
             for id in targetDeviceIds {
                 guard let muse = deviceRegistry.get(id) else {
@@ -779,11 +870,28 @@ class MuseService: Callbacks, EventEmitter {
                     continue
                 }
                 
+                // Create a specialized listener for artifacts using DataListenerFactory
+                let listener = DataListenerFactory.create(
+                    deviceId: id,
+                    type: .artifacts,
+                    onData: { [weak self] deviceId, packetType, payload in
+                        self?.emitEvent(type: "dataPacket", data: [
+                            "deviceId": deviceId,
+                            "type": "ARTIFACTS",
+                            "payload": payload,
+                            "app_timestamp": Int64(Date().timeIntervalSince1970 * 1000)
+                        ])
+                    },
+                    isConnected: { [weak self] deviceId in
+                        self?.deviceRegistry.get(deviceId)?.getConnectionState() == .connected
+                    }
+                )
+                
                 // Register the artifact listener
-                muse.registerArtifactListener(dataListener)
+                muse.registerArtifactListener(listener)
                 
                 // Track the listener
-                artifactListeners[id] = dataListener
+                artifactListeners[id] = listener
                 
                 MuseLogger.info("Registered artifact listener on device \(id)", tag: "MuseService")
             }
