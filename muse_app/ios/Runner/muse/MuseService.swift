@@ -23,17 +23,20 @@ class MuseService: Callbacks, EventEmitter {
     private var dataListeners: [String: [IXNMuseDataPacketType: IXNMuseDataListener]] = [:]
     private var artifactListeners: [String: IXNMuseArtifactListener] = [:]
     
-    init(emitter: EventEmitter, deviceRegistry: DeviceRegistry, deviceInfoMapper: DeviceInfoMapper, permissionManager: PermissionManager) {
+    init(emitter: EventEmitter) {
         self.emitter = emitter
-        self.deviceRegistry = deviceRegistry
-        self.deviceInfoMapper = deviceInfoMapper
-        self.permissionManager = permissionManager
+        self.deviceRegistry = DeviceRegistry()
+        self.deviceInfoMapper = DeviceInfoMapper()
+        self.permissionManager = PermissionManager()
         
         // Initialize Muse manager
         guard let manager = IXNMuseManagerIos.sharedManager() else {
             fatalError("Failed to initialize Muse manager")
         }
         self.museManager = manager
+        
+        // Set MuseManager in DeviceRegistry (like Android)
+        deviceRegistry.setMuseManager(manager)
         
         // Start the Muse SDK event loop
         IXNRunEventLoop()
@@ -80,8 +83,8 @@ class MuseService: Callbacks, EventEmitter {
     func connectDevice(deviceId: String, result: @escaping FlutterResult) {
         MuseLogger.info("Connecting to device: \(deviceId)", tag: "MuseService")
         
-        // Find the device in discovered devices
-        guard let muse = deviceRegistry.getDiscoveredDevice(deviceId: deviceId) else {
+        // Get or create device from registry (like Android)
+        guard let muse = deviceRegistry.getOrCreate(deviceId) else {
             MuseLogger.warn("Device not found: \(deviceId)", tag: "MuseService")
             result(false)
             return
@@ -105,7 +108,7 @@ class MuseService: Callbacks, EventEmitter {
         muse.runAsynchronously()
         
         // Store the device as connecting
-        deviceRegistry.addConnectedDevice(muse, deviceId: deviceId)
+        deviceRegistry.put(deviceId, muse: muse)
         
         // Emit connection status
         emitter.emitEvent(type: "connectionStatus", data: [
@@ -123,7 +126,7 @@ class MuseService: Callbacks, EventEmitter {
         
         if let deviceId = deviceId {
             // Disconnect specific device
-            guard let muse = deviceRegistry.getConnectedDevice(deviceId: deviceId) else {
+            guard let muse = deviceRegistry.get(deviceId) else {
                 MuseLogger.warn("Connected device not found: \(deviceId)", tag: "MuseService")
                 result(false)
                 return
@@ -133,7 +136,7 @@ class MuseService: Callbacks, EventEmitter {
             muse.disconnect()
             
             // Remove from connected devices
-            deviceRegistry.removeConnectedDevice(deviceId: deviceId)
+            deviceRegistry.remove(deviceId)
             
             // Emit disconnection status
             emitter.emitEvent(type: "connectionStatus", data: [
@@ -143,10 +146,10 @@ class MuseService: Callbacks, EventEmitter {
             ])
         } else {
             // Disconnect all devices
-            let connectedDevices = deviceRegistry.getAllConnectedDevices()
+            let connectedDevices = deviceRegistry.getConnectedDevices()
             for (deviceId, muse) in connectedDevices {
                 muse.disconnect()
-                deviceRegistry.removeConnectedDevice(deviceId: deviceId)
+                deviceRegistry.remove(deviceId)
                 
                 // Emit disconnection status for each device
                 emitter.emitEvent(type: "connectionStatus", data: [
@@ -166,7 +169,7 @@ class MuseService: Callbacks, EventEmitter {
         
         if let deviceId = deviceId {
             // Start data stream for specific device
-            guard let muse = deviceRegistry.getConnectedDevice(deviceId: deviceId) else {
+            guard let muse = deviceRegistry.get(deviceId) else {
                 MuseLogger.warn("Connected device not found for data streaming: \(deviceId)", tag: "MuseService")
                 result(false)
                 return
@@ -179,7 +182,7 @@ class MuseService: Callbacks, EventEmitter {
             MuseLogger.info("Started data streaming for device: \(deviceId)", tag: "MuseService")
         } else {
             // Start data stream for all connected devices
-            let connectedDevices = deviceRegistry.getAllConnectedDevices()
+            let connectedDevices = deviceRegistry.getConnectedDevices()
             for (deviceId, muse) in connectedDevices {
                 muse.enableDataTransmission(true)
             }
@@ -197,7 +200,7 @@ class MuseService: Callbacks, EventEmitter {
         
         if let deviceId = deviceId {
             // Stop data stream for specific device
-            guard let muse = deviceRegistry.getConnectedDevice(deviceId: deviceId) else {
+            guard let muse = deviceRegistry.get(deviceId) else {
                 MuseLogger.warn("Connected device not found for stopping data stream: \(deviceId)", tag: "MuseService")
                 result(false)
                 return
@@ -209,7 +212,7 @@ class MuseService: Callbacks, EventEmitter {
             MuseLogger.info("Stopped data streaming for device: \(deviceId)", tag: "MuseService")
         } else {
             // Stop data stream for all connected devices
-            let connectedDevices = deviceRegistry.getAllConnectedDevices()
+            let connectedDevices = deviceRegistry.getConnectedDevices()
             for (deviceId, muse) in connectedDevices {
                 muse.enableDataTransmission(false)
             }
@@ -554,7 +557,7 @@ class MuseService: Callbacks, EventEmitter {
         MuseLogger.info("Getting current preset for device: \(deviceId)", tag: "MuseService")
         
         // Find the connected device
-        guard let muse = deviceRegistry.getConnectedDevice(deviceId: deviceId) else {
+        guard let muse = deviceRegistry.get(deviceId) else {
             MuseLogger.warn("Device not found for getting preset: \(deviceId)", tag: "MuseService")
             result(nil)
             return
@@ -578,7 +581,7 @@ class MuseService: Callbacks, EventEmitter {
         MuseLogger.info("Setting preset \(presetName) for device: \(deviceId)", tag: "MuseService")
         
         // Find the connected device
-        guard let muse = deviceRegistry.getConnectedDevice(deviceId: deviceId) else {
+        guard let muse = deviceRegistry.get(deviceId) else {
             MuseLogger.warn("Device not found for setting preset: \(deviceId)", tag: "MuseService")
             result(false)
             return
@@ -621,8 +624,10 @@ class MuseService: Callbacks, EventEmitter {
             if let deviceId = deviceId {
                 targetDeviceIds = [deviceId]
             } else {
-                // All connected devices
-                targetDeviceIds = Array(deviceRegistry.getAllConnectedDevices().keys)
+                // All connected devices - filter by connection state like Android
+                targetDeviceIds = deviceRegistry.keys().filter { id in
+                    deviceRegistry.get(id)?.getConnectionState() == .connected
+                }
             }
             
             if targetDeviceIds.isEmpty {
@@ -637,8 +642,8 @@ class MuseService: Callbacks, EventEmitter {
             
             var allSuccessful = true
             for id in targetDeviceIds {
-                guard let muse = deviceRegistry.getConnectedDevice(deviceId: id) else {
-                    MuseLogger.warn("Connected device not found: \(id)", tag: "MuseService")
+                guard let muse = deviceRegistry.get(id) else {
+                    MuseLogger.warn("Device not found: \(id)", tag: "MuseService")
                     allSuccessful = false
                     continue
                 }
@@ -708,8 +713,8 @@ class MuseService: Callbacks, EventEmitter {
     /// - Returns: true if unregistration successful, false otherwise
     private func unregisterType(deviceId: String, type: IXNMuseDataPacketType) -> Bool {
         do {
-            guard let muse = deviceRegistry.getConnectedDevice(deviceId: deviceId) else {
-                MuseLogger.warn("Connected device not found for unregistration: \(deviceId)", tag: "MuseService")
+            guard let muse = deviceRegistry.get(deviceId) else {
+                MuseLogger.warn("Device not found for unregistration: \(deviceId)", tag: "MuseService")
                 return false
             }
             
@@ -746,7 +751,7 @@ class MuseService: Callbacks, EventEmitter {
                 targetDeviceIds = [deviceId]
             } else {
                 // All connected devices
-                targetDeviceIds = Array(deviceRegistry.getAllConnectedDevices().keys)
+                targetDeviceIds = Array(deviceRegistry.getConnectedDevices().keys)
             }
             
             if targetDeviceIds.isEmpty {
@@ -761,7 +766,7 @@ class MuseService: Callbacks, EventEmitter {
             
             var allSuccessful = true
             for id in targetDeviceIds {
-                guard let muse = deviceRegistry.getConnectedDevice(deviceId: id) else {
+                guard let muse = deviceRegistry.get(id) else {
                     MuseLogger.warn("Connected device not found: \(id)", tag: "MuseService")
                     allSuccessful = false
                     continue
@@ -809,7 +814,7 @@ class MuseService: Callbacks, EventEmitter {
             
             var allSuccessful = true
             for id in targetDeviceIds {
-                guard let muse = deviceRegistry.getConnectedDevice(deviceId: id) else {
+                guard let muse = deviceRegistry.get(id) else {
                     MuseLogger.warn("Connected device not found for artifact unregistration: \(id)", tag: "MuseService")
                     allSuccessful = false
                     continue

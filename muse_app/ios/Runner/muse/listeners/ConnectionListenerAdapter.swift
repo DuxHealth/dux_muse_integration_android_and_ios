@@ -28,13 +28,13 @@ class ConnectionListenerAdapter: NSObject, IXNMuseConnectionListener {
         case .connected:
             MuseLogger.info("Device connected: \(deviceId)", tag: "ConnectionListenerAdapter")
             
-            // Add to connected devices
-            deviceRegistry.addConnectedDevice(muse, deviceId: deviceId)
+            // Add to device registry (single tracking like Android)
+            deviceRegistry.put(deviceId, muse: muse)
             
             // Re-emit device info with correct model after connection (like Android)
-            let updatedDevice = deviceInfoMapper.mapToDeviceInfo(from: muse, isConnected: true)
+            let updatedDevice = DeviceInfoMapper.build(muse, includeExtendedInfo: true)
             emitter.emitEvent(type: "deviceDiscovery", data: [
-                "devices": [updatedDevice.toMap()],
+                "devices": [updatedDevice],
                 "scanActive": false
             ])
             
@@ -55,8 +55,8 @@ class ConnectionListenerAdapter: NSObject, IXNMuseConnectionListener {
         case .disconnected:
             MuseLogger.info("Device disconnected: \(deviceId)", tag: "ConnectionListenerAdapter")
             
-            // Remove from connected devices
-            deviceRegistry.removeConnectedDevice(deviceId: deviceId)
+            // Remove from device registry (single tracking like Android)
+            deviceRegistry.remove(deviceId)
             
             emitter.emitEvent(type: "connectionStatus", data: [
                 "id": deviceId,
