@@ -234,7 +234,7 @@ class MuseService: Callbacks, EventEmitter {
             return
         }
         
-        muse.register(dataListener, type: IXNMuseDataPacketType.eeg)
+        muse.registerDataListener(dataListener, type: IXNMuseDataPacketType.eeg)
         activeSignals.insert("eeg")
         
         MuseLogger.info("Started EEG streaming for device: \(deviceId)", tag: "MuseService")
@@ -282,7 +282,7 @@ class MuseService: Callbacks, EventEmitter {
             return
         }
         
-        muse.register(dataListener, type: IXNMuseDataPacketType.ppg)
+        muse.registerDataListener(dataListener, type: IXNMuseDataPacketType.ppg)
         activeSignals.insert("ppg")
         
         MuseLogger.info("Started PPG streaming for device: \(deviceId)", tag: "MuseService")
@@ -350,8 +350,8 @@ class MuseService: Callbacks, EventEmitter {
             return
         }
         
-        muse.register(dataListener, type: IXNMuseDataPacketType.isPpgGood)
-        muse.register(dataListener, type: IXNMuseDataPacketType.isHeartGood)
+        muse.registerDataListener(dataListener, type: IXNMuseDataPacketType.isPpgGood)
+        muse.registerDataListener(dataListener, type: IXNMuseDataPacketType.isHeartGood)
         activeSignals.insert("ppg_quality")
         
         MuseLogger.info("Started PPG quality streaming for device: \(deviceId)", tag: "MuseService")
@@ -443,42 +443,237 @@ class MuseService: Callbacks, EventEmitter {
     
     func startHsiPrecision(deviceId: String, result: @escaping FlutterResult) {
         MuseLogger.info("Starting HSI precision for device: \(deviceId)", tag: "MuseService")
-        result(false) // No-op for now
+        
+        // Find the connected device
+        guard let muse = deviceRegistry.getConnectedDevice(deviceId: deviceId) else {
+            MuseLogger.warn("Device not found for starting HSI precision: \(deviceId)", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        // Register HSI precision listener
+        guard let dataListener = dataListenerAdapter else {
+            MuseLogger.error("Data listener adapter not initialized", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        muse.registerDataListener(dataListener, type: IXNMuseDataPacketType.hsiPrecision)
+        activeSignals.insert("hsi_precision")
+        
+        MuseLogger.info("Started HSI precision streaming for device: \(deviceId)", tag: "MuseService")
+        MuseLogger.info("Registered HSI precision listener for packet type: \(IXNMuseDataPacketType.hsiPrecision.rawValue)", tag: "MuseService")
+        result(true)
     }
     
     func stopHsiPrecision(deviceId: String, result: @escaping FlutterResult) {
         MuseLogger.info("Stopping HSI precision for device: \(deviceId)", tag: "MuseService")
-        result(false) // No-op for now
+        
+        // Find the connected device
+        guard let muse = deviceRegistry.getConnectedDevice(deviceId: deviceId) else {
+            MuseLogger.warn("Device not found for stopping HSI precision: \(deviceId)", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        // Unregister HSI precision listener
+        guard let dataListener = dataListenerAdapter else {
+            MuseLogger.error("Data listener adapter not initialized", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        muse.unregisterDataListener(dataListener, type: IXNMuseDataPacketType.hsiPrecision)
+        activeSignals.remove("hsi_precision")
+        
+        MuseLogger.info("Stopped HSI precision streaming for device: \(deviceId)", tag: "MuseService")
+        result(true)
     }
     
     func startBandPowers(deviceId: String, result: @escaping FlutterResult) {
         MuseLogger.info("Starting band powers for device: \(deviceId)", tag: "MuseService")
-        result(false) // No-op for now
+        
+        // Find the connected device
+        guard let muse = deviceRegistry.getConnectedDevice(deviceId: deviceId) else {
+            MuseLogger.warn("Device not found for starting band powers: \(deviceId)", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        // Register band power listeners
+        guard let dataListener = dataListenerAdapter else {
+            MuseLogger.error("Data listener adapter not initialized", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        // Register all band power types
+        muse.registerDataListener(dataListener, type: IXNMuseDataPacketType.alphaAbsolute)
+        muse.registerDataListener(dataListener, type: IXNMuseDataPacketType.betaAbsolute)
+        muse.registerDataListener(dataListener, type: IXNMuseDataPacketType.deltaAbsolute)
+        muse.registerDataListener(dataListener, type: IXNMuseDataPacketType.thetaAbsolute)
+        muse.registerDataListener(dataListener, type: IXNMuseDataPacketType.gammaAbsolute)
+        muse.registerDataListener(dataListener, type: IXNMuseDataPacketType.alphaRelative)
+        muse.registerDataListener(dataListener, type: IXNMuseDataPacketType.betaRelative)
+        muse.registerDataListener(dataListener, type: IXNMuseDataPacketType.deltaRelative)
+        muse.registerDataListener(dataListener, type: IXNMuseDataPacketType.thetaRelative)
+        muse.registerDataListener(dataListener, type: IXNMuseDataPacketType.gammaRelative)
+        muse.registerDataListener(dataListener, type: IXNMuseDataPacketType.alphaScore)
+        muse.registerDataListener(dataListener, type: IXNMuseDataPacketType.betaScore)
+        muse.registerDataListener(dataListener, type: IXNMuseDataPacketType.deltaScore)
+        muse.registerDataListener(dataListener, type: IXNMuseDataPacketType.thetaScore)
+        muse.registerDataListener(dataListener, type: IXNMuseDataPacketType.gammaScore)
+        
+        activeSignals.insert("band_powers")
+        
+        MuseLogger.info("Started band powers streaming for device: \(deviceId)", tag: "MuseService")
+        result(true)
     }
     
     func stopBandPowers(deviceId: String, result: @escaping FlutterResult) {
         MuseLogger.info("Stopping band powers for device: \(deviceId)", tag: "MuseService")
-        result(false) // No-op for now
+        
+        // Find the connected device
+        guard let muse = deviceRegistry.getConnectedDevice(deviceId: deviceId) else {
+            MuseLogger.warn("Device not found for stopping band powers: \(deviceId)", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        // Unregister band power listeners
+        guard let dataListener = dataListenerAdapter else {
+            MuseLogger.error("Data listener adapter not initialized", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        // Unregister all band power types
+        muse.unregisterDataListener(dataListener, type: IXNMuseDataPacketType.alphaAbsolute)
+        muse.unregisterDataListener(dataListener, type: IXNMuseDataPacketType.betaAbsolute)
+        muse.unregisterDataListener(dataListener, type: IXNMuseDataPacketType.deltaAbsolute)
+        muse.unregisterDataListener(dataListener, type: IXNMuseDataPacketType.thetaAbsolute)
+        muse.unregisterDataListener(dataListener, type: IXNMuseDataPacketType.gammaAbsolute)
+        muse.unregisterDataListener(dataListener, type: IXNMuseDataPacketType.alphaRelative)
+        muse.unregisterDataListener(dataListener, type: IXNMuseDataPacketType.betaRelative)
+        muse.unregisterDataListener(dataListener, type: IXNMuseDataPacketType.deltaRelative)
+        muse.unregisterDataListener(dataListener, type: IXNMuseDataPacketType.thetaRelative)
+        muse.unregisterDataListener(dataListener, type: IXNMuseDataPacketType.gammaRelative)
+        muse.unregisterDataListener(dataListener, type: IXNMuseDataPacketType.alphaScore)
+        muse.unregisterDataListener(dataListener, type: IXNMuseDataPacketType.betaScore)
+        muse.unregisterDataListener(dataListener, type: IXNMuseDataPacketType.deltaScore)
+        muse.unregisterDataListener(dataListener, type: IXNMuseDataPacketType.thetaScore)
+        muse.unregisterDataListener(dataListener, type: IXNMuseDataPacketType.gammaScore)
+        
+        activeSignals.remove("band_powers")
+        
+        MuseLogger.info("Stopped band powers streaming for device: \(deviceId)", tag: "MuseService")
+        result(true)
     }
     
     func startEegDerived(deviceId: String, result: @escaping FlutterResult) {
         MuseLogger.info("Starting EEG derived for device: \(deviceId)", tag: "MuseService")
-        result(false) // No-op for now
+        
+        // Find the connected device
+        guard let muse = deviceRegistry.getConnectedDevice(deviceId: deviceId) else {
+            MuseLogger.warn("Device not found for starting EEG derived: \(deviceId)", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        // Register EEG derived listeners
+        guard let dataListener = dataListenerAdapter else {
+            MuseLogger.error("Data listener adapter not initialized", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        // Register EEG derived types
+        muse.registerDataListener(dataListener, type: IXNMuseDataPacketType.isGood)
+        muse.registerDataListener(dataListener, type: IXNMuseDataPacketType.notchFilteredEeg)
+        muse.registerDataListener(dataListener, type: IXNMuseDataPacketType.varianceEeg)
+        muse.registerDataListener(dataListener, type: IXNMuseDataPacketType.varianceNotchFilteredEeg)
+        
+        activeSignals.insert("eeg_derived")
+        
+        MuseLogger.info("Started EEG derived streaming for device: \(deviceId)", tag: "MuseService")
+        result(true)
     }
     
     func stopEegDerived(deviceId: String, result: @escaping FlutterResult) {
         MuseLogger.info("Stopping EEG derived for device: \(deviceId)", tag: "MuseService")
-        result(false) // No-op for now
+        
+        // Find the connected device
+        guard let muse = deviceRegistry.getConnectedDevice(deviceId: deviceId) else {
+            MuseLogger.warn("Device not found for stopping EEG derived: \(deviceId)", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        // Unregister EEG derived listeners
+        guard let dataListener = dataListenerAdapter else {
+            MuseLogger.error("Data listener adapter not initialized", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        // Unregister EEG derived types
+        muse.unregisterDataListener(dataListener, type: IXNMuseDataPacketType.isGood)
+        muse.unregisterDataListener(dataListener, type: IXNMuseDataPacketType.notchFilteredEeg)
+        muse.unregisterDataListener(dataListener, type: IXNMuseDataPacketType.varianceEeg)
+        muse.unregisterDataListener(dataListener, type: IXNMuseDataPacketType.varianceNotchFilteredEeg)
+        
+        activeSignals.remove("eeg_derived")
+        
+        MuseLogger.info("Stopped EEG derived streaming for device: \(deviceId)", tag: "MuseService")
+        result(true)
     }
     
     func startQuantization(deviceId: String, result: @escaping FlutterResult) {
         MuseLogger.info("Starting quantization for device: \(deviceId)", tag: "MuseService")
-        result(false) // No-op for now
+        
+        // Find the connected device
+        guard let muse = deviceRegistry.getConnectedDevice(deviceId: deviceId) else {
+            MuseLogger.warn("Device not found for starting quantization: \(deviceId)", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        // Register quantization listener
+        guard let dataListener = dataListenerAdapter else {
+            MuseLogger.error("Data listener adapter not initialized", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        muse.registerDataListener(dataListener, type: IXNMuseDataPacketType.quantization)
+        activeSignals.insert("quantization")
+        
+        MuseLogger.info("Started quantization streaming for device: \(deviceId)", tag: "MuseService")
+        result(true)
     }
     
     func stopQuantization(deviceId: String, result: @escaping FlutterResult) {
         MuseLogger.info("Stopping quantization for device: \(deviceId)", tag: "MuseService")
-        result(false) // No-op for now
+        
+        // Find the connected device
+        guard let muse = deviceRegistry.getConnectedDevice(deviceId: deviceId) else {
+            MuseLogger.warn("Device not found for stopping quantization: \(deviceId)", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        // Unregister quantization listener
+        guard let dataListener = dataListenerAdapter else {
+            MuseLogger.error("Data listener adapter not initialized", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        muse.unregisterDataListener(dataListener, type: IXNMuseDataPacketType.quantization)
+        activeSignals.remove("quantization")
+        
+        MuseLogger.info("Stopped quantization streaming for device: \(deviceId)", tag: "MuseService")
+        result(true)
     }
     
     func getSupportedPresets(deviceId: String, result: @escaping FlutterResult) {
