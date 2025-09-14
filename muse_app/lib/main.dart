@@ -1,12 +1,12 @@
 /// Main entry point for the Muse EEG app.
-///
+/// 
 /// This module provides the Flutter application entry point and UI components for interacting
 /// with Muse EEG devices. It implements a clean separation of concerns where the UI layer
 /// delegates all business logic to the MuseController, maintaining a pure presentation layer.
-///
+/// 
 /// The app uses Flutter's MaterialApp to create a modern UI with device discovery, connection
 /// management, and real-time signal monitoring capabilities.
-///
+
 import 'package:flutter/material.dart';
 import 'dart:async';
 import 'controllers/muse_controller.dart';
@@ -18,14 +18,14 @@ import 'services/muse_platform_channel.dart';
 // Removed: direct EventChannel usage here; handled inside MusePlatformChannel
 
 /// Application entry point.
-///
+/// 
 /// Initializes and runs the Flutter application with the MyApp widget as the root.
 void main() {
   runApp(const MyApp());
 }
 
 /// The root widget for the Muse EEG app.
-///
+/// 
 /// Sets up the MaterialApp with theming and the main home page.
 /// This widget is stateless and serves as the entry point for the app's UI.
 /// It configures the app title, color scheme, and initial route.
@@ -33,9 +33,9 @@ class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
   /// Builds the MaterialApp widget with theme configuration.
-  ///
+  /// 
   /// [context] The build context for the widget.
-  ///
+  /// 
   /// Returns a MaterialApp widget configured with the app theme and home page.
   @override
   Widget build(BuildContext context) {
@@ -51,7 +51,7 @@ class MyApp extends StatelessWidget {
 }
 
 /// The main home page widget for the Muse EEG app.
-///
+/// 
 /// Displays the current status of the Muse EEG SDK, discovered Muse devices, and manages device connection events.
 /// Integrates with the MusePlatformChannel to listen for device discovery, connection status, and error events.
 /// Provides the primary user interface for interacting with Muse EEG devices.
@@ -65,16 +65,16 @@ class MyHomePage extends StatefulWidget {
 }
 
 /// State class for [MyHomePage].
-///
+/// 
 /// Manages the state and logic for the main home page of the Muse EEG app, including:
 /// - Initializing the Muse SDK
 /// - Discovering and listing Muse devices
 /// - Handling device connection status and error events via platform channels
 /// - Updating the UI in response to device and status changes
-///
+/// 
 /// Integrates with [MusePlatformChannel] to listen for device discovery, connection, and error streams.
 /// Maintains the list of discovered devices, initialization state, and current status message.
-///
+/// 
 class _MyHomePageState extends State<MyHomePage> {
   late final MuseController _controller;
   bool _isInitialized = false;
@@ -90,26 +90,28 @@ class _MyHomePageState extends State<MyHomePage> {
   // Device expansion state for showing comprehensive details
   final Map<String, bool> _expandedDevices = {};
 
+
+  
   /// Fetch preset information for a device.
-  ///
+  /// 
   /// Retrieves available presets and current preset configuration for the specified device.
   /// This information is used to determine which signals are supported by the device.
-  ///
+  /// 
   /// [deviceId] The unique identifier of the device to fetch preset info for.
   Future<void> _fetchPresetInfo(String deviceId) async {
     await _controller.fetchPresetInfo(deviceId);
   }
-
+  
   /// Set preset for a device.
-  ///
+  /// 
   /// Applies the specified preset to the device, which determines which signals
   /// are available for acquisition. Shows an error message if the operation fails.
-  ///
+  /// 
   /// [deviceId] The unique identifier of the device.
   /// [presetName] The name of the preset to apply.
   Future<void> _setPreset(String deviceId, String presetName) async {
     final success = await _controller.setPreset(deviceId, presetName);
-
+    
     if (!success && mounted) {
       // Show error message only on failure
       ScaffoldMessenger.of(context).showSnackBar(
@@ -121,22 +123,26 @@ class _MyHomePageState extends State<MyHomePage> {
     }
   }
 
+
+
   /// Toggle the expansion state of a device to show/hide comprehensive details.
-  ///
+  /// 
   /// When expanding a device, automatically fetches preset information to display
   /// available signal configurations and current preset settings.
-  ///
+  /// 
   /// [deviceId] The unique identifier of the device to toggle expansion for.
   void _toggleDeviceExpansion(String deviceId) {
     setState(() {
       _expandedDevices[deviceId] = !(_expandedDevices[deviceId] ?? false);
     });
-
+    
     // Fetch preset info when expanding device details
     if (_expandedDevices[deviceId] ?? false) {
       _fetchPresetInfo(deviceId);
     }
   }
+
+
 
   /// Build the comprehensive device details widget
   Widget _buildDeviceDetails(MuseDevice device) {
@@ -153,18 +159,15 @@ class _MyHomePageState extends State<MyHomePage> {
             _buildInfoRow('Address', device.address),
             _buildInfoRow('Model', device.model ?? 'Unknown'),
             _buildInfoRow('Firmware', device.firmwareVersion ?? 'Unknown'),
-            _buildInfoRow(
-              'Battery',
-              device.batteryLevel != null
-                  ? '${device.batteryLevel}%'
-                  : 'Unknown',
-            ),
+            _buildInfoRow('Battery', device.batteryLevel != null ? '${device.batteryLevel}%' : 'Unknown'),
           ]),
           _buildPresetSection(device.id),
         ],
       ),
     );
   }
+
+
 
   /// Build an information section with title and content
   Widget _buildInfoSection(String title, List<Widget> children) {
@@ -198,24 +201,29 @@ class _MyHomePageState extends State<MyHomePage> {
             width: 120,
             child: Text(
               label,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
           Expanded(
-            child: Text(value, style: Theme.of(context).textTheme.bodyMedium),
+            child: Text(
+              value,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
           ),
         ],
       ),
     );
   }
 
+
+
   /// Build a preset selection section
   Widget _buildPresetSection(String deviceId) {
     final state = _deviceSignals[deviceId];
     if (state == null) return const SizedBox.shrink();
-
+    
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -242,10 +250,7 @@ class _MyHomePageState extends State<MyHomePage> {
                   ),
                   decoration: const InputDecoration(
                     border: OutlineInputBorder(),
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 12,
-                    ),
+                    contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                   ),
                   menuMaxHeight: 440,
                   isExpanded: true,
@@ -271,10 +276,7 @@ class _MyHomePageState extends State<MyHomePage> {
                           children: [
                             Text(
                               preset.name,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w500,
-                                fontSize: 13,
-                              ),
+                              style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
                               overflow: TextOverflow.ellipsis,
                             ),
                             const SizedBox(height: 4),
@@ -292,14 +294,11 @@ class _MyHomePageState extends State<MyHomePage> {
                       ),
                     );
                   }).toList(),
-                  onChanged: state.isApplyingPreset
-                      ? null
-                      : (PresetOption? newPreset) {
-                          if (newPreset != null &&
-                              newPreset.name != state.currentPreset) {
-                            _setPreset(deviceId, newPreset.name);
-                          }
-                        },
+                  onChanged: state.isApplyingPreset ? null : (PresetOption? newPreset) {
+                    if (newPreset != null && newPreset.name != state.currentPreset) {
+                      _setPreset(deviceId, newPreset.name);
+                    }
+                  },
                 ),
                 const SizedBox(height: 8),
                 // Signal support badges
@@ -310,26 +309,11 @@ class _MyHomePageState extends State<MyHomePage> {
                     if (state.currentPreset != null) ...[
                       _buildSignalBadge('EEG', state.isSignalSupported('eeg')),
                       _buildSignalBadge('PPG', state.isSignalSupported('ppg')),
-                      _buildSignalBadge(
-                        'OPT',
-                        state.isSignalSupported('optics'),
-                      ),
-                      _buildSignalBadge(
-                        'THERM',
-                        state.isSignalSupported('thermistor'),
-                      ),
-                      _buildSignalBadge(
-                        'HSI',
-                        state.isSignalSupported('hsi_precision'),
-                      ),
-                      _buildSignalBadge(
-                        'BANDS',
-                        state.isSignalSupported('band_powers'),
-                      ),
-                      _buildSignalBadge(
-                        'EEG-D',
-                        state.isSignalSupported('eeg_derived'),
-                      ),
+                      _buildSignalBadge('OPT', state.isSignalSupported('optics')),
+                      _buildSignalBadge('THERM', state.isSignalSupported('thermistor')),
+                      _buildSignalBadge('HSI', state.isSignalSupported('hsi_precision')),
+                      _buildSignalBadge('BANDS', state.isSignalSupported('band_powers')),
+                      _buildSignalBadge('EEG-D', state.isSignalSupported('eeg_derived')),
                     ],
                   ],
                 ),
@@ -387,14 +371,10 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   /// Show a tooltip message for disabled signal buttons
-  void _showDisabledSignalTooltip(
-    BuildContext context,
-    String signalType,
-    String? currentPreset,
-  ) {
+  void _showDisabledSignalTooltip(BuildContext context, String signalType, String? currentPreset) {
     final presetName = currentPreset ?? "None";
     final message = '$signalType not supported by current preset: $presetName';
-
+    
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
@@ -406,16 +386,13 @@ class _MyHomePageState extends State<MyHomePage> {
     );
   }
 
-  /// Show error message when trying to start an unsupported signal
-  void _showUnsupportedSignalError(
-    BuildContext context,
-    String signalType,
-    String? currentPreset,
-  ) {
-    final presetName = currentPreset ?? "None";
-    final message =
-        'Cannot start $signalType: not supported by current preset ($presetName)';
 
+
+  /// Show error message when trying to start an unsupported signal
+  void _showUnsupportedSignalError(BuildContext context, String signalType, String? currentPreset) {
+    final presetName = currentPreset ?? "None";
+    final message = 'Cannot start $signalType: not supported by current preset ($presetName)';
+    
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
@@ -469,15 +446,6 @@ class _MyHomePageState extends State<MyHomePage> {
 
     _controller.signals$.listen((signals) {
       if (mounted) {
-        print(
-          '🔍 UI DEBUG: Received signals update: ${signals.length} devices',
-        );
-        for (final entry in signals.entries) {
-          final state = entry.value;
-          print(
-            '🔍 UI DEBUG: Device ${entry.key}: currentPreset=${state.currentPreset}, supportsPpg=${state.supportsPpg}, isSignalSupported(ppg)=${state.isSignalSupported('ppg')}',
-          );
-        }
         setState(() {
           _deviceSignals.clear();
           _deviceSignals.addAll(signals);
@@ -518,11 +486,7 @@ class _MyHomePageState extends State<MyHomePage> {
   Future<void> _startEegFor(String deviceId) async {
     final success = await _controller.startEeg(deviceId);
     if (!success && mounted) {
-      _showUnsupportedSignalError(
-        context,
-        'EEG',
-        _deviceSignals[deviceId]?.currentPreset,
-      );
+      _showUnsupportedSignalError(context, 'EEG', _deviceSignals[deviceId]?.currentPreset);
     }
   }
 
@@ -533,11 +497,7 @@ class _MyHomePageState extends State<MyHomePage> {
   Future<void> _startPpgFor(String deviceId) async {
     final success = await _controller.startPpg(deviceId);
     if (!success && mounted) {
-      _showUnsupportedSignalError(
-        context,
-        'PPG',
-        _deviceSignals[deviceId]?.currentPreset,
-      );
+      _showUnsupportedSignalError(context, 'PPG', _deviceSignals[deviceId]?.currentPreset);
     }
   }
 
@@ -548,11 +508,7 @@ class _MyHomePageState extends State<MyHomePage> {
   Future<void> _startFnirFor(String deviceId) async {
     final success = await _controller.startFnir(deviceId);
     if (!success && mounted) {
-      _showUnsupportedSignalError(
-        context,
-        'FNIR (Optics)',
-        _deviceSignals[deviceId]?.currentPreset,
-      );
+      _showUnsupportedSignalError(context, 'FNIR (Optics)', _deviceSignals[deviceId]?.currentPreset);
     }
   }
 
@@ -634,11 +590,13 @@ class _MyHomePageState extends State<MyHomePage> {
   Future<void> _stopQuantizationFor(String deviceId) async {
     await _controller.stopQuantization(deviceId);
   }
+  
+  
 
   /// Build error display widget
   Widget _buildErrorDisplay() {
     if (_lastError == null) return const SizedBox.shrink();
-
+    
     return Card(
       margin: const EdgeInsets.all(16.0),
       color: Colors.red[50],
@@ -654,9 +612,9 @@ class _MyHomePageState extends State<MyHomePage> {
                 Expanded(
                   child: Text(
                     'Error Occurred',
-                    style: Theme.of(
-                      context,
-                    ).textTheme.titleMedium?.copyWith(color: Colors.red[700]),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: Colors.red[700],
+                    ),
                   ),
                 ),
                 IconButton(
@@ -671,16 +629,20 @@ class _MyHomePageState extends State<MyHomePage> {
               ],
             ),
             const SizedBox(height: 8),
-            Text(_lastError!, style: Theme.of(context).textTheme.bodyMedium),
+            Text(
+              _lastError!,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
             if (_lastErrorTime != null) ...[
               const SizedBox(height: 8),
               Text(
                 'Time: ${_lastErrorTime!.toString().substring(11, 19)}',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: Colors.grey[600]),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Colors.grey[600],
+                ),
               ),
             ],
+
           ],
         ),
       ),
@@ -725,9 +687,7 @@ class _MyHomePageState extends State<MyHomePage> {
             const SizedBox(height: 16),
             ElevatedButton(
               onPressed: _isInitialized ? null : _initializeSDK,
-              child: Text(
-                _isInitialized ? 'SDK Initialized' : 'Initialize SDK',
-              ),
+              child: Text(_isInitialized ? 'SDK Initialized' : 'Initialize SDK'),
             ),
             const SizedBox(height: 8),
             Text(
@@ -742,11 +702,11 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   /// Initialize the Muse SDK.
-  ///
+  /// 
   /// Attempts to initialize the native Muse SDK and updates the UI state
   /// based on the initialization result. This must be called before any
   /// device operations can be performed.
-  ///
+  /// 
   /// Returns a Future that completes when initialization is finished.
   Future<void> _initializeSDK() async {
     final bool success = await _controller.initialize();
@@ -777,16 +737,10 @@ class _MyHomePageState extends State<MyHomePage> {
                 Expanded(
                   child: ElevatedButton.icon(
                     onPressed: _isInitialized ? _toggleScan : null,
-                    icon: Icon(
-                      _controller.isScanning ? Icons.stop : Icons.search,
-                    ),
-                    label: Text(
-                      _controller.isScanning ? 'Stop Scan' : 'Start Scan',
-                    ),
+                    icon: Icon(_controller.isScanning ? Icons.stop : Icons.search),
+                    label: Text(_controller.isScanning ? 'Stop Scan' : 'Start Scan'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: _controller.isScanning
-                          ? Colors.red
-                          : Colors.blue,
+                      backgroundColor: _controller.isScanning ? Colors.red : Colors.blue,
                       foregroundColor: Colors.white,
                     ),
                   ),
@@ -855,17 +809,11 @@ class _MyHomePageState extends State<MyHomePage> {
             itemBuilder: (context, index) {
               final device = _devices[index];
               return Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8.0,
-                  vertical: 4.0,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
                 child: Column(
                   children: [
                     ListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16.0,
-                        vertical: 8.0,
-                      ),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
                       leading: Icon(
                         _getDeviceIcon(device.connectionState),
                         color: _getDeviceColor(device.connectionState),
@@ -889,9 +837,7 @@ class _MyHomePageState extends State<MyHomePage> {
                           Row(
                             children: [
                               Icon(
-                                _getConnectionStatusIcon(
-                                  device.connectionState,
-                                ),
+                                _getConnectionStatusIcon(device.connectionState),
                                 size: 16,
                                 color: _getDeviceColor(device.connectionState),
                               ),
@@ -905,13 +851,13 @@ class _MyHomePageState extends State<MyHomePage> {
                               ),
                             ],
                           ),
-                          if (device.connectionState == 'CONNECTED' &&
-                              device.connectionStartTime != null) ...[
+                          if (device.connectionState == 'CONNECTED' && device.connectionStartTime != null) ...[
                             const SizedBox(height: 4),
                             Text(
                               'Connected since: ${_formatDuration(DateTime.now().difference(device.connectionStartTime!))}',
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: Colors.grey[600]),
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                color: Colors.grey[600],
+                              ),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ],
@@ -939,6 +885,7 @@ class _MyHomePageState extends State<MyHomePage> {
               );
             },
           ),
+
         ],
       ),
     );
@@ -947,15 +894,12 @@ class _MyHomePageState extends State<MyHomePage> {
   /// Builds the signal control section
   Widget _buildSignalControls() {
     // Gather connected devices in current order
-    final connected = _devices
-        .where((d) => d.connectionState == 'CONNECTED')
-        .toList();
+    final connected = _devices.where((d) => d.connectionState == 'CONNECTED').toList();
     if (connected.isEmpty) return const SizedBox.shrink();
 
     return Column(
       children: connected.map((device) {
-        final state =
-            _deviceSignals[device.id] ?? DeviceSignalState(deviceId: device.id);
+        final state = _deviceSignals[device.id] ?? DeviceSignalState(deviceId: device.id);
         return Card(
           margin: const EdgeInsets.all(16.0),
           child: Padding(
@@ -966,14 +910,8 @@ class _MyHomePageState extends State<MyHomePage> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Signal Control • ${device.id}',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    Text(
-                      device.name,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
+                    Text('Signal Control • ${device.id}', style: Theme.of(context).textTheme.titleMedium),
+                    Text(device.name, style: Theme.of(context).textTheme.bodySmall),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -983,42 +921,26 @@ class _MyHomePageState extends State<MyHomePage> {
                   children: [
                     Expanded(
                       child: Tooltip(
-                        message: state.isSignalSupported('eeg')
-                            ? 'Start/Stop EEG signal acquisition'
-                            : 'EEG not supported by current preset: ${state.currentPreset ?? "None"}',
+                        message: state.isSignalSupported('eeg') 
+                          ? 'Start/Stop EEG signal acquisition'
+                          : 'EEG not supported by current preset: ${state.currentPreset ?? "None"}',
                         child: ElevatedButton.icon(
-                          onPressed: state.isSignalSupported('eeg')
-                              ? (state.isEegActive
-                                    ? () => _stopEegFor(device.id)
-                                    : () => _startEegFor(device.id))
-                              : () => _showDisabledSignalTooltip(
-                                  context,
-                                  'EEG',
-                                  state.currentPreset,
-                                ), // Show tooltip when disabled
-                          icon: Icon(
-                            state.isEegActive ? Icons.stop : Icons.play_arrow,
-                          ),
-                          label: Text(
-                            state.isEegActive ? 'Stop EEG' : 'Start EEG',
-                          ),
+                          onPressed: state.isSignalSupported('eeg') 
+                            ? (state.isEegActive ? () => _stopEegFor(device.id) : () => _startEegFor(device.id))
+                            : () => _showDisabledSignalTooltip(context, 'EEG', state.currentPreset), // Show tooltip when disabled
+                          icon: Icon(state.isEegActive ? Icons.stop : Icons.play_arrow),
+                          label: Text(state.isEegActive ? 'Stop EEG' : 'Start EEG'),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: state.isEegActive
-                                ? Colors.red
-                                : (state.isSignalSupported('eeg')
-                                      ? Colors.green
-                                      : Colors.grey),
+                            backgroundColor: state.isEegActive 
+                              ? Colors.red 
+                              : (state.isSignalSupported('eeg') ? Colors.green : Colors.grey),
                             foregroundColor: Colors.white,
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    _counterChip(
-                      'EEG',
-                      state.eegCount,
-                      state.isEegActive ? Colors.green : Colors.grey,
-                    ),
+                    _counterChip('EEG', state.eegCount, state.isEegActive ? Colors.green : Colors.grey),
                   ],
                 ),
 
@@ -1029,38 +951,26 @@ class _MyHomePageState extends State<MyHomePage> {
                   children: [
                     Expanded(
                       child: Tooltip(
-                        message: state.isSignalSupported('ppg')
-                            ? 'Start/Stop PPG signal acquisition'
-                            : 'PPG not supported by current preset: ${state.currentPreset ?? "None"}',
+                        message: state.isSignalSupported('ppg') 
+                          ? 'Start/Stop PPG signal acquisition'
+                          : 'PPG not supported by current preset: ${state.currentPreset ?? "None"}',
                         child: ElevatedButton.icon(
-                          onPressed: state.isSignalSupported('ppg')
-                              ? (state.isPpgActive
-                                    ? () => _stopPpgFor(device.id)
-                                    : () => _startPpgFor(device.id))
-                              : null, // Disable button when not supported
-                          icon: Icon(
-                            state.isPpgActive ? Icons.stop : Icons.play_arrow,
-                          ),
-                          label: Text(
-                            state.isPpgActive ? 'Stop PPG' : 'Start PPG',
-                          ),
+                          onPressed: state.isSignalSupported('ppg') 
+                            ? (state.isPpgActive ? () => _stopPpgFor(device.id) : () => _startPpgFor(device.id))
+                            : null, // Disable button when not supported
+                          icon: Icon(state.isPpgActive ? Icons.stop : Icons.play_arrow),
+                          label: Text(state.isPpgActive ? 'Stop PPG' : 'Start PPG'),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: state.isPpgActive
-                                ? Colors.red
-                                : (state.isSignalSupported('ppg')
-                                      ? Colors.blue
-                                      : Colors.grey),
+                            backgroundColor: state.isPpgActive 
+                              ? Colors.red 
+                              : (state.isSignalSupported('ppg') ? Colors.blue : Colors.grey),
                             foregroundColor: Colors.white,
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    _counterChip(
-                      'PPG',
-                      state.ppgCount,
-                      state.isPpgActive ? Colors.blue : Colors.grey,
-                    ),
+                    _counterChip('PPG', state.ppgCount, state.isPpgActive ? Colors.blue : Colors.grey),
                   ],
                 ),
 
@@ -1071,47 +981,31 @@ class _MyHomePageState extends State<MyHomePage> {
                   children: [
                     Expanded(
                       child: Tooltip(
-                        message: state.isSignalSupported('optics')
-                            ? 'Start/Stop FNIR (Optics) signal acquisition'
-                            : 'FNIR (Optics) not supported by current preset: ${state.currentPreset ?? "None"}',
+                        message: state.isSignalSupported('optics') 
+                          ? 'Start/Stop FNIR (Optics) signal acquisition'
+                          : 'FNIR (Optics) not supported by current preset: ${state.currentPreset ?? "None"}',
                         child: ElevatedButton.icon(
-                          onPressed: state.isSignalSupported('optics')
-                              ? (state.isFnirActive
-                                    ? () => _stopFnirFor(device.id)
-                                    : () => _startFnirFor(device.id))
-                              : () => _showDisabledSignalTooltip(
-                                  context,
-                                  'FNIR (Optics)',
-                                  state.currentPreset,
-                                ), // Show tooltip when disabled
-                          icon: Icon(
-                            state.isFnirActive ? Icons.stop : Icons.play_arrow,
-                          ),
-                          label: Text(
-                            state.isFnirActive ? 'Stop FNIR' : 'Start FNIR',
-                          ),
+                          onPressed: state.isSignalSupported('optics') 
+                            ? (state.isFnirActive ? () => _stopFnirFor(device.id) : () => _startFnirFor(device.id))
+                            : () => _showDisabledSignalTooltip(context, 'FNIR (Optics)', state.currentPreset), // Show tooltip when disabled
+                          icon: Icon(state.isFnirActive ? Icons.stop : Icons.play_arrow),
+                          label: Text(state.isFnirActive ? 'Stop FNIR' : 'Start FNIR'),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: state.isFnirActive
-                                ? Colors.red
-                                : (state.isSignalSupported('optics')
-                                      ? Colors.purple
-                                      : Colors.grey),
+                            backgroundColor: state.isFnirActive 
+                              ? Colors.red 
+                              : (state.isSignalSupported('optics') ? Colors.purple : Colors.grey),
                             foregroundColor: Colors.white,
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    _counterChip(
-                      'FNIR',
-                      state.fnirCount,
-                      state.isFnirActive ? Colors.purple : Colors.grey,
-                    ),
+                    _counterChip('FNIR', state.fnirCount, state.isFnirActive ? Colors.purple : Colors.grey),
                   ],
                 ),
 
                 const SizedBox(height: 16),
-
+                
                 // Quality Measurement Section Header
                 Text(
                   'Quality Measurement',
@@ -1127,42 +1021,28 @@ class _MyHomePageState extends State<MyHomePage> {
                   children: [
                     Expanded(
                       child: Tooltip(
-                        message: state.isEegActive
-                            ? 'Start/Stop EEG quality measurement'
-                            : 'EEG quality measurement requires EEG signal to be active',
+                        message: state.isEegActive 
+                          ? 'Start/Stop EEG quality measurement'
+                          : 'EEG quality measurement requires EEG signal to be active',
                         child: ElevatedButton.icon(
-                          onPressed: state.isEegActive
-                              ? (state.isEegQualityActive
-                                    ? () => _stopEegQualityFor(device.id)
-                                    : () => _startEegQualityFor(device.id))
-                              : null, // Disable when EEG signal is not active
-                          icon: Icon(
-                            state.isEegQualityActive
-                                ? Icons.stop
-                                : Icons.analytics,
-                          ),
-                          label: Text(
-                            state.isEegQualityActive
-                                ? 'Stop EEG Quality'
-                                : 'Start EEG Quality',
-                          ),
+                          onPressed: state.isEegActive 
+                            ? (state.isEegQualityActive 
+                                ? () => _stopEegQualityFor(device.id) 
+                                : () => _startEegQualityFor(device.id))
+                            : null, // Disable when EEG signal is not active
+                          icon: Icon(state.isEegQualityActive ? Icons.stop : Icons.analytics),
+                          label: Text(state.isEegQualityActive ? 'Stop EEG Quality' : 'Start EEG Quality'),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: state.isEegQualityActive
-                                ? Colors.red
-                                : (state.isEegActive
-                                      ? Colors.teal
-                                      : Colors.grey),
+                            backgroundColor: state.isEegQualityActive 
+                              ? Colors.red 
+                              : (state.isEegActive ? Colors.teal : Colors.grey),
                             foregroundColor: Colors.white,
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    _counterChip(
-                      'EEG Q',
-                      state.eegQualityCount,
-                      state.isEegQualityActive ? Colors.teal : Colors.grey,
-                    ),
+                    _counterChip('EEG Q', state.eegQualityCount, state.isEegQualityActive ? Colors.teal : Colors.grey),
                   ],
                 ),
 
@@ -1173,42 +1053,28 @@ class _MyHomePageState extends State<MyHomePage> {
                   children: [
                     Expanded(
                       child: Tooltip(
-                        message: state.isPpgActive
-                            ? 'Start/Stop PPG quality measurement'
-                            : 'PPG quality measurement requires PPG signal to be active',
+                        message: state.isPpgActive 
+                          ? 'Start/Stop PPG quality measurement'
+                          : 'PPG quality measurement requires PPG signal to be active',
                         child: ElevatedButton.icon(
-                          onPressed: state.isPpgActive
-                              ? (state.isPpgQualityActive
-                                    ? () => _stopPpgQualityFor(device.id)
-                                    : () => _startPpgQualityFor(device.id))
-                              : null, // Disable when PPG signal is not active
-                          icon: Icon(
-                            state.isPpgQualityActive
-                                ? Icons.stop
-                                : Icons.analytics,
-                          ),
-                          label: Text(
-                            state.isPpgQualityActive
-                                ? 'Stop PPG Quality'
-                                : 'Start PPG Quality',
-                          ),
+                          onPressed: state.isPpgActive 
+                            ? (state.isPpgQualityActive 
+                                ? () => _stopPpgQualityFor(device.id) 
+                                : () => _startPpgQualityFor(device.id))
+                            : null, // Disable when PPG signal is not active
+                          icon: Icon(state.isPpgQualityActive ? Icons.stop : Icons.analytics),
+                          label: Text(state.isPpgQualityActive ? 'Stop PPG Quality' : 'Start PPG Quality'),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: state.isPpgQualityActive
-                                ? Colors.red
-                                : (state.isPpgActive
-                                      ? Colors.indigo
-                                      : Colors.grey),
+                            backgroundColor: state.isPpgQualityActive 
+                              ? Colors.red 
+                              : (state.isPpgActive ? Colors.indigo : Colors.grey),
                             foregroundColor: Colors.white,
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    _counterChip(
-                      'PPG Q',
-                      state.ppgQualityCount,
-                      state.isPpgQualityActive ? Colors.indigo : Colors.grey,
-                    ),
+                    _counterChip('PPG Q', state.ppgQualityCount, state.isPpgQualityActive ? Colors.indigo : Colors.grey),
                   ],
                 ),
 
@@ -1219,42 +1085,28 @@ class _MyHomePageState extends State<MyHomePage> {
                   children: [
                     Expanded(
                       child: Tooltip(
-                        message: state.isPpgActive
-                            ? 'Start/Stop heart rate quality measurement'
-                            : 'Heart quality measurement requires PPG signal to be active',
+                        message: state.isPpgActive 
+                          ? 'Start/Stop heart rate quality measurement'
+                          : 'Heart quality measurement requires PPG signal to be active',
                         child: ElevatedButton.icon(
-                          onPressed: state.isPpgActive
-                              ? (state.isPpgQualityActive
-                                    ? () => _stopPpgQualityFor(device.id)
-                                    : () => _startPpgQualityFor(device.id))
-                              : null, // Disable when PPG signal is not active
-                          icon: Icon(
-                            state.isPpgQualityActive
-                                ? Icons.stop
-                                : Icons.favorite,
-                          ),
-                          label: Text(
-                            state.isPpgQualityActive
-                                ? 'Stop Heart Quality'
-                                : 'Start Heart Quality',
-                          ),
+                          onPressed: state.isPpgActive 
+                            ? (state.isPpgQualityActive 
+                                ? () => _stopPpgQualityFor(device.id) 
+                                : () => _startPpgQualityFor(device.id))
+                            : null, // Disable when PPG signal is not active
+                          icon: Icon(state.isPpgQualityActive ? Icons.stop : Icons.favorite),
+                          label: Text(state.isPpgQualityActive ? 'Stop Heart Quality' : 'Start Heart Quality'),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: state.isPpgQualityActive
-                                ? Colors.red
-                                : (state.isPpgActive
-                                      ? Colors.pink
-                                      : Colors.grey),
+                            backgroundColor: state.isPpgQualityActive 
+                              ? Colors.red 
+                              : (state.isPpgActive ? Colors.pink : Colors.grey),
                             foregroundColor: Colors.white,
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    _counterChip(
-                      'Heart Q',
-                      state.heartQualityCount,
-                      state.isPpgQualityActive ? Colors.pink : Colors.grey,
-                    ),
+                    _counterChip('Heart Q', state.heartQualityCount, state.isPpgQualityActive ? Colors.pink : Colors.grey),
                   ],
                 ),
 
@@ -1265,37 +1117,24 @@ class _MyHomePageState extends State<MyHomePage> {
                   children: [
                     Expanded(
                       child: Tooltip(
-                        message:
-                            'Start/Stop artifacts detection (headband, blink, jaw clench)',
+                        message: 'Start/Stop artifacts detection (headband, blink, jaw clench)',
                         child: ElevatedButton.icon(
-                          onPressed: state.isArtifactsActive
-                              ? () => _stopArtifactsFor(device.id)
-                              : () => _startArtifactsFor(device.id),
-                          icon: Icon(
-                            state.isArtifactsActive
-                                ? Icons.stop
-                                : Icons.warning,
-                          ),
-                          label: Text(
-                            state.isArtifactsActive
-                                ? 'Stop Artifacts'
-                                : 'Start Artifacts',
-                          ),
+                          onPressed: state.isArtifactsActive 
+                            ? () => _stopArtifactsFor(device.id) 
+                            : () => _startArtifactsFor(device.id),
+                          icon: Icon(state.isArtifactsActive ? Icons.stop : Icons.warning),
+                          label: Text(state.isArtifactsActive ? 'Stop Artifacts' : 'Start Artifacts'),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: state.isArtifactsActive
-                                ? Colors.red
-                                : Colors.orange,
+                            backgroundColor: state.isArtifactsActive 
+                              ? Colors.red 
+                              : Colors.orange,
                             foregroundColor: Colors.white,
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    _counterChip(
-                      'Artifacts',
-                      state.artifactsCount,
-                      state.isArtifactsActive ? Colors.orange : Colors.grey,
-                    ),
+                    _counterChip('Artifacts', state.artifactsCount, state.isArtifactsActive ? Colors.orange : Colors.grey),
                   ],
                 ),
 
@@ -1306,49 +1145,33 @@ class _MyHomePageState extends State<MyHomePage> {
                   children: [
                     Expanded(
                       child: Tooltip(
-                        message: state.isFnirActive
-                            ? 'Start/Stop fNIRS quality measurement (backed by artifacts)'
-                            : 'fNIRS quality measurement requires fNIRS signal to be active',
+                        message: state.isFnirActive 
+                          ? 'Start/Stop fNIRS quality measurement (backed by artifacts)'
+                          : 'fNIRS quality measurement requires fNIRS signal to be active',
                         child: ElevatedButton.icon(
-                          onPressed: state.isFnirActive
-                              ? (state.isFnirQualityActive
-                                    ? () => _stopFnirQualityFor(device.id)
-                                    : () => _startFnirQualityFor(device.id))
-                              : null, // Disable when fNIRS signal is not active
-                          icon: Icon(
-                            state.isFnirQualityActive
-                                ? Icons.stop
-                                : Icons.analytics,
-                          ),
-                          label: Text(
-                            state.isFnirQualityActive
-                                ? 'Stop fNIRS Quality'
-                                : 'Start fNIRS Quality',
-                          ),
+                          onPressed: state.isFnirActive 
+                            ? (state.isFnirQualityActive 
+                                ? () => _stopFnirQualityFor(device.id) 
+                                : () => _startFnirQualityFor(device.id))
+                            : null, // Disable when fNIRS signal is not active
+                          icon: Icon(state.isFnirQualityActive ? Icons.stop : Icons.analytics),
+                          label: Text(state.isFnirQualityActive ? 'Stop fNIRS Quality' : 'Start fNIRS Quality'),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: state.isFnirQualityActive
-                                ? Colors.red
-                                : (state.isFnirActive
-                                      ? Colors.deepPurple
-                                      : Colors.grey),
+                            backgroundColor: state.isFnirQualityActive 
+                              ? Colors.red 
+                              : (state.isFnirActive ? Colors.deepPurple : Colors.grey),
                             foregroundColor: Colors.white,
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    _counterChip(
-                      'fNIRS Q',
-                      state.artifactsCount,
-                      state.isFnirQualityActive
-                          ? Colors.deepPurple
-                          : Colors.grey,
-                    ),
+                    _counterChip('fNIRS Q', state.artifactsCount, state.isFnirQualityActive ? Colors.deepPurple : Colors.grey),
                   ],
                 ),
 
                 const SizedBox(height: 16),
-
+                
                 // New EEG-Derived Data Section Header
                 Text(
                   'EEG-Derived Data',
@@ -1364,37 +1187,24 @@ class _MyHomePageState extends State<MyHomePage> {
                   children: [
                     Expanded(
                       child: Tooltip(
-                        message:
-                            'Start/Stop HSI precision measurement (headband fit quality)',
+                        message: 'Start/Stop HSI precision measurement (headband fit quality)',
                         child: ElevatedButton.icon(
-                          onPressed: state.isHsiPrecisionActive
-                              ? () => _stopHsiPrecisionFor(device.id)
-                              : () => _startHsiPrecisionFor(device.id),
-                          icon: Icon(
-                            state.isHsiPrecisionActive
-                                ? Icons.stop
-                                : Icons.fit_screen,
-                          ),
-                          label: Text(
-                            state.isHsiPrecisionActive
-                                ? 'Stop HSI Precision'
-                                : 'Start HSI Precision',
-                          ),
+                          onPressed: state.isHsiPrecisionActive 
+                            ? () => _stopHsiPrecisionFor(device.id) 
+                            : () => _startHsiPrecisionFor(device.id),
+                          icon: Icon(state.isHsiPrecisionActive ? Icons.stop : Icons.fit_screen),
+                          label: Text(state.isHsiPrecisionActive ? 'Stop HSI Precision' : 'Start HSI Precision'),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: state.isHsiPrecisionActive
-                                ? Colors.red
-                                : Colors.amber,
+                            backgroundColor: state.isHsiPrecisionActive 
+                              ? Colors.red 
+                              : Colors.amber,
                             foregroundColor: Colors.white,
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    _counterChip(
-                      'HSI',
-                      state.hsiPrecisionCount,
-                      state.isHsiPrecisionActive ? Colors.amber : Colors.grey,
-                    ),
+                    _counterChip('HSI', state.hsiPrecisionCount, state.isHsiPrecisionActive ? Colors.amber : Colors.grey),
                   ],
                 ),
 
@@ -1405,35 +1215,24 @@ class _MyHomePageState extends State<MyHomePage> {
                   children: [
                     Expanded(
                       child: Tooltip(
-                        message:
-                            'Start/Stop band powers measurement (Alpha, Beta, Delta, Gamma, Theta)',
+                        message: 'Start/Stop band powers measurement (Alpha, Beta, Delta, Gamma, Theta)',
                         child: ElevatedButton.icon(
-                          onPressed: state.isBandPowersActive
-                              ? () => _stopBandPowersFor(device.id)
-                              : () => _startBandPowersFor(device.id),
-                          icon: Icon(
-                            state.isBandPowersActive ? Icons.stop : Icons.waves,
-                          ),
-                          label: Text(
-                            state.isBandPowersActive
-                                ? 'Stop Band Powers'
-                                : 'Start Band Powers',
-                          ),
+                          onPressed: state.isBandPowersActive 
+                            ? () => _stopBandPowersFor(device.id) 
+                            : () => _startBandPowersFor(device.id),
+                          icon: Icon(state.isBandPowersActive ? Icons.stop : Icons.waves),
+                          label: Text(state.isBandPowersActive ? 'Stop Band Powers' : 'Start Band Powers'),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: state.isBandPowersActive
-                                ? Colors.red
-                                : Colors.lightBlue,
+                            backgroundColor: state.isBandPowersActive 
+                              ? Colors.red 
+                              : Colors.lightBlue,
                             foregroundColor: Colors.white,
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    _counterChip(
-                      'Bands',
-                      state.bandPowersCount,
-                      state.isBandPowersActive ? Colors.lightBlue : Colors.grey,
-                    ),
+                    _counterChip('Bands', state.bandPowersCount, state.isBandPowersActive ? Colors.lightBlue : Colors.grey),
                   ],
                 ),
 
@@ -1444,37 +1243,24 @@ class _MyHomePageState extends State<MyHomePage> {
                   children: [
                     Expanded(
                       child: Tooltip(
-                        message:
-                            'Start/Stop quantization measurements (EEG signal quality)',
+                        message: 'Start/Stop quantization measurements (EEG signal quality)',
                         child: ElevatedButton.icon(
-                          onPressed: state.isQuantizationActive
-                              ? () => _stopQuantizationFor(device.id)
-                              : () => _startQuantizationFor(device.id),
-                          icon: Icon(
-                            state.isQuantizationActive
-                                ? Icons.stop
-                                : Icons.analytics,
-                          ),
-                          label: Text(
-                            state.isQuantizationActive
-                                ? 'Stop Quantization'
-                                : 'Start Quantization',
-                          ),
+                          onPressed: state.isQuantizationActive 
+                            ? () => _stopQuantizationFor(device.id) 
+                            : () => _startQuantizationFor(device.id),
+                          icon: Icon(state.isQuantizationActive ? Icons.stop : Icons.analytics),
+                          label: Text(state.isQuantizationActive ? 'Stop Quantization' : 'Start Quantization'),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: state.isQuantizationActive
-                                ? Colors.red
-                                : Colors.orange,
+                            backgroundColor: state.isQuantizationActive 
+                              ? Colors.red 
+                              : Colors.orange,
                             foregroundColor: Colors.white,
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    _counterChip(
-                      'QUANT',
-                      state.quantizationCount,
-                      state.isQuantizationActive ? Colors.orange : Colors.grey,
-                    ),
+                    _counterChip('QUANT', state.quantizationCount, state.isQuantizationActive ? Colors.orange : Colors.grey),
                   ],
                 ),
 
@@ -1485,35 +1271,24 @@ class _MyHomePageState extends State<MyHomePage> {
                   children: [
                     Expanded(
                       child: Tooltip(
-                        message:
-                            'Start/Stop other EEG-derived measurements (notch filtered, variance)',
+                        message: 'Start/Stop other EEG-derived measurements (notch filtered, variance)',
                         child: ElevatedButton.icon(
-                          onPressed: state.isEegDerivedActive
-                              ? () => _stopEegDerivedFor(device.id)
-                              : () => _startEegDerivedFor(device.id),
-                          icon: Icon(
-                            state.isEegDerivedActive ? Icons.stop : Icons.tune,
-                          ),
-                          label: Text(
-                            state.isEegDerivedActive
-                                ? 'Stop EEG Derived'
-                                : 'Start EEG Derived',
-                          ),
+                          onPressed: state.isEegDerivedActive 
+                            ? () => _stopEegDerivedFor(device.id) 
+                            : () => _startEegDerivedFor(device.id),
+                          icon: Icon(state.isEegDerivedActive ? Icons.stop : Icons.tune),
+                          label: Text(state.isEegDerivedActive ? 'Stop EEG Derived' : 'Start EEG Derived'),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: state.isEegDerivedActive
-                                ? Colors.red
-                                : Colors.lightGreen,
+                            backgroundColor: state.isEegDerivedActive 
+                              ? Colors.red 
+                              : Colors.lightGreen,
                             foregroundColor: Colors.white,
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    _counterChip(
-                      'EEG D',
-                      state.eegDerivedCount,
-                      state.isEegDerivedActive ? Colors.lightBlue : Colors.grey,
-                    ),
+                    _counterChip('EEG D', state.eegDerivedCount, state.isEegDerivedActive ? Colors.lightBlue : Colors.grey),
                   ],
                 ),
               ],
@@ -1527,18 +1302,8 @@ class _MyHomePageState extends State<MyHomePage> {
   Widget _counterChip(String label, int count, Color color) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(
-        '$label: $count',
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 12,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12)),
+      child: Text('$label: $count', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
     );
   }
 
@@ -1572,16 +1337,12 @@ class _MyHomePageState extends State<MyHomePage> {
 
   void Function()? _getButtonOnPressed(MuseDevice device) {
     if (device.connectionState == 'CONNECTED') {
-      return () {
-        _disconnectDevice(device);
-      };
+      return () { _disconnectDevice(device); };
     } else if (device.connectionState == 'CONNECTING' ||
-        device.connectionState == 'DISCONNECTING') {
+               device.connectionState == 'DISCONNECTING') {
       return null; // Disable button during transitions
     } else {
-      return () {
-        _connectDevice(device);
-      };
+      return () { _connectDevice(device); };
     }
   }
 
