@@ -35,7 +35,7 @@ class DataListenerFactory {
 /// Private implementation of MuseDataListener
 private class DataListener: NSObject, IXNMuseDataListener {
     private let deviceId: String
-    private let type: IXNMuseDataPacketType
+    let type: IXNMuseDataPacketType
     private let onData: DataHandler
     private let isConnected: ConnectionStateChecker
     
@@ -70,6 +70,8 @@ private class DataListener: NSObject, IXNMuseDataListener {
     }
     
     func receive(_ packet: IXNMuseArtifactPacket?, muse: IXNMuse?) {
+        MuseLogger.debug("Artifact packet received for device \(deviceId), type: \(type.rawValue)", tag: DataListenerFactory.TAG)
+        
         guard let packet = packet, let muse = muse else {
             MuseLogger.warn("Received artifact packet with nil packet or muse", tag: DataListenerFactory.TAG)
             return
@@ -78,8 +80,11 @@ private class DataListener: NSObject, IXNMuseDataListener {
         do {
             // Only emit artifacts if we're registered for ARTIFACTS type
             if type == .artifacts {
+                MuseLogger.debug("Processing artifact packet for device \(deviceId)", tag: DataListenerFactory.TAG)
                 let payload = buildArtifactPayload(packet)
                 onData(deviceId, type, payload)
+            } else {
+                MuseLogger.debug("Ignoring artifact packet for device \(deviceId) - not registered for artifacts (type: \(type.rawValue))", tag: DataListenerFactory.TAG)
             }
         } catch {
             // Avoid crashing listener; skip malformed packets

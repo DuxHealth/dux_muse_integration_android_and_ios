@@ -420,7 +420,7 @@ class MuseService: Callbacks, EventEmitter {
         let types = [IXNMuseDataPacketType.isPpgGood, IXNMuseDataPacketType.isHeartGood]
         let success = types.allSatisfy { registerTypeForDevices(deviceId, type: $0) }
         if success {
-            activeSignals.insert("ppg_quality")
+        activeSignals.insert("ppg_quality")
             MuseLogger.info("Started PPG quality streaming for device: \(targetDeviceId)", tag: "MuseService")
         }
         
@@ -486,7 +486,7 @@ class MuseService: Callbacks, EventEmitter {
         
         let success = unregisterArtifactsForDevices(deviceId)
         if success {
-            activeSignals.remove("artifacts")
+        activeSignals.remove("artifacts")
             MuseLogger.info("Stopped artifacts streaming for device: \(targetDeviceId)", tag: "MuseService")
         }
         
@@ -499,7 +499,7 @@ class MuseService: Callbacks, EventEmitter {
         
         let success = registerTypeForDevices(deviceId, type: IXNMuseDataPacketType.hsiPrecision)
         if success {
-            activeSignals.insert("hsi_precision")
+        activeSignals.insert("hsi_precision")
             MuseLogger.info("Started HSI precision streaming for device: \(targetDeviceId)", tag: "MuseService")
         }
         
@@ -512,7 +512,7 @@ class MuseService: Callbacks, EventEmitter {
         
         let success = unregisterTypeForDevices(deviceId, type: IXNMuseDataPacketType.hsiPrecision)
         if success {
-            activeSignals.remove("hsi_precision")
+        activeSignals.remove("hsi_precision")
             MuseLogger.info("Stopped HSI precision streaming for device: \(targetDeviceId)", tag: "MuseService")
         }
         
@@ -536,7 +536,7 @@ class MuseService: Callbacks, EventEmitter {
         
         let success = types.allSatisfy { registerTypeForDevices(deviceId, type: $0) }
         if success {
-            activeSignals.insert("band_powers")
+        activeSignals.insert("band_powers")
             MuseLogger.info("Started band powers streaming for device: \(targetDeviceId)", tag: "MuseService")
         }
         
@@ -560,7 +560,7 @@ class MuseService: Callbacks, EventEmitter {
         
         let success = types.allSatisfy { unregisterTypeForDevices(deviceId, type: $0) }
         if success {
-            activeSignals.remove("band_powers")
+        activeSignals.remove("band_powers")
             MuseLogger.info("Stopped band powers streaming for device: \(targetDeviceId)", tag: "MuseService")
         }
         
@@ -580,7 +580,7 @@ class MuseService: Callbacks, EventEmitter {
         
         let success = types.allSatisfy { registerTypeForDevices(deviceId, type: $0) }
         if success {
-            activeSignals.insert("eeg_derived")
+        activeSignals.insert("eeg_derived")
             MuseLogger.info("Started EEG derived streaming for device: \(targetDeviceId)", tag: "MuseService")
         }
         
@@ -600,7 +600,7 @@ class MuseService: Callbacks, EventEmitter {
         
         let success = types.allSatisfy { unregisterTypeForDevices(deviceId, type: $0) }
         if success {
-            activeSignals.remove("eeg_derived")
+        activeSignals.remove("eeg_derived")
             MuseLogger.info("Stopped EEG derived streaming for device: \(targetDeviceId)", tag: "MuseService")
         }
         
@@ -613,7 +613,7 @@ class MuseService: Callbacks, EventEmitter {
         
         let success = registerTypeForDevices(deviceId, type: IXNMuseDataPacketType.quantization)
         if success {
-            activeSignals.insert("quantization")
+        activeSignals.insert("quantization")
             MuseLogger.info("Started quantization streaming for device: \(targetDeviceId)", tag: "MuseService")
         }
         
@@ -626,7 +626,7 @@ class MuseService: Callbacks, EventEmitter {
         
         let success = unregisterTypeForDevices(deviceId, type: IXNMuseDataPacketType.quantization)
         if success {
-            activeSignals.remove("quantization")
+        activeSignals.remove("quantization")
             MuseLogger.info("Stopped quantization streaming for device: \(targetDeviceId)", tag: "MuseService")
         }
         
@@ -894,6 +894,7 @@ class MuseService: Callbacks, EventEmitter {
                 artifactListeners[id] = listener
                 
                 MuseLogger.info("Registered artifact listener on device \(id)", tag: "MuseService")
+                MuseLogger.debug("Artifact listener type: \(listener.type.rawValue)", tag: "MuseService")
             }
             
             return allSuccessful
