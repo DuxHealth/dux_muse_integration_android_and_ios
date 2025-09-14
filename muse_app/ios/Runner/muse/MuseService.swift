@@ -1,4 +1,5 @@
 import Foundation
+import Foundation
 
 /// Core service class for managing Muse device connections, data streaming, and device operations.
 /// Handles device discovery, connection lifecycle, data listener registration, and quality monitoring.
@@ -141,7 +142,7 @@ class MuseService: Callbacks, EventEmitter {
             // Emit disconnection status
             emitter.emitEvent(type: "connectionStatus", data: [
                 "id": deviceId,
-                "connectionState": "DISCONNECTED",
+                "connectionState": Constants.ConnectionStates.DISCONNECTED,
                 "message": "Device disconnected"
             ])
         } else {
@@ -154,7 +155,7 @@ class MuseService: Callbacks, EventEmitter {
                 // Emit disconnection status for each device
                 emitter.emitEvent(type: "connectionStatus", data: [
                     "id": deviceId,
-                    "connectionState": "DISCONNECTED",
+                    "connectionState": Constants.ConnectionStates.DISCONNECTED,
                     "message": "Device disconnected"
                 ])
             }

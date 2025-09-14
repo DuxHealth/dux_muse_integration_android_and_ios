@@ -1,4 +1,5 @@
 import Flutter
+import Foundation
 import UIKit
 
 /// Handles Flutter platform channel communication for Muse SDK operations on iOS.
@@ -204,7 +205,7 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
         
         // Emit scan status
         emitEvent(type: "scanStatus", data: [
-            "status": "started",
+            "status": Constants.ScanStatus.STARTED,
             "message": "Scanning for Muse devices..."
         ])
         
@@ -223,7 +224,7 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
         
         // Emit scan status
         emitEvent(type: "scanStatus", data: [
-            "status": "stopped",
+            "status": Constants.ScanStatus.STOPPED,
             "message": "Scan stopped"
         ])
         
@@ -301,7 +302,7 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
         // Emit disconnection status
         emitEvent(type: "connectionStatus", data: [
             "id": deviceId,
-            "connectionState": "DISCONNECTED",
+            "connectionState": Constants.ConnectionStates.DISCONNECTED,
             "message": "Device disconnected"
         ])
         
@@ -888,7 +889,7 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
         
         // Basic device info
         deviceInfo["id"] = convertUuidToMacAddress(muse.getMacAddress() ?? "unknown")
-        deviceInfo["name"] = muse.getName() ?? "Unknown"
+        deviceInfo["name"] = muse.getName() ?? Constants.Defaults.UNKNOWN
         deviceInfo["address"] = convertUuidToMacAddress(muse.getMacAddress() ?? "unknown")
         deviceInfo["isConnected"] = true
         deviceInfo["connectionState"] = "CONNECTED"
@@ -900,7 +901,7 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
             deviceInfo["firmwareVersion"] = version.getFirmwareVersion()
             deviceInfo["hardwareVersion"] = version.getHardwareVersion()
         } else {
-            deviceInfo["firmwareVersion"] = "Unknown"
+            deviceInfo["firmwareVersion"] = Constants.Defaults.UNKNOWN
         }
         deviceInfo["lastSeen"] = Int64(Date().timeIntervalSince1970 * 1000) // milliseconds
         deviceInfo["isPaired"] = true
@@ -947,7 +948,7 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
             "name": muse.getName() ?? "Muse Device",
             "address": deviceId, // Use same as ID for parity
             "isConnected": isConnected,
-            "connectionState": isConnected ? "CONNECTED" : "DISCONNECTED",
+            "connectionState": isConnected ? "CONNECTED" : Constants.ConnectionStates.DISCONNECTED,
             "rssi": muse.getRssi(),
             "model": model,
             "firmwareVersion": "unknown", // Not available in iOS SDK
@@ -1246,7 +1247,7 @@ extension MuseChannelHandler: IXNMuseConnectionListener {
             connectedMuses.removeValue(forKey: deviceId)
             emitEvent(type: "connectionStatus", data: [
                 "id": deviceId,
-                "connectionState": "DISCONNECTED",
+                "connectionState": Constants.ConnectionStates.DISCONNECTED,
                 "message": "Device disconnected"
             ])
             

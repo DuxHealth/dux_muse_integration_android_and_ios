@@ -1,4 +1,5 @@
 import Foundation
+import Foundation
 
 /// Adapter class implementing Muse SDK error listener protocol
 class ErrorListenerAdapter: NSObject, IXNMuseErrorListener {
@@ -44,7 +45,7 @@ class ErrorListenerAdapter: NSObject, IXNMuseErrorListener {
             "code": String(error.errorType.rawValue),
             "message": error.errorMessage,
             "deviceId": deviceId,
-            "operation": operation ?? "unknown",
+            "operation": operation ?? Constants.Operations.UNKNOWN_OPERATION,
             "timestamp": Int64(Date().timeIntervalSince1970 * 1000)
         ])
     }

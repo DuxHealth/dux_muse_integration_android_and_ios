@@ -1,102 +1,184 @@
 import Foundation
 
-/// Application constants mirroring Android Constants.kt
-class Constants {
+/// Object containing all constants used throughout the Muse iOS app.
+/// Centralizes string constants, error codes, event types, and configuration values.
+struct Constants {
     
-    // MARK: - Default Values
-    class Defaults {
-        static let UNKNOWN = "Unknown"
-        static let DEFAULT_DEVICE_NAME = "Muse Device"
-        static let DEFAULT_FIRMWARE_VERSION = "unknown"
-        static let DEFAULT_BATTERY_LEVEL: Int32 = 0
-        static let DEFAULT_RSSI: Int32 = 0
+    /// Flutter platform channel names for communication.
+    struct Channels {
+        /// Method channel name for Flutter-native method calls
+        static let METHODS = "muse_methods"
+        /// Event channel name for Flutter-native event streaming
+        static let EVENTS = "muse_events"
     }
     
-    // MARK: - Event Types
-    class EventTypes {
+    /// Method names for Flutter platform channel calls.
+    struct Methods {
+        static let INITIALIZE_SDK = "initializeSDK"
+        static let START_DEVICE_SCAN = "startDeviceScan"
+        static let STOP_DEVICE_SCAN = "stopDeviceScan"
+        static let CONNECT_DEVICE = "connectDevice"
+        static let DISCONNECT_DEVICE = "disconnectDevice"
+        static let START_DATA_STREAM = "startDataStream"
+        static let STOP_DATA_STREAM = "stopDataStream"
+        // Per-signal controls
+        static let START_EEG = "startEeg"
+        static let STOP_EEG = "stopEeg"
+        static let START_PPG = "startPpg"
+        static let STOP_PPG = "stopPpg"
+        static let START_FNIR = "startFnir"
+        static let STOP_FNIR = "stopFnir"
+        // Quality measurement controls
+        static let START_EEG_QUALITY = "startEegQuality"
+        static let STOP_EEG_QUALITY = "stopEegQuality"
+        static let START_PPG_QUALITY = "startPpgQuality"
+        static let STOP_PPG_QUALITY = "stopPpgQuality"
+        static let START_FNIR_QUALITY = "startFnirQuality"
+        static let STOP_FNIR_QUALITY = "stopFnirQuality"
+        static let START_ARTIFACTS = "startArtifacts"
+        static let STOP_ARTIFACTS = "stopArtifacts"
+        // EEG-derived data controls
+        static let START_HSI_PRECISION = "startHsiPrecision"
+        static let STOP_HSI_PRECISION = "stopHsiPrecision"
+        static let START_BAND_POWERS = "startBandPowers"
+        static let STOP_BAND_POWERS = "stopBandPowers"
+        static let START_EEG_DERIVED = "startEegDerived"
+        static let STOP_EEG_DERIVED = "stopEegDerived"
+        // QUANTIZATION
+        static let START_QUANTIZATION = "startQuantization"
+        static let STOP_QUANTIZATION = "stopQuantization"
+        // Device information
+        static let GET_DEVICE_INFO = "getDeviceInfo"
+        static let GET_ALL_DEVICE_INFO = "getAllDeviceInfo"
+        // Preset management
+        static let GET_CURRENT_PRESET = "getCurrentPreset"
+        static let SET_PRESET = "setPreset"
+    }
+    
+    /// Operation names for error reporting and logging.
+    struct Operations {
+        static let START_DATA_STREAMING = "startDataStreaming"
+        static let STOP_DATA_STREAMING = "stopDataStreaming"
+        static let CONNECT_TO_DEVICE = "connectToDevice"
+        static let DISCONNECT_FROM_DEVICE = "disconnectFromDevice"
+        // Error operation constants
+        static let SCAN_OPERATION = "scan"
+        static let CONNECT_OPERATION = "connect"
+        static let DISCOVERY_OPERATION = "discovery"
+        static let DEVICE_OPERATION = "device"
+        static let UNKNOWN_OPERATION = "unknown"
+    }
+    
+    /// Event type names for Flutter event channel communication.
+    struct EventTypes {
         static let DEVICE_DISCOVERY = "deviceDiscovery"
         static let SCAN_STATUS = "scanStatus"
+        static let PERMISSION_STATUS = "permissionStatus"
         static let CONNECTION_STATUS = "connectionStatus"
-        static let DATA_PACKET = "dataPacket"
         static let CONNECTION_ERROR = "connectionError"
-        static let SCAN_ERROR = "scanError"
         static let DISCOVERY_ERROR = "discoveryError"
+        static let SCAN_ERROR = "scanError"
+        static let DEVICE_ERROR = "deviceError"
+        static let DATA_PACKET = "dataPacket"
     }
     
-    // MARK: - Connection States
-    class ConnectionStates {
-        static let CONNECTED = "CONNECTED"
-        static let CONNECTING = "CONNECTING"
-        static let DISCONNECTED = "DISCONNECTED"
-        static let DISCONNECTING = "DISCONNECTING"
-    }
-    
-    // MARK: - Scan Status
-    class ScanStatus {
+    /// Scan status values for device scanning operations.
+    struct ScanStatus {
         static let STARTED = "started"
         static let STOPPED = "stopped"
     }
     
-    // MARK: - Data Packet Types
-    class DataPacketTypes {
-        static let EEG = "EEG"
-        static let PPG = "PPG"
-        static let BATTERY = "BATTERY"
-        static let ARTIFACTS = "ARTIFACTS"
-        static let OPTICS = "OPTICS"
-        static let IS_GOOD = "IS_GOOD"
-        static let IS_PPG_GOOD = "IS_PPG_GOOD"
-        static let IS_HEART_GOOD = "IS_HEART_GOOD"
+    /// Device connection state values.
+    struct ConnectionStates {
+        /// Device is disconnected
+        static let DISCONNECTED = "DISCONNECTED"
     }
     
-    // MARK: - Device Models
-    class DeviceModels {
-        static let MU_01 = "MU_01"
-        static let MU_02 = "MU_02"
-        static let MU_03 = "MU_03"
-        static let MU_04 = "MU_04"
-        static let MU_05 = "MU_05"
-        static let MU_06 = "MU_06"
-        static let MS_03 = "MS_03"
+    /// Connection-related configuration values.
+    struct Connection {
+        /// Connection timeout in milliseconds
+        static let TIMEOUT_MS: Int64 = 10000
+        /// Reconnection delay in milliseconds
+        static let RECONNECT_DELAY_MS: Int64 = 1000
     }
     
-    // MARK: - Preset Names
-    class PresetNames {
-        static let PRESET_10 = "PRESET_10"
-        static let PRESET_12 = "PRESET_12"
-        static let PRESET_14 = "PRESET_14"
-        static let PRESET_20 = "PRESET_20"
-        static let PRESET_21 = "PRESET_21"
-        static let PRESET_22 = "PRESET_22"
-        static let PRESET_23 = "PRESET_23"
-        static let PRESET_AB = "PRESET_AB"
-        static let PRESET_AD = "PRESET_AD"
-        static let PRESET_31 = "PRESET_31"
-        static let PRESET_32 = "PRESET_32"
-        static let PRESET_50 = "PRESET_50"
-        static let PRESET_51 = "PRESET_51"
-        static let PRESET_52 = "PRESET_52"
-        static let PRESET_53 = "PRESET_53"
-        static let PRESET_54 = "PRESET_54"
-        static let PRESET_55 = "PRESET_55"
-        static let PRESET_60 = "PRESET_60"
-        static let PRESET_61 = "PRESET_61"
-        static let PRESET_63 = "PRESET_63"
+    /// Listener type identifiers for Muse SDK listeners.
+    struct ListenerTypes {
+        /// Connection listener type
+        static let CONNECTION = "connection"
+        /// Error listener type
+        static let ERROR = "error"
     }
     
-    // MARK: - Error Codes
-    class ErrorCodes {
-        static let CONNECTION_FAILED = "CONNECTION_FAILED"
-        static let DISCONNECTION_FAILED = "DISCONNECTION_FAILED"
-        static let SCAN_FAILED = "SCAN_FAILED"
-        static let DISCOVERY_FAILED = "DISCOVERY_FAILED"
-        static let UNKNOWN_ERROR = "UNKNOWN_ERROR"
+    /// Status values for various operations and states.
+    struct Status {
+        /// Permissions are required but not yet granted
+        static let PERMISSIONS_REQUIRED = "permissions_required"
+        /// Operation or permission granted
+        static let GRANTED = "granted"
+        /// Operation or permission denied
+        static let DENIED = "denied"
     }
     
-    // MARK: - Timeouts
-    class Timeouts {
-        static let CONNECTION_TIMEOUT: TimeInterval = 10.0
-        static let SCAN_TIMEOUT: TimeInterval = 30.0
-        static let RECONNECT_DELAY: TimeInterval = 1.0
+    /// Error codes for various failure scenarios in the Muse app.
+    struct ErrorCodes {
+        static let SDK_NOT_INITIALIZED = "SDK_NOT_INITIALIZED"
+        static let ALREADY_SCANNING = "ALREADY_SCANNING"
+        static let NOT_SCANNING = "NOT_SCANNING"
+        static let INVALID_ARGUMENT = "INVALID_ARGUMENT"
+        static let DEVICE_NOT_FOUND = "DEVICE_NOT_FOUND"
+        static let ALREADY_CONNECTED = "ALREADY_CONNECTED"
+        static let NO_DEVICES = "NO_DEVICES"
+        static let DEVICE_NOT_CONNECTED = "DEVICE_NOT_CONNECTED"
+        static let STREAMING_ERROR = "STREAMING_ERROR"
+        static let PERMISSION_DENIED = "PERMISSION_DENIED"
+        static let DEVICE_VALIDATION_FAILED = "DEVICE_VALIDATION_FAILED"
+        static let CONNECTION_ERROR = "CONNECTION_ERROR"
+        static let SDK_INIT_ERROR = "SDK_INIT_ERROR"
+        static let SCAN_START_ERROR = "SCAN_START_ERROR"
+        static let SCAN_STOP_ERROR = "SCAN_STOP_ERROR"
+        static let DEVICE_INFO_ERROR = "DEVICE_INFO_ERROR"
+        // Additional error codes for comprehensive error handling
+        static let BLUETOOTH_OFF = "BLUETOOTH_OFF"
+        static let SCAN_FAILURE = "SCAN_FAILURE"
+        static let CONNECT_TIMEOUT = "CONNECT_TIMEOUT"
+        static let CONNECT_FAILURE = "CONNECT_FAILURE"
+        static let DISCONNECT_FAILURE = "DISCONNECT_FAILURE"
+        static let DEVICE_ERROR_GENERIC = "DEVICE_ERROR_GENERIC"
+        // Quality measurement error codes
+        static let QUALITY_START_ERROR = "QUALITY_START_ERROR"
+        static let QUALITY_STOP_ERROR = "QUALITY_STOP_ERROR"
+    }
+    
+    /// Canonical error payload structure for all error events.
+    /// Shape: { code: String, message: String, operation: String, deviceId?: String, details?: String, timestamp: Long }
+    struct ErrorPayload {
+        static let CODE = "code"
+        static let MESSAGE = "message"
+        static let OPERATION = "operation"
+        static let DEVICE_ID = "deviceId"
+        static let DETAILS = "details"
+        static let TIMESTAMP = "timestamp"
+    }
+    
+    /// Default values used throughout the app when actual values are not available.
+    struct Defaults {
+        /// Default value for unknown or unavailable data
+        static let UNKNOWN = "Unknown"
+        /// Default RSSI value for device signal strength
+        static let DEFAULT_RSSI = -50
+        /// Default sampling frequency in Hz for EEG data
+        static let DEFAULT_SAMPLING_FREQUENCY = 256.0
+    }
+    
+    /// Permission-related constants for runtime permission handling.
+    struct Permissions {
+        /// Array of required permissions for Muse device operations
+        static let REQUIRED = [
+            "bluetooth-peripheral",
+            "bluetooth-central"
+        ]
+        /// Request code for permission requests
+        static let REQUEST_CODE = 1001
     }
 }

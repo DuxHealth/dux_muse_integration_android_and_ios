@@ -1,4 +1,5 @@
 import Foundation
+import Foundation
 
 /// Adapter class implementing Muse SDK connection listener protocol
 class ConnectionListenerAdapter: NSObject, IXNMuseConnectionListener {
@@ -60,7 +61,7 @@ class ConnectionListenerAdapter: NSObject, IXNMuseConnectionListener {
             
             emitter.emitEvent(type: "connectionStatus", data: [
                 "id": deviceId,
-                "connectionState": "DISCONNECTED",
+                "connectionState": Constants.ConnectionStates.DISCONNECTED,
                 "message": "Device disconnected"
             ])
             

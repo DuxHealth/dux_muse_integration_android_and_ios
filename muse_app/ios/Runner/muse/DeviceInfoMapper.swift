@@ -13,18 +13,18 @@ class DeviceInfoMapper {
     static func build(_ muse: IXNMuse, includeExtendedInfo: Bool = false) -> [String: Any] {
         let baseInfo: [String: Any] = [
             "id": muse.getMacAddress() ?? "unknown",
-            "name": muse.getName() ?? "Unknown",
+            "name": muse.getName() ?? Constants.Defaults.UNKNOWN,
             "address": muse.getMacAddress() ?? "unknown",
             "connectionState": muse.getConnectionState().rawValue,
-            "model": muse.getModel()?.rawValue ?? "Unknown",
-            "firmwareVersion": "Unknown"
+            "model": muse.getModel()?.rawValue ?? Constants.Defaults.UNKNOWN,
+            "firmwareVersion": Constants.Defaults.UNKNOWN
         ]
         
         if includeExtendedInfo {
             return baseInfo.merging([
                 "isConnected": muse.getConnectionState() == .connected,
-                "rssi": -100, // Default RSSI value
-                "batteryLevel": "Unknown",
+                "rssi": Constants.Defaults.DEFAULT_RSSI,
+                "batteryLevel": Constants.Defaults.UNKNOWN,
                 "lastSeen": Int64(Date().timeIntervalSince1970 * 1000),
                 "isPaired": false
             ]) { _, new in new }
@@ -51,7 +51,7 @@ class DeviceInfoMapper {
         case .mu06:
             family = "Muse 2 Gen 3"
         default:
-            family = "Unknown"
+            family = Constants.Defaults.UNKNOWN
         }
         
         let eegChannels: [String]
@@ -64,8 +64,8 @@ class DeviceInfoMapper {
         
         let baseInfo: [String: Any] = [
             "deviceId": muse.getMacAddress() ?? "unknown",
-            "name": muse.getName() ?? "Unknown",
-            "model": model?.rawValue ?? "Unknown",
+            "name": muse.getName() ?? Constants.Defaults.UNKNOWN,
+            "model": model?.rawValue ?? Constants.Defaults.UNKNOWN,
             "family": family,
             "connectionState": muse.getConnectionState().rawValue,
             "eegChannels": eegChannels
@@ -75,9 +75,9 @@ class DeviceInfoMapper {
         var firmwareInfo: [String: Any] = [:]
         do {
             if let version = muse.getMuseVersion() {
-                firmwareInfo["firmwareVersion"] = version.getFirmwareVersion() ?? "Unknown"
-                firmwareInfo["firmwareBuild"] = version.getFirmwareBuildNumber() ?? "Unknown"
-                firmwareInfo["firmwareType"] = version.getFirmwareType() ?? "Unknown"
+                firmwareInfo["firmwareVersion"] = version.getFirmwareVersion() ?? Constants.Defaults.UNKNOWN
+                firmwareInfo["firmwareBuild"] = version.getFirmwareBuildNumber() ?? Constants.Defaults.UNKNOWN
+                firmwareInfo["firmwareType"] = version.getFirmwareType() ?? Constants.Defaults.UNKNOWN
             }
         } catch {
             // Firmware info not available
@@ -110,7 +110,7 @@ class DeviceInfoMapper {
         
         // Add fallback sampling frequency if not found in preset
         if configInfo["samplingFrequencyHz"] == nil {
-            configInfo["samplingFrequencyHz"] = 256 // Default sampling frequency
+            configInfo["samplingFrequencyHz"] = Constants.Defaults.DEFAULT_SAMPLING_FREQUENCY
         }
         
         return baseInfo.merging(firmwareInfo) { _, new in new }
