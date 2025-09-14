@@ -1237,9 +1237,9 @@ Future<void> startScan() async {
 
 ## Last Updated
 
-- **Date**: Documentation Style Migration & Code Cleanup Complete
-- **Version**: 8.4.0
-- **Status**: Complete clean architecture with comprehensive DartDoc-style documentation and optimized code structure
+- **Date**: iOS Swift Code Refactoring Complete
+- **Version**: 8.5.0
+- **Status**: Complete clean architecture with centralized data listener management and comprehensive DartDoc-style documentation
 - **Documentation Changes**: 
   - ✅ **Documentation Style Migration**: All classes and functions converted from Sphinx-style to DartDoc-style docstrings
   - ✅ **Parameter Documentation**: All function parameters now use `[param]` format instead of `:param:`
@@ -1263,6 +1263,14 @@ Future<void> startScan() async {
   - ✅ **No Code Duplication**: All business logic centralized in controller, UI only handles presentation
   - ✅ **Better Testability**: Clear separation allows independent testing of UI and business logic
   - ✅ **Enhanced Maintainability**: Single responsibility principle applied throughout architecture
+- **iOS Swift Refactoring**: 
+  - ✅ **Centralized Data Listener Management**: Implemented `registerTypeForDevices` pattern similar to Kotlin
+  - ✅ **Listener Tracking**: Added `dataListeners` and `artifactListeners` maps for proper listener management
+  - ✅ **Consistent API**: All signal methods now support optional `deviceId` parameter for "all devices" operations
+  - ✅ **Code Reusability**: Eliminated repetitive code across signal types using centralized registration functions
+  - ✅ **Error Handling**: Centralized error handling and logging for all listener operations
+  - ✅ **Memory Management**: Proper tracking and cleanup of listeners to prevent memory leaks
+  - ✅ **Platform Consistency**: iOS implementation now matches Android Kotlin patterns and architecture
 - **Previous Features**: 
   - ✅ EEG/AUX channel support with dynamic channel handling
   - ✅ Channel naming standardization (EEG1-EEG4, AUX channels)
