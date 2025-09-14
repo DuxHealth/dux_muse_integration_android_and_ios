@@ -78,7 +78,7 @@ private class DataListener: NSObject, IXNMuseDataListener {
         do {
             // Only emit artifacts if we're registered for ARTIFACTS type
             if type == .artifacts {
-                let payload = buildArtifactPayload(from: packet)
+                let payload = buildArtifactPayload(packet)
                 onData(deviceId, type, payload)
             }
         } catch {
