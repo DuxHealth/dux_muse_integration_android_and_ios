@@ -17,7 +17,7 @@ typealias ConnectionStateChecker = (String) -> Bool
 /// Factory object for creating MuseDataListener instances.
 /// Provides a convenient way to create data listeners with custom data handlers.
 class DataListenerFactory {
-    private static let TAG = "DataListenerFactory"
+    static let TAG = "DataListenerFactory"
     
     /// Creates a MuseDataListener with a custom data handler.
     /// 
@@ -308,13 +308,14 @@ private class DataListener: NSObject, IXNMuseDataListener {
     
     /// Builds HSI precision payload from HSI_PRECISION packet.
     private func buildHsiPrecisionPayload(_ packet: IXNMuseDataPacket) -> [String: Any] {
-        var channels: [String: Int] = [:]
+        var channels: [String: String] = [:]
         
         if let values = packet.values() as? [NSNumber], values.count >= 4 {
-            channels["EEG1"] = values[0].intValue
-            channels["EEG2"] = values[1].intValue
-            channels["EEG3"] = values[2].intValue
-            channels["EEG4"] = values[3].intValue
+            // HSI precision channels - convert values to HsiPrecision enum names
+            channels["EEG1"] = hsiPrecisionFromInt(values[0].intValue).rawValue
+            channels["EEG2"] = hsiPrecisionFromInt(values[1].intValue).rawValue
+            channels["EEG3"] = hsiPrecisionFromInt(values[2].intValue).rawValue
+            channels["EEG4"] = hsiPrecisionFromInt(values[3].intValue).rawValue
         }
         
         return [
@@ -326,7 +327,7 @@ private class DataListener: NSObject, IXNMuseDataListener {
     /// Builds artifact payload from MuseArtifactPacket.
     private func buildArtifactPayload(_ packet: IXNMuseArtifactPacket) -> [String: Any] {
         return [
-            "timestamp": packet.timestamp(),
+            "timestamp": packet.timestamp,
             "headbandOn": packet.headbandOn,
             "blink": packet.blink,
             "jawClench": packet.jawClench

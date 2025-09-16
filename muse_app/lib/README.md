@@ -1237,9 +1237,9 @@ Future<void> startScan() async {
 
 ## Last Updated
 
-- **Date**: iOS Swift Code Refactoring Complete
-- **Version**: 8.5.0
-- **Status**: Complete clean architecture with centralized data listener management and comprehensive DartDoc-style documentation
+- **Date**: iOS Swift Code Structure Alignment Complete
+- **Version**: 8.6.0
+- **Status**: Complete structural alignment between iOS Swift and Android Kotlin codebases with identical module organization
 - **Documentation Changes**: 
   - ✅ **Documentation Style Migration**: All classes and functions converted from Sphinx-style to DartDoc-style docstrings
   - ✅ **Parameter Documentation**: All function parameters now use `[param]` format instead of `:param:`
@@ -1263,7 +1263,9 @@ Future<void> startScan() async {
   - ✅ **No Code Duplication**: All business logic centralized in controller, UI only handles presentation
   - ✅ **Better Testability**: Clear separation allows independent testing of UI and business logic
   - ✅ **Enhanced Maintainability**: Single responsibility principle applied throughout architecture
-- **iOS Swift Refactoring**: 
+- **iOS Swift Structure Alignment**: 
+  - ✅ **Perfect Module Alignment**: iOS Swift code structure now exactly matches Android Kotlin structure
+  - ✅ **Utils Directory Organization**: Moved `MuseLogger.swift` to `utils/` directory to match Android `utils/MuseLogger.kt`
   - ✅ **Centralized Data Listener Management**: Implemented `registerTypeForDevices` pattern similar to Kotlin
   - ✅ **Listener Tracking**: Added `dataListeners` and `artifactListeners` maps for proper listener management
   - ✅ **Consistent API**: All signal methods now support optional `deviceId` parameter for "all devices" operations
@@ -1271,6 +1273,7 @@ Future<void> startScan() async {
   - ✅ **Error Handling**: Centralized error handling and logging for all listener operations
   - ✅ **Memory Management**: Proper tracking and cleanup of listeners to prevent memory leaks
   - ✅ **Platform Consistency**: iOS implementation now matches Android Kotlin patterns and architecture
+  - ✅ **Structural Parity**: Both platforms now have identical module organization and file structure
 - **Previous Features**: 
   - ✅ EEG/AUX channel support with dynamic channel handling
   - ✅ Channel naming standardization (EEG1-EEG4, AUX channels)

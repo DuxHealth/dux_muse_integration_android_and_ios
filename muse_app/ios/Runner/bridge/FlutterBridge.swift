@@ -9,21 +9,35 @@ import Foundation
 ///   - messenger: The binary messenger for Flutter communication
 ///   - permissions: The permission manager for handling runtime permissions
 ///   - callbacks: The callbacks interface for handling method channel calls
-class FlutterBridge {
+public class FlutterBridge: NSObject, FlutterStreamHandler, EventEmitter {
     private let methodChannel: FlutterMethodChannel
     private let eventChannel: FlutterEventChannel
     private let permissions: PermissionManager
     private let callbacks: Callbacks
     private var eventSink: FlutterEventSink?
     
-    init(messenger: FlutterBinaryMessenger, permissions: PermissionManager, callbacks: Callbacks) {
-        self.methodChannel = FlutterMethodChannel(name: "muse_methods", binaryMessenger: messenger)
-        self.eventChannel = FlutterEventChannel(name: "muse_events", binaryMessenger: messenger)
+    public init(messenger: FlutterBinaryMessenger, permissions: PermissionManager, callbacks: Callbacks) {
+        self.methodChannel = FlutterMethodChannel(name: Constants.Channels.METHODS, binaryMessenger: messenger)
+        self.eventChannel = FlutterEventChannel(name: Constants.Channels.EVENTS, binaryMessenger: messenger)
         self.permissions = permissions
         self.callbacks = callbacks
         
+        super.init()
+        
         setupMethodChannel()
         eventChannel.setStreamHandler(self)
+    }
+    
+    /// Binds the Flutter bridge by setting up method and event channels.
+    /// Configures method call handlers and event stream handlers for Flutter communication.
+    /// Reports initial permission status to Flutter upon binding.
+    public func bind() {
+        MuseLogger.debug("Binding FlutterBridge", tag: "FlutterBridge")
+        
+        setupMethodChannel()
+        eventChannel.setStreamHandler(self)
+        
+        MuseLogger.debug("FlutterBridge binding complete", tag: "FlutterBridge")
     }
     
     private func setupMethodChannel() {
@@ -37,211 +51,211 @@ class FlutterBridge {
         MuseLogger.platformCall(call.method, parameters: call.arguments as? [String: Any])
         
         switch call.method {
-        case "initializeSDK":
+        case Constants.Methods.INITIALIZE_SDK:
             callbacks.initializeSdk(result: result)
-        case "startDeviceScan":
+        case Constants.Methods.START_DEVICE_SCAN:
             callbacks.startDeviceScan(result: result)
-        case "stopDeviceScan":
+        case Constants.Methods.STOP_DEVICE_SCAN:
             callbacks.stopDeviceScan(result: result)
-        case "scanDevices":
-            callbacks.scanDevices(result: result)
-        case "connectDevice":
+        case Constants.Methods.CONNECT_DEVICE:
             guard let args = call.arguments as? [String: Any],
                   let deviceId = args["deviceId"] as? String else {
                 result(false)
                 return
             }
             callbacks.connectDevice(deviceId: deviceId, result: result)
-        case "disconnectDevice":
+        case Constants.Methods.DISCONNECT_DEVICE:
             guard let args = call.arguments as? [String: Any] else {
                 result(false)
                 return
             }
             let deviceId = args["deviceId"] as? String
             callbacks.disconnectDevice(deviceId: deviceId, result: result)
-        case "startDataStream":
-            guard let args = call.arguments as? [String: Any] else {
+        case Constants.Methods.START_DATA_STREAM:
+            guard let args = call.arguments as? [String: Any],
+                  let deviceId = args["deviceId"] as? String else {
                 result(false)
                 return
             }
-            let deviceId = args["deviceId"] as? String
             callbacks.startDataStream(deviceId: deviceId, result: result)
-        case "stopDataStream":
-            guard let args = call.arguments as? [String: Any] else {
+        case Constants.Methods.STOP_DATA_STREAM:
+            guard let args = call.arguments as? [String: Any],
+                  let deviceId = args["deviceId"] as? String else {
                 result(false)
                 return
             }
-            let deviceId = args["deviceId"] as? String
             callbacks.stopDataStream(deviceId: deviceId, result: result)
-        case "startEeg":
+        case Constants.Methods.START_EEG:
             guard let args = call.arguments as? [String: Any],
                   let deviceId = args["deviceId"] as? String else {
                 result(false)
                 return
             }
             callbacks.startEeg(deviceId: deviceId, result: result)
-        case "stopEeg":
+        case Constants.Methods.STOP_EEG:
             guard let args = call.arguments as? [String: Any],
                   let deviceId = args["deviceId"] as? String else {
                 result(false)
                 return
             }
             callbacks.stopEeg(deviceId: deviceId, result: result)
-        case "startPpg":
+        case Constants.Methods.START_PPG:
             guard let args = call.arguments as? [String: Any],
                   let deviceId = args["deviceId"] as? String else {
                 result(false)
                 return
             }
             callbacks.startPpg(deviceId: deviceId, result: result)
-        case "stopPpg":
+        case Constants.Methods.STOP_PPG:
             guard let args = call.arguments as? [String: Any],
                   let deviceId = args["deviceId"] as? String else {
                 result(false)
                 return
             }
             callbacks.stopPpg(deviceId: deviceId, result: result)
-        case "startFnir":
+        case Constants.Methods.START_FNIR:
             guard let args = call.arguments as? [String: Any],
                   let deviceId = args["deviceId"] as? String else {
                 result(false)
                 return
             }
             callbacks.startFnir(deviceId: deviceId, result: result)
-        case "stopFnir":
+        case Constants.Methods.STOP_FNIR:
             guard let args = call.arguments as? [String: Any],
                   let deviceId = args["deviceId"] as? String else {
                 result(false)
                 return
             }
             callbacks.stopFnir(deviceId: deviceId, result: result)
-        case "startEegQuality":
+        case Constants.Methods.START_EEG_QUALITY:
             guard let args = call.arguments as? [String: Any],
                   let deviceId = args["deviceId"] as? String else {
                 result(false)
                 return
             }
             callbacks.startEegQuality(deviceId: deviceId, result: result)
-        case "stopEegQuality":
+        case Constants.Methods.STOP_EEG_QUALITY:
             guard let args = call.arguments as? [String: Any],
                   let deviceId = args["deviceId"] as? String else {
                 result(false)
                 return
             }
             callbacks.stopEegQuality(deviceId: deviceId, result: result)
-        case "startPpgQuality":
+        case Constants.Methods.START_PPG_QUALITY:
             guard let args = call.arguments as? [String: Any],
                   let deviceId = args["deviceId"] as? String else {
                 result(false)
                 return
             }
             callbacks.startPpgQuality(deviceId: deviceId, result: result)
-        case "stopPpgQuality":
+        case Constants.Methods.STOP_PPG_QUALITY:
             guard let args = call.arguments as? [String: Any],
                   let deviceId = args["deviceId"] as? String else {
                 result(false)
                 return
             }
             callbacks.stopPpgQuality(deviceId: deviceId, result: result)
-        case "startFnirQuality":
+        case Constants.Methods.START_FNIR_QUALITY:
             guard let args = call.arguments as? [String: Any],
                   let deviceId = args["deviceId"] as? String else {
                 result(false)
                 return
             }
             callbacks.startFnirQuality(deviceId: deviceId, result: result)
-        case "stopFnirQuality":
+        case Constants.Methods.STOP_FNIR_QUALITY:
             guard let args = call.arguments as? [String: Any],
                   let deviceId = args["deviceId"] as? String else {
                 result(false)
                 return
             }
             callbacks.stopFnirQuality(deviceId: deviceId, result: result)
-        case "startArtifacts":
+        case Constants.Methods.START_ARTIFACTS:
             guard let args = call.arguments as? [String: Any],
                   let deviceId = args["deviceId"] as? String else {
                 result(false)
                 return
             }
             callbacks.startArtifacts(deviceId: deviceId, result: result)
-        case "stopArtifacts":
+        case Constants.Methods.STOP_ARTIFACTS:
             guard let args = call.arguments as? [String: Any],
                   let deviceId = args["deviceId"] as? String else {
                 result(false)
                 return
             }
             callbacks.stopArtifacts(deviceId: deviceId, result: result)
-        case "startHsiPrecision":
+        case Constants.Methods.START_HSI_PRECISION:
             guard let args = call.arguments as? [String: Any],
                   let deviceId = args["deviceId"] as? String else {
                 result(false)
                 return
             }
             callbacks.startHsiPrecision(deviceId: deviceId, result: result)
-        case "stopHsiPrecision":
+        case Constants.Methods.STOP_HSI_PRECISION:
             guard let args = call.arguments as? [String: Any],
                   let deviceId = args["deviceId"] as? String else {
                 result(false)
                 return
             }
             callbacks.stopHsiPrecision(deviceId: deviceId, result: result)
-        case "startBandPowers":
+        case Constants.Methods.START_BAND_POWERS:
             guard let args = call.arguments as? [String: Any],
                   let deviceId = args["deviceId"] as? String else {
                 result(false)
                 return
             }
             callbacks.startBandPowers(deviceId: deviceId, result: result)
-        case "stopBandPowers":
+        case Constants.Methods.STOP_BAND_POWERS:
             guard let args = call.arguments as? [String: Any],
                   let deviceId = args["deviceId"] as? String else {
                 result(false)
                 return
             }
             callbacks.stopBandPowers(deviceId: deviceId, result: result)
-        case "startEegDerived":
+        case Constants.Methods.START_EEG_DERIVED:
             guard let args = call.arguments as? [String: Any],
                   let deviceId = args["deviceId"] as? String else {
                 result(false)
                 return
             }
             callbacks.startEegDerived(deviceId: deviceId, result: result)
-        case "stopEegDerived":
+        case Constants.Methods.STOP_EEG_DERIVED:
             guard let args = call.arguments as? [String: Any],
                   let deviceId = args["deviceId"] as? String else {
                 result(false)
                 return
             }
             callbacks.stopEegDerived(deviceId: deviceId, result: result)
-        case "startQuantization":
+        case Constants.Methods.START_QUANTIZATION:
             guard let args = call.arguments as? [String: Any],
                   let deviceId = args["deviceId"] as? String else {
                 result(false)
                 return
             }
             callbacks.startQuantization(deviceId: deviceId, result: result)
-        case "stopQuantization":
+        case Constants.Methods.STOP_QUANTIZATION:
             guard let args = call.arguments as? [String: Any],
                   let deviceId = args["deviceId"] as? String else {
                 result(false)
                 return
             }
             callbacks.stopQuantization(deviceId: deviceId, result: result)
-        case "getSupportedPresets":
-            guard let args = call.arguments as? [String: Any],
-                  let deviceId = args["deviceId"] as? String else {
-                result([])
+        case Constants.Methods.GET_DEVICE_INFO:
+            guard let args = call.arguments as? [String: Any] else {
+                result([:])
                 return
             }
-            callbacks.getSupportedPresets(deviceId: deviceId, result: result)
-        case "getCurrentPreset":
+            let deviceId = args["deviceId"] as? String
+            callbacks.getDeviceInfo(deviceId: deviceId, result: result)
+        case Constants.Methods.GET_ALL_DEVICE_INFO:
+            callbacks.getAllDeviceInfo(result: result)
+        case Constants.Methods.GET_CURRENT_PRESET:
             guard let args = call.arguments as? [String: Any],
                   let deviceId = args["deviceId"] as? String else {
                 result(nil)
                 return
             }
             callbacks.getCurrentPreset(deviceId: deviceId, result: result)
-        case "setPreset":
+        case Constants.Methods.SET_PRESET:
             guard let args = call.arguments as? [String: Any],
                   let deviceId = args["deviceId"] as? String,
                   let presetName = args["presetName"] as? String else {
@@ -249,56 +263,112 @@ class FlutterBridge {
                 return
             }
             callbacks.setPreset(deviceId: deviceId, presetName: presetName, result: result)
-        case "getDeviceInfo":
-            guard let args = call.arguments as? [String: Any] else {
-                result([:])
+        // TODO: Remove these non-parity methods for strict Kotlin alignment
+        case "scanDevices":
+            callbacks.scanDevices(result: result)
+        case "getSupportedPresets":
+            guard let args = call.arguments as? [String: Any],
+                  let deviceId = args["deviceId"] as? String else {
+                result([])
                 return
             }
-            let deviceId = args["deviceId"] as? String
-            callbacks.getDeviceInfo(deviceId: deviceId, result: result)
-        case "getAllDeviceInfo":
-            callbacks.getAllDeviceInfo(result: result)
+            callbacks.getSupportedPresets(deviceId: deviceId, result: result)
         default:
             result(FlutterMethodNotImplemented)
         }
     }
     
     /// Emits an event to Flutter
-    func emitEvent(type: String, data: [String: Any]) {
-        guard let eventSink = eventSink else {
-            MuseLogger.warn("Event sink not available, cannot emit event: \(type)", tag: "FlutterBridge")
-            return
+    public func emitEvent(type: String, data: [String: Any]) {
+        MainThread.post { [weak self] in
+            guard let eventSink = self?.eventSink else {
+                MuseLogger.warn("Event sink not available, cannot emit event: \(type)", tag: "FlutterBridge")
+                return
+            }
+            
+            let payload = [
+                "type": type,
+                "data": data
+            ]
+            eventSink(payload)
         }
-        
-        let event = AppEvent(type: type, data: data)
-        let payload = EventPayloadMapper.mapToFlutterPayload(event)
-        eventSink(payload)
     }
+    
+    /// Emits an event with the specified type and data.
+    /// Matches Android FlutterBridge.emit() pattern exactly.
+    public func emit(type: String, data: [String: Any]) {
+        MainThread.post { [weak self] in
+            guard let eventSink = self?.eventSink else {
+                MuseLogger.warn("Event sink not available, cannot emit event: \(type)", tag: "FlutterBridge")
+                return
+            }
+            
+            // Log event emission (matching Android behavior)
+            MuseLogger.debug("Emitting event: \(type) with data: \(data)", tag: "FlutterBridge")
+            
+            let payload: [String: Any] = [
+                "type": type,
+                "data": data
+            ]
+            
+            eventSink(payload)
+        }
+    }
+
+    public func setEventSink(_ eventSink: FlutterEventSink?) {
+        self.eventSink = eventSink
+    }
+}
+
+// MARK: - EventEmitter Implementation
+extension FlutterBridge: EventEmitter {
+    // emitEvent and emit methods are already implemented above
 }
 
 // MARK: - FlutterStreamHandler
 extension FlutterBridge: FlutterStreamHandler {
-    func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
+    public func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
+        MuseLogger.debug("EventChannel onListen called", tag: "FlutterBridge")
         self.eventSink = events
+        
+        do {
+            // Report current permission status immediately (matching Android behavior)
+            let status = permissions.permissionsStatus()
+            let allGranted = status.values.allSatisfy { $0 }
+            MuseLogger.debug("Permission status: \(status), allGranted: \(allGranted)", tag: "FlutterBridge")
+            
+            let payload: [String: Any] = [
+                "type": Constants.EventTypes.PERMISSION_STATUS,
+                "data": [
+                    "allGranted": allGranted,
+                    "permissions": status
+                ]
+            ]
+            events(payload)
+        } catch {
+            MuseLogger.error("Error reporting permission status: \(error.localizedDescription)", tag: "FlutterBridge")
+        }
+        
         return nil
     }
     
-    func onCancel(withArguments arguments: Any?) -> FlutterError? {
+    public func onCancel(withArguments arguments: Any?) -> FlutterError? {
+        MuseLogger.debug("EventChannel onCancel called", tag: "FlutterBridge")
         self.eventSink = nil
         return nil
     }
 }
 
 // MARK: - Callbacks Protocol
-protocol Callbacks {
+public protocol Callbacks {
     func initializeSdk(result: @escaping FlutterResult)
     func startDeviceScan(result: @escaping FlutterResult)
     func stopDeviceScan(result: @escaping FlutterResult)
     func scanDevices(result: @escaping FlutterResult)
     func connectDevice(deviceId: String, result: @escaping FlutterResult)
     func disconnectDevice(deviceId: String?, result: @escaping FlutterResult)
-    func startDataStream(deviceId: String?, result: @escaping FlutterResult)
-    func stopDataStream(deviceId: String?, result: @escaping FlutterResult)
+    func startDataStream(deviceId: String, result: @escaping FlutterResult)
+    func stopDataStream(deviceId: String, result: @escaping FlutterResult)
     func startEeg(deviceId: String, result: @escaping FlutterResult)
     func stopEeg(deviceId: String, result: @escaping FlutterResult)
     func startPpg(deviceId: String, result: @escaping FlutterResult)

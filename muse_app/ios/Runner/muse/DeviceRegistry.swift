@@ -2,7 +2,7 @@ import Foundation
 
 /// Registry class for managing Muse device instances.
 /// Provides a centralized way to store, retrieve, and manage Muse device objects.
-class DeviceRegistry {
+public class DeviceRegistry {
     private let deviceInstances = NSMutableDictionary()
     private var museManager: IXNMuseManagerIos?
     
@@ -19,6 +19,25 @@ class DeviceRegistry {
     /// - Returns: The Muse device instance or nil if not found
     func get(_ deviceId: String) -> IXNMuse? {
         return deviceInstances[deviceId] as? IXNMuse
+    }
+    
+    /// Gets a Muse device instance by its ID.
+    /// Alias for get() to match Kotlin API.
+    /// 
+    /// - Parameter deviceId: The device ID to retrieve
+    /// - Returns: The Muse device instance or nil if not found
+    func getDevice(deviceId: String) -> IXNMuse? {
+        return get(deviceId)
+    }
+    
+    /// Checks if a device is currently connected.
+    /// 
+    /// - Parameter deviceId: The device ID to check
+    /// - Returns: true if the device is connected, false otherwise
+    func isConnected(deviceId: String) -> Bool {
+        // TODO: Implement actual connection state checking
+        // For now, return true if device exists in registry
+        return contains(deviceId)
     }
     
     /// Stores a Muse device instance in the registry.

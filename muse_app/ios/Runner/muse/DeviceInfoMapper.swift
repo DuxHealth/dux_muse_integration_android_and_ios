@@ -2,7 +2,7 @@ import Foundation
 
 /// Object responsible for mapping Muse device instances to device information maps.
 /// Provides utilities for building device information in various formats for Flutter communication.
-class DeviceInfoMapper {
+public class DeviceInfoMapper {
     
     /// Builds basic device information map from a Muse device instance.
     /// 

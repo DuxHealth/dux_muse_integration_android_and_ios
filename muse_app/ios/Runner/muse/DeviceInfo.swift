@@ -6,7 +6,7 @@ import Foundation
 /// identity, connection state, signal strength, and optional metadata like firmware
 /// version and battery level. It provides serialization methods for platform channel
 /// communication and includes connection timestamps for session tracking.
-class DeviceInfo {
+public class DeviceInfo {
     let id: String
     let name: String
     let address: String

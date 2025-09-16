@@ -14,8 +14,8 @@ class ErrorListenerAdapter: NSObject, IXNMuseErrorListener {
         super.init()
     }
     
-    func receive(_ error: IXNMuseError, muse: IXNMuse?) {
-        let deviceId = muse?.getMacAddress().map { convertUuidToMacAddress($0) } ?? "unknown"
+    func receive(_ error: IXNError, muse: IXNMuse?) {
+        let deviceId = muse?.getMacAddress().map { convertUuidToMacAddress(String($0)) } ?? "unknown"
         
         MuseLogger.error("Muse error received: \(error.errorType) - \(error.errorMessage)", tag: "ErrorListenerAdapter")
         
@@ -41,7 +41,7 @@ class ErrorListenerAdapter: NSObject, IXNMuseErrorListener {
             operation = nil
         }
         
-        emitter.emitEvent(type: errorType, data: [
+        emitter.emit(type: errorType, data: [
             "code": String(error.errorType.rawValue),
             "message": error.errorMessage,
             "deviceId": deviceId,
