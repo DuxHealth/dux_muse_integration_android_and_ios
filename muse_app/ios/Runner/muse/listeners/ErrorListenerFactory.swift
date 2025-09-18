@@ -18,13 +18,13 @@ public class ErrorListenerFactory {
     ///   - deviceId: The device ID to associate with this listener
     ///   - onError: The handler to call when an error occurs
     /// - Returns: A configured MuseErrorListener instance
-    public static func create(deviceId: String, onError: @escaping ErrorHandler) -> IXNErrorListener {
+    public static func create(deviceId: String, onError: @escaping ErrorHandler) -> IXNMuseErrorListener {
         return ErrorListener(deviceId: deviceId, onError: onError)
     }
 }
 
 /// Private implementation of MuseErrorListener
-private class ErrorListener: NSObject, IXNErrorListener {
+private class ErrorListener: NSObject, IXNMuseErrorListener {
     private let deviceId: String
     private let onError: ErrorHandler
     
@@ -34,8 +34,8 @@ private class ErrorListener: NSObject, IXNErrorListener {
         super.init()
     }
     
-    func receive(_ error: IXNError, muse: IXNMuse?) {
+    func receiveError(_ error: IXNError, muse: IXNMuse?) {
         // libmuse exposes errorMessage; no safe name property guaranteed
-        onError(deviceId, "DEVICE_ERROR", error.errorMessage)
+        onError(deviceId, "DEVICE_ERROR", error.info)
     }
 }

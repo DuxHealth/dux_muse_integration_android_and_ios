@@ -16,7 +16,7 @@ public class DeviceInfoMapper {
             "name": muse.getName() ?? Constants.Defaults.UNKNOWN,
             "address": muse.getMacAddress() ?? "unknown",
             "connectionState": muse.getConnectionState().rawValue,
-            "model": muse.getModel()?.rawValue ?? Constants.Defaults.UNKNOWN,
+            "model": muse.getModel().rawValue,
             "firmwareVersion": Constants.Defaults.UNKNOWN
         ]
         
@@ -65,7 +65,7 @@ public class DeviceInfoMapper {
         let baseInfo: [String: Any] = [
             "deviceId": muse.getMacAddress() ?? "unknown",
             "name": muse.getName() ?? Constants.Defaults.UNKNOWN,
-            "model": model?.rawValue ?? Constants.Defaults.UNKNOWN,
+            "model": model.rawValue,
             "family": family,
             "connectionState": muse.getConnectionState().rawValue,
             "eegChannels": eegChannels
@@ -74,7 +74,7 @@ public class DeviceInfoMapper {
         // Add firmware information if available
         var firmwareInfo: [String: Any] = [:]
         do {
-            if let version = muse.getMuseVersion() {
+            if let version = muse.getVersion() {
                 firmwareInfo["firmwareVersion"] = version.getFirmwareVersion() ?? Constants.Defaults.UNKNOWN
                 firmwareInfo["firmwareBuild"] = version.getFirmwareBuildNumber() ?? Constants.Defaults.UNKNOWN
                 firmwareInfo["firmwareType"] = version.getFirmwareType() ?? Constants.Defaults.UNKNOWN
@@ -86,17 +86,20 @@ public class DeviceInfoMapper {
         // Add configuration information if available
         var configInfo: [String: Any] = [:]
         do {
-            if let config = muse.getMuseConfiguration() {
-                if let serialNumber = config.getSerialNumber() {
+            if let config = muse.getConfiguration() {
+                let serialNumber = config.getSerialNumber()
+                if !serialNumber.isEmpty {
                     configInfo["serialNumber"] = serialNumber
                 }
-                if let gain = config.getAfeGain() {
-                    configInfo["gain"] = gain.doubleValue
+                let gain = config.getAfeGain()
+                if gain > 0 {
+                    configInfo["gain"] = Double(gain)
                 }
                 
                 // Try to get battery percent from configuration first, fallback to snapshot
-                if let configBattery = config.getBatteryPercentRemaining() {
-                    configInfo["batteryPercent"] = configBattery.doubleValue
+                let configBattery = config.getBatteryPercentRemaining()
+                if configBattery > 0 {
+                    configInfo["batteryPercent"] = Double(configBattery)
                 } else if let batterySnapshot = batterySnapshot {
                     configInfo["batteryPercent"] = batterySnapshot
                 }

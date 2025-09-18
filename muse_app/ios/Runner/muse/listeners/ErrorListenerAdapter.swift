@@ -1,5 +1,4 @@
 import Foundation
-import Foundation
 
 /// Adapter class implementing Muse SDK error listener protocol
 class ErrorListenerAdapter: NSObject, IXNMuseErrorListener {
@@ -14,36 +13,36 @@ class ErrorListenerAdapter: NSObject, IXNMuseErrorListener {
         super.init()
     }
     
-    func receive(_ error: IXNError, muse: IXNMuse?) {
-        let deviceId = muse?.getMacAddress().map { convertUuidToMacAddress(String($0)) } ?? "unknown"
+    func receiveError(_ error: IXNError, muse: IXNMuse?) {
+        let deviceId = muse.map { convertUuidToMacAddress($0.getMacAddress()) } ?? "unknown"
         
-        MuseLogger.error("Muse error received: \(error.errorType) - \(error.errorMessage)", tag: "ErrorListenerAdapter")
+        MuseLogger.error("Muse error received: \(error.type) - \(error.info)", tag: "ErrorListenerAdapter")
         
         // Map error type to our error categories
         let errorType: String
         let operation: String?
         
-        switch error.errorType {
-        case .connectionFailed:
+        switch error.type {
+        case .failure:
             errorType = "connectionError"
             operation = "connect"
-        case .disconnectionFailed:
-            errorType = "connectionError"
-            operation = "disconnect"
-        case .scanFailed:
-            errorType = "scanError"
-            operation = "scan"
-        case .discoveryFailed:
-            errorType = "discoveryError"
-            operation = "discovery"
-        default:
+        case .timeout:
+            errorType = "timeoutError"
+            operation = "operation"
+        case .overloaded:
+            errorType = "resourceError"
+            operation = "operation"
+        case .unimplemented:
+            errorType = "unimplementedError"
+            operation = "operation"
+        @unknown default:
             errorType = "unknownError"
             operation = nil
         }
         
         emitter.emit(type: errorType, data: [
-            "code": String(error.errorType.rawValue),
-            "message": error.errorMessage,
+            "code": String(error.type.rawValue),
+            "message": error.info,
             "deviceId": deviceId,
             "operation": operation ?? Constants.Operations.UNKNOWN_OPERATION,
             "timestamp": Int64(Date().timeIntervalSince1970 * 1000)

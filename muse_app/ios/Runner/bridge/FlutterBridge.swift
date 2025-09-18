@@ -318,15 +318,8 @@ public class FlutterBridge: NSObject, FlutterStreamHandler, EventEmitter {
     public func setEventSink(_ eventSink: FlutterEventSink?) {
         self.eventSink = eventSink
     }
-}
-
-// MARK: - EventEmitter Implementation
-extension FlutterBridge: EventEmitter {
-    // emitEvent and emit methods are already implemented above
-}
-
-// MARK: - FlutterStreamHandler
-extension FlutterBridge: FlutterStreamHandler {
+    
+    // MARK: - FlutterStreamHandler Implementation
     public func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
         MuseLogger.debug("EventChannel onListen called", tag: "FlutterBridge")
         self.eventSink = events

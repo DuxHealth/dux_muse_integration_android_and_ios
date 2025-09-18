@@ -65,12 +65,12 @@ class ConnectionListenerAdapter: NSObject, IXNMuseConnectionListener {
                 "message": "Device disconnected"
             ])
             
-        case .disconnecting:
-            MuseLogger.info("Device disconnecting: \(deviceId)", tag: "ConnectionListenerAdapter")
+        case .needsUpdate:
+            MuseLogger.info("Device needs update: \(deviceId)", tag: "ConnectionListenerAdapter")
             emitter.emitEvent(type: "connectionStatus", data: [
                 "id": deviceId,
-                "connectionState": "DISCONNECTING",
-                "message": "Disconnecting from device"
+                "connectionState": "NEEDS_UPDATE",
+                "message": "Device needs update"
             ])
             
         @unknown default:

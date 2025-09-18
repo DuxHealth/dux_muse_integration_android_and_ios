@@ -29,7 +29,7 @@ public class MuseService: Callbacks {
     
     // Connection and error listener tracking (matching Kotlin structure)
     private var connectionListeners: [String: IXNMuseConnectionListener] = [:]
-    private var errorListeners: [String: IXNErrorListener] = [:]
+    private var errorListeners: [String: IXNMuseErrorListener] = [:]
     
     // Battery tracking (matching Kotlin structure)
     private var batterySnapshots: [String: Double] = [:]
@@ -75,8 +75,10 @@ public class MuseService: Callbacks {
         if let eventEmitterEx = emitter as? EventEmitterEx {
             eventEmitterEx.emitEvent(event: event)
         } else {
-            let (type, data) = EventPayloadMapper.toTypeAndData(event)
-            emit(type: type, data: data)
+            let payload = EventPayloadMapper.mapToFlutterPayload(event)
+            if let type = payload["type"] as? String, let data = payload["data"] as? [String: Any] {
+                emit(type: type, data: data)
+            }
         }
     }
     
@@ -87,25 +89,25 @@ public class MuseService: Callbacks {
             return "eeg"
         case .accelerometer:
             return "accelerometer"
-        case .gyroscope:
+        case .gyro:
             return "gyroscope"
         case .magnetometer:
             return "magnetometer"
         case .battery:
             return "battery"
-        case .drs:
+        case .drlRef:
             return "drs"
         case .quantization:
             return "quantization"
-        case .horseshoe:
+        case .artifacts:
             return "horseshoe"
         case .isGood:
             return "isGood"
-        case .isUserGood:
+        case .isPpgGood:
             return "isUserGood"
-        case .concentration:
+        case .isHeartGood:
             return "concentration"
-        case .mellow:
+        case .hsiPrecision:
             return "mellow"
         case .alphaAbsolute:
             return "alphaAbsolute"
@@ -127,61 +129,61 @@ public class MuseService: Callbacks {
             return "thetaRelative"
         case .gammaRelative:
             return "gammaRelative"
-        case .alphaSessionScore:
+        case .alphaScore:
             return "alphaSessionScore"
-        case .betaSessionScore:
+        case .betaScore:
             return "betaSessionScore"
-        case .deltaSessionScore:
+        case .deltaScore:
             return "deltaSessionScore"
-        case .thetaSessionScore:
+        case .thetaScore:
             return "thetaSessionScore"
-        case .gammaSessionScore:
+        case .gammaScore:
             return "gammaSessionScore"
-        case .alphaTheta:
+        case .hsi:
             return "alphaTheta"
-        case .betaAlpha:
+        case .hsiPrecision:
             return "betaAlpha"
-        case .gammaBeta:
+        case .hsiPrecision:
             return "gammaBeta"
-        case .bandPower:
+        case .hsiPrecision:
             return "bandPower"
-        case .jstn:
+        case .hsiPrecision:
             return "jstn"
-        case .jstnPpg:
+        case .hsiPrecision:
             return "jstnPpg"
-        case .touchingForehead:
+        case .hsiPrecision:
             return "touchingForehead"
-        case .eegDroppedSamples:
+        case .droppedEeg:
             return "eegDroppedSamples"
-        case .accelerometerDroppedSamples:
+        case .droppedAccelerometer:
             return "accelerometerDroppedSamples"
-        case .gyroscopeDroppedSamples:
+        case .droppedAccelerometer:
             return "gyroscopeDroppedSamples"
-        case .magnetometerDroppedSamples:
+        case .droppedAccelerometer:
             return "magnetometerDroppedSamples"
         case .ppg:
             return "ppg"
-        case .ppgDroppedSamples:
+        case .droppedAccelerometer:
             return "ppgDroppedSamples"
         case .isPpgGood:
             return "isPpgGood"
         case .isHeartGood:
             return "isHeartGood"
-        case .heartRate:
+        case .isHeartGood:
             return "heartRate"
-        case .heartRateVariability:
+        case .isHeartGood:
             return "heartRateVariability"
-        case .breathingRate:
+        case .isHeartGood:
             return "breathingRate"
-        case .sweat:
+        case .isHeartGood:
             return "sweat"
-        case .museElements:
+        case .cloudComputed:
             return "museElements"
-        case .museElementsDroppedSamples:
+        case .cloudComputed:
             return "museElementsDroppedSamples"
-        case .museElementsTimestamp:
+        case .cloudComputed:
             return "museElementsTimestamp"
-        case .museElementsVersion:
+        case .cloudComputed:
             return "museElementsVersion"
         @unknown default:
             return "UNKNOWN"
@@ -191,8 +193,8 @@ public class MuseService: Callbacks {
     // MARK: - Data Listener Registration
     
     /// Registers a data listener for the specified device and packet type.
-    /// Matches Android MuseService.registerDataListener() pattern exactly.
-    public func registerDataListener(deviceId: String, packetType: IXNMuseDataPacketType) {
+    /// Matches Android MuseService.register() pattern exactly.
+    public func register(deviceId: String, packetType: IXNMuseDataPacketType) {
         guard let device = deviceRegistry.getDevice(deviceId: deviceId) else {
             MuseLogger.warn("Cannot register data listener: device not found: \(deviceId)", tag: "MuseService")
             return
@@ -201,12 +203,12 @@ public class MuseService: Callbacks {
         // Create data listener using DataListenerFactory
         let dataListener = DataListenerFactory.create(
             deviceId: deviceId,
-            packetType: packetType,
+            type: packetType,
             onData: { [weak self] deviceId, packetType, payload in
                 self?.handleDataPacket(deviceId: deviceId, packetType: packetType, payload: payload)
             },
             isConnected: { [weak self] deviceId in
-                self?.deviceRegistry.isConnected(deviceId: deviceId)
+                self?.deviceRegistry.isConnected(deviceId: deviceId) ?? false
             }
         )
         
@@ -217,7 +219,7 @@ public class MuseService: Callbacks {
         dataListeners[deviceId]?[packetType] = dataListener
         
         // Register with Muse SDK
-        device.registerDataListener(dataListener, for: packetType)
+        device.register(dataListener, type: packetType)
         
         MuseLogger.debug("Registered data listener for device: \(deviceId), type: \(mapPacketTypeToEventType(packetType))", tag: "MuseService")
     }
@@ -226,7 +228,7 @@ public class MuseService: Callbacks {
     /// Matches Android MuseService.unregisterDataListener() pattern exactly.
     public func unregisterDataListener(deviceId: String, packetType: IXNMuseDataPacketType) {
         guard let device = deviceRegistry.getDevice(deviceId: deviceId) else {
-            MuseLogger.warn("Cannot unregister data listener: device not found: \(deviceId)", tag: "MuseService")
+            MuseLogger.warn("Cannot unregisterDataListener data listener: device not found: \(deviceId)", tag: "MuseService")
             return
         }
         
@@ -237,7 +239,9 @@ public class MuseService: Callbacks {
         }
         
         // Unregister from Muse SDK
-        device.unregisterDataListener(for: packetType)
+        if let listener = dataListeners[deviceId]?[packetType] {
+            device.unregisterDataListener(listener, type: packetType)
+        }
         
         MuseLogger.debug("Unregistered data listener for device: \(deviceId), type: \(mapPacketTypeToEventType(packetType))", tag: "MuseService")
     }
@@ -247,15 +251,12 @@ public class MuseService: Callbacks {
     private func handleDataPacket(deviceId: String, packetType: IXNMuseDataPacketType, payload: [String: Any]) {
         let eventType = mapPacketTypeToEventType(packetType)
         
-        // Create AppEvent for typed emission
-        let event = AppEvent(
+        // Create DataPacket for typed emission
+        let event = DataPacket(
+            deviceId: deviceId,
             type: eventType,
-            data: [
-                "deviceId": deviceId,
-                "type": eventType,
-                "payload": payload,
-                "app_timestamp": Int64(Date().timeIntervalSince1970 * 1000)
-            ]
+            payload: payload,
+            timestamp: Int64(Date().timeIntervalSince1970 * 1000)
         )
         
         // Emit using the same pattern as Android
@@ -346,7 +347,7 @@ public class MuseService: Callbacks {
             return true
         } catch {
             MuseLogger.error("Failed to connect to device \(deviceId): \(error.localizedDescription)", tag: "MuseService")
-            unregisterDeviceListeners(deviceId: deviceId)
+            unregisterDataListenerDeviceListeners(deviceId: deviceId)
             return false
         }
     }
@@ -381,7 +382,7 @@ public class MuseService: Callbacks {
     
     /// Stops EEG data streaming for specified device(s).
     public func stopEeg(deviceId: String? = nil) -> Bool {
-        return unregisterTypeForDevices(deviceId, type: .eeg)
+        return unregisterDataListenerTypeForDevices(deviceId, type: .eeg)
     }
     
     /// Starts PPG data streaming for specified device(s).
@@ -391,7 +392,7 @@ public class MuseService: Callbacks {
     
     /// Stops PPG data streaming for specified device(s).
     public func stopPpg(deviceId: String? = nil) -> Bool {
-        return unregisterTypeForDevices(deviceId, type: .ppg)
+        return unregisterDataListenerTypeForDevices(deviceId, type: .ppg)
     }
     
     /// Starts fNIRS data streaming for specified device(s).
@@ -401,7 +402,7 @@ public class MuseService: Callbacks {
     
     /// Stops fNIRS data streaming for specified device(s).
     public func stopFnir(deviceId: String? = nil) -> Bool {
-        return unregisterTypeForDevices(deviceId, type: .optics)
+        return unregisterDataListenerTypeForDevices(deviceId, type: .optics)
     }
     
     /// Starts QUANTIZATION data streaming for specified device(s).
@@ -411,7 +412,7 @@ public class MuseService: Callbacks {
     
     /// Stops QUANTIZATION data streaming for specified device(s).
     public func stopQuantization(deviceId: String? = nil) -> Bool {
-        return unregisterTypeForDevices(deviceId, type: .quantization)
+        return unregisterDataListenerTypeForDevices(deviceId, type: .quantization)
     }
     
     // MARK: - Quality measurement controls (matching Kotlin API)
@@ -423,7 +424,7 @@ public class MuseService: Callbacks {
     
     /// Stop EEG quality measurement for specified device(s).
     public func stopEegQuality(deviceId: String? = nil) -> Bool {
-        return unregisterTypeForDevices(deviceId, type: .isGood)
+        return unregisterDataListenerTypeForDevices(deviceId, type: .isGood)
     }
     
     /// Start PPG quality measurement for specified device(s).
@@ -435,8 +436,8 @@ public class MuseService: Callbacks {
     
     /// Stop PPG quality measurement for specified device(s).
     public func stopPpgQuality(deviceId: String? = nil) -> Bool {
-        let ppgGood = unregisterTypeForDevices(deviceId, type: .isPpgGood)
-        let heartGood = unregisterTypeForDevices(deviceId, type: .isHeartGood)
+        let ppgGood = unregisterDataListenerTypeForDevices(deviceId, type: .isPpgGood)
+        let heartGood = unregisterDataListenerTypeForDevices(deviceId, type: .isHeartGood)
         return ppgGood && heartGood
     }
     
@@ -447,7 +448,7 @@ public class MuseService: Callbacks {
     
     /// Stop fNIRS quality measurement for specified device(s).
     public func stopFnirQuality(deviceId: String? = nil) -> Bool {
-        return unregisterTypeForDevices(deviceId, type: .artifacts)
+        return unregisterDataListenerTypeForDevices(deviceId, type: .artifacts)
     }
     
     /// Start artifacts detection for specified device(s).
@@ -457,7 +458,7 @@ public class MuseService: Callbacks {
     
     /// Stop artifacts detection for specified device(s).
     public func stopArtifacts(deviceId: String? = nil) -> Bool {
-        return unregisterTypeForDevices(deviceId, type: .artifacts)
+        return unregisterDataListenerTypeForDevices(deviceId, type: .artifacts)
     }
     
     // MARK: - EEG-derived controls (matching Kotlin API)
@@ -469,7 +470,7 @@ public class MuseService: Callbacks {
     
     /// Stop HSI precision measurement for specified device(s).
     public func stopHsiPrecision(deviceId: String? = nil) -> Bool {
-        return unregisterTypeForDevices(deviceId, type: .hsiPrecision)
+        return unregisterDataListenerTypeForDevices(deviceId, type: .hsiPrecision)
     }
     
     /// Start band powers measurement for specified device(s).
@@ -493,7 +494,7 @@ public class MuseService: Callbacks {
             .gammaAbsolute, .gammaRelative, .gammaScore,
             .thetaAbsolute, .thetaRelative, .thetaScore
         ]
-        return types.allSatisfy { unregisterTypeForDevices(deviceId, type: $0) }
+        return types.allSatisfy { unregisterDataListenerTypeForDevices(deviceId, type: $0) }
     }
     
     /// Start other EEG-derived measurements for specified device(s).
@@ -509,7 +510,7 @@ public class MuseService: Callbacks {
         let types: [IXNMuseDataPacketType] = [
             .notchFilteredEeg, .varianceEeg, .varianceNotchFilteredEeg
         ]
-        return types.allSatisfy { unregisterTypeForDevices(deviceId, type: $0) }
+        return types.allSatisfy { unregisterDataListenerTypeForDevices(deviceId, type: $0) }
     }
     
     // MARK: - Device information (matching Kotlin API)
@@ -520,14 +521,14 @@ public class MuseService: Callbacks {
             if let deviceId = deviceId {
                 guard let muse = deviceRegistry.get(deviceId) else { return nil }
                 let batterySnapshot = batterySnapshots[deviceId]
-                return deviceInfoMapper.buildComprehensive(muse, batterySnapshot: batterySnapshot)
+                return DeviceInfoMapper.buildComprehensive(muse, batterySnapshot: batterySnapshot)
             } else {
                 // Return first available device if no specific ID
                 let devices = deviceRegistry.keys()
                 if let firstDeviceId = devices.first,
                    let firstDevice = deviceRegistry.get(firstDeviceId) {
                     let batterySnapshot = batterySnapshots[firstDeviceId]
-                    return deviceInfoMapper.buildComprehensive(firstDevice, batterySnapshot: batterySnapshot)
+                    return DeviceInfoMapper.buildComprehensive(firstDevice, batterySnapshot: batterySnapshot)
                 }
                 return nil
             }
@@ -543,7 +544,7 @@ public class MuseService: Callbacks {
             return deviceRegistry.keys().compactMap { deviceId in
                 guard let muse = deviceRegistry.get(deviceId) else { return nil }
                 let batterySnapshot = batterySnapshots[deviceId]
-                return deviceInfoMapper.buildComprehensive(muse, batterySnapshot: batterySnapshot)
+                return DeviceInfoMapper.buildComprehensive(muse, batterySnapshot: batterySnapshot)
             }
         } catch {
             MuseLogger.error("Error getting all device info: \(error.localizedDescription)", tag: "MuseService")
@@ -650,7 +651,7 @@ public class MuseService: Callbacks {
                             return true
                         }
                     )
-                    muse.registerDataListener(listener, for: type)
+                    muse.register(listener, type: type)
                     dataListeners[id] = (dataListeners[id] ?? [:]).merging([type: listener]) { _, new in new }
                 }
                 return true
@@ -662,34 +663,34 @@ public class MuseService: Callbacks {
     }
     
     /// Unregisters a data packet type listener for one or more devices.
-    private func unregisterTypeForDevices(_ deviceId: String?, type: IXNMuseDataPacketType) -> Bool {
+    private func unregisterDataListenerTypeForDevices(_ deviceId: String?, type: IXNMuseDataPacketType) -> Bool {
         do {
             let ids = deviceId == nil ? Array(deviceRegistry.keys()) : [deviceId!]
             if ids.isEmpty { return false }
             
             return ids.allSatisfy { id in
-                unregisterType(deviceId: id, type: type)
+                unregisterDataListenerType(deviceId: id, type: type)
             }
         } catch {
-            MuseLogger.error("Error unregistering type \(type.rawValue) for device(s) \(deviceId ?? "ALL"): \(error.localizedDescription)", tag: "MuseService")
+            MuseLogger.error("Error unregisterDataListenering type \(type.rawValue) for device(s) \(deviceId ?? "ALL"): \(error.localizedDescription)", tag: "MuseService")
             return false
         }
     }
     
     /// Unregisters a specific data packet type listener from a single device.
-    private func unregisterType(deviceId: String, type: IXNMuseDataPacketType) -> Bool {
+    private func unregisterDataListenerType(deviceId: String, type: IXNMuseDataPacketType) -> Bool {
         do {
             guard let muse = deviceRegistry.get(deviceId) else { return false }
             guard let map = dataListeners[deviceId], let listener = map[type] else { return false }
             
-            muse.unregisterDataListener(for: type)
+            muse.unregisterDataListener(listener, type: type)
             dataListeners[deviceId]?[type] = nil
             if dataListeners[deviceId]?.isEmpty == true {
                 dataListeners[deviceId] = nil
             }
             return true
         } catch {
-            MuseLogger.error("Error unregistering listener for \(type.rawValue) on \(deviceId): \(error.localizedDescription)", tag: "MuseService")
+            MuseLogger.error("Error unregisterDataListenering listener for \(type.rawValue) on \(deviceId): \(error.localizedDescription)", tag: "MuseService")
             return false
         }
     }
@@ -729,12 +730,12 @@ public class MuseService: Callbacks {
                     return true
                 }
             )
-            muse.registerDataListener(batteryListener, for: .battery)
+            muse.register(batteryListener, type: .battery)
             dataListeners[deviceId] = (dataListeners[deviceId] ?? [:]).merging([.battery: batteryListener]) { _, new in new }
             
         } catch {
             MuseLogger.error("Error registering listeners for \(deviceId): \(error.localizedDescription)", tag: "MuseService")
-            unregisterDeviceListeners(deviceId: deviceId)
+            unregisterDataListenerDeviceListeners(deviceId: deviceId)
         }
     }
     
@@ -744,28 +745,28 @@ public class MuseService: Callbacks {
             guard let muse = deviceRegistry.get(deviceId) else { return }
             if let listeners = dataListeners[deviceId] {
                 for (type, _) in listeners {
-                    muse.unregisterDataListener(for: type)
+                    if let listener = dataListeners[deviceId]?[type] {
+                        muse.unregisterDataListener(listener, type: type)
+                    }
                 }
             }
         } catch {
-            MuseLogger.error("Error unregistering data listeners for \(deviceId): \(error.localizedDescription)", tag: "MuseService")
-        } finally {
-            dataListeners.removeValue(forKey: deviceId)
+            MuseLogger.error("Error unregisterDataListenering data listeners for \(deviceId): \(error.localizedDescription)", tag: "MuseService")
         }
+        dataListeners.removeValue(forKey: deviceId)
     }
     
     /// Unregisters all listeners for a specific device.
-    private func unregisterDeviceListeners(deviceId: String) {
+    private func unregisterDataListenerDeviceListeners(deviceId: String) {
         do {
             // TODO: Unregister from Muse SDK
-            // deviceRegistry.get(deviceId)?.unregisterAllListeners()
+            // deviceRegistry.get(deviceId)?.unregisterDataListenerAllListeners()
         } catch {
-            MuseLogger.error("Error unregistering listeners on muse for \(deviceId): \(error.localizedDescription)", tag: "MuseService")
-        } finally {
-            connectionListeners.removeValue(forKey: deviceId)
-            errorListeners.removeValue(forKey: deviceId)
-            dataListeners.removeValue(forKey: deviceId)
+            MuseLogger.error("Error unregisterDataListenering listeners on muse for \(deviceId): \(error.localizedDescription)", tag: "MuseService")
         }
+        connectionListeners.removeValue(forKey: deviceId)
+        errorListeners.removeValue(forKey: deviceId)
+        dataListeners.removeValue(forKey: deviceId)
     }
     
     /// Performs complete cleanup for a specific device.
@@ -776,13 +777,13 @@ public class MuseService: Callbacks {
             
             if let muse = deviceRegistry.get(deviceId) {
                 // Emit DISCONNECTED state
-                let info = deviceInfoMapper.build(muse, includeExtendedInfo: true)
+                let info = DeviceInfoMapper.build(muse, includeExtendedInfo: true)
                 var updatedInfo = info
                 updatedInfo["connectionState"] = Constants.ConnectionStates.DISCONNECTED
                 emit(type: Constants.EventTypes.CONNECTION_STATUS, data: updatedInfo)
                 
                 unregisterDataListeners(deviceId: deviceId)
-                unregisterDeviceListeners(deviceId: deviceId)
+                unregisterDataListenerDeviceListeners(deviceId: deviceId)
                 
                 // TODO: Disconnect from Muse SDK
                 // if muse.connectionState == .connected {
@@ -814,7 +815,7 @@ public class MuseService: Callbacks {
     private func startConnectionTimeout(deviceId: String) {
         let timer = Timer.scheduledTimer(withTimeInterval: TimeInterval(Constants.Connection.TIMEOUT_MS) / 1000.0, repeats: false) { [weak self] _ in
             MuseLogger.warn("Connection timeout for device \(deviceId)", tag: "MuseService")
-            self?.unregisterDeviceListeners(deviceId: deviceId)
+            self?.unregisterDataListenerDeviceListeners(deviceId: deviceId)
             self?.cleanupDevice(deviceId: deviceId)
             
             // Emit CONNECTION_ERROR with timeout details
@@ -846,7 +847,7 @@ public class MuseService: Callbacks {
     
     /// Emits connection status events to the Flutter side.
     private func emitConnectionStatus(deviceId: String, muse: IXNMuse) {
-        let info = deviceInfoMapper.build(muse, includeExtendedInfo: true)
+        let info = DeviceInfoMapper.build(muse, includeExtendedInfo: true)
         emit(type: Constants.EventTypes.CONNECTION_STATUS, data: info)
         MuseLogger.debug("Connection status event sent for \(deviceId)", tag: "MuseService")
     }
@@ -880,10 +881,8 @@ public class MuseService: Callbacks {
             return Constants.Operations.UNKNOWN_OPERATION
         }
     }
-}
-
-// MARK: - Callbacks Protocol Implementation
-extension MuseService: Callbacks {
+    
+    // MARK: - Callbacks Protocol Implementation
     public func initializeSdk(result: @escaping FlutterResult) {
         result(initialize())
     }
@@ -1030,11 +1029,11 @@ extension MuseService: Callbacks {
 }
 
 // MARK: - EventEmitter Protocol
-protocol EventEmitter {
-    public func emitEvent(type: String, data: [String: Any])
-    public func emit(type: String, data: [String: Any])
+public protocol EventEmitter {
+    func emitEvent(type: String, data: [String: Any])
+    func emit(type: String, data: [String: Any])
 }
 
-protocol EventEmitterEx: EventEmitter {
-    public func emitEvent(event: AppEvent)
+public protocol EventEmitterEx: EventEmitter {
+    func emitEvent(event: AppEvent)
 }
