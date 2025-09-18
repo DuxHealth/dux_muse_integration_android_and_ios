@@ -602,3 +602,199 @@ androidTest/
 
 **Last Updated**: Android Native Layer Documentation v1.0.0  
 **Compatible With**: Muse SDK 8.0.0+, Flutter 3.35.0+, Android API 21+
+
+## 🧭 Flows
+
+Below are the main user/app flows initiated from Dart (via `MethodChannel`). For each flow, the Kotlin functions involved are listed as: module; function/method; 1‑sentence description.
+
+### SDK initialization
+- FlutterBridge; bind; Sets up method/event channels and routes `INITIALIZE_SDK` to callbacks.
+- FlutterBridge.Callbacks; initializeSdk; Entry point invoked from Flutter to initialize the SDK.
+- MainActivity; initializeMuseSDK; Validates permissions and delegates initialization to `MuseService`, exposing `MuseManager`.
+- MuseService; initialize; Instantiates `MuseManagerAndroid`, sets context/listeners and marks the service initialized.
+- MuseService; getMuseManager; Returns the underlying `MuseManagerAndroid` instance for legacy paths.
+
+### Device discovery
+- FlutterBridge.Callbacks; startDeviceScan; Entry point from Flutter to start device scanning.
+- MainActivity; startDeviceScan; Validates state and calls `MuseService.startScan()`.
+- MuseService; startScan; Starts `MuseManager.startListening()`, flips scan state, emits scan status.
+- MuseService (MuseListener); museListChanged; Maps devices via `DeviceInfoMapper` and emits discovery event/AppEvent.
+- FlutterBridge.Callbacks; stopDeviceScan; Entry point from Flutter to stop device scanning.
+- MainActivity; stopDeviceScan; Validates state and calls `MuseService.stopScan()`.
+- MuseService; stopScan; Calls `MuseManager.stopListening()`, flips scan state, emits scan status.
+
+### Device connection
+- FlutterBridge.Callbacks; connectDevice; Entry from Flutter with `deviceId`.
+- MuseService; connect; Gets/creates device, registers listeners, starts async run and connection timeout.
+- MuseService; registerDeviceListeners; Registers connection, error, and battery data listeners for the device.
+- MuseService (MuseConnectionListener); receiveMuseConnectionPacket; Emits connection status and cancels timeout on CONNECTED.
+- MuseService; startConnectionTimeout; Starts watchdog to emit timeout error and cleanup if not connected.
+- DeviceRegistry; getOrCreate; Locates device via `MuseManager` and caches it.
+
+### Device disconnection
+- FlutterBridge.Callbacks; disconnectDevice; Entry from Flutter with optional `deviceId` (or all).
+- MuseService; disconnect; Marks app-initiated, iterates devices and calls `cleanupDevice()`.
+- MuseService; cleanupDevice; Emits DISCONNECTED status, unregisters listeners, disconnects device, and removes from registry.
+- MuseService; unregisterDeviceListeners; Unregisters connection/error/data listeners for the device.
+- MuseService; unregisterDataListeners; Unregisters all data listeners for the device.
+
+### Device reconnection
+- MuseService (MuseConnectionListener); receiveMuseConnectionPacket; Detects unexpected DISCONNECTED and emits `CONNECTION_ERROR`.
+- MuseService; connect; Re-initiates connection flow for the device when requested again by Flutter.
+- MuseService; startConnectionTimeout; Restarts watchdog during new connection attempt.
+
+### Getting device info
+- FlutterBridge.Callbacks; getDeviceInfo; Entry from Flutter to fetch info for a device (or first available).
+- MuseService; getDeviceInfo; Looks up device and builds a comprehensive map, using battery snapshot if present.
+- DeviceInfoMapper; buildComprehensive; Constructs detailed info including firmware/configuration/battery.
+
+### Getting current preset from device
+- FlutterBridge.Callbacks; getCurrentPreset; Entry from Flutter to read current preset.
+- MuseService; getCurrentPreset; Reads `muse.museConfiguration.preset.name` for the device.
+
+### Setting new preset to device
+- FlutterBridge.Callbacks; setPreset; Entry from Flutter with `deviceId` and `presetName`.
+- MuseService; setPreset; Converts preset name to `MusePreset`, applies via `muse.setPreset()`.
+- MuseService; convertPresetNameToEnum; Safely maps string preset name to enum.
+
+### Battery packets — Register
+- MuseService; registerDeviceListeners; Registers a BATTERY listener on connect to track charge percent.
+- DataListenerFactory; create; Builds the BATTERY `MuseDataListener` and forwards payloads via handler.
+
+### Battery packets — Unregister
+- MuseService; unregisterDeviceListeners; Unregisters BATTERY (and other) listeners for the device.
+- MuseService; unregisterDataListeners; Removes all per-type data listeners for the device.
+
+### Battery packets — Process packet
+- DataListenerFactory; buildBatteryPayload; Extracts timestamp and `CHARGE_PERCENTAGE_REMAINING` into payload.
+- MuseService; registerDeviceListeners (battery handler); Updates `batterySnapshots` and logs snapshot.
+
+### EEG packets — Register
+- FlutterBridge.Callbacks; startEeg; Entry from Flutter to start EEG streaming.
+- MuseService; startEeg; Registers EEG via `registerTypeForDevices()`.
+- MuseService; registerTypeForDevices; Creates and registers EEG listener for target device(s).
+- DataListenerFactory; create; Produces EEG listener with typed payload mapping.
+
+### EEG packets — Unregister
+- FlutterBridge.Callbacks; stopEeg; Entry from Flutter to stop EEG streaming.
+- MuseService; stopEeg; Unregisters EEG via `unregisterTypeForDevices()`.
+- MuseService; unregisterTypeForDevices; Iterates devices and removes EEG listeners.
+- MuseService; unregisterType; Unregisters EEG listener from a single device.
+
+### EEG packets — Process packet
+- DataListenerFactory; wrapEegPayload; Wraps timestamp and channel map for EEG payloads.
+- DataListenerFactory; buildEegChannels; Reads EEG and AUX channels into a labeled map.
+
+### PPG packets — Register
+- FlutterBridge.Callbacks; startPpg; Entry from Flutter to start PPG streaming.
+- MuseService; startPpg; Registers PPG via `registerTypeForDevices()`.
+- DataListenerFactory; create; Produces PPG listener with channel conversions.
+
+### PPG packets — Unregister
+- FlutterBridge.Callbacks; stopPpg; Entry from Flutter to stop PPG streaming.
+- MuseService; stopPpg; Unregisters PPG via `unregisterTypeForDevices()`.
+
+### PPG packets — Process packet
+- DataListenerFactory; buildPpgPayload; Builds timestamped IR/RED/AMBIENT values and microamps.
+
+### fNIRS (OPTICS) packets — Register
+- FlutterBridge.Callbacks; startFnir; Entry from Flutter to start fNIRS streaming.
+- MuseService; startFnir; Registers OPTICS via `registerTypeForDevices()`.
+- DataListenerFactory; create; Produces OPTICS listener for optics channels.
+
+### fNIRS (OPTICS) packets — Unregister
+- FlutterBridge.Callbacks; stopFnir; Entry from Flutter to stop fNIRS streaming.
+- MuseService; stopFnir; Unregisters OPTICS via `unregisterTypeForDevices()`.
+
+### fNIRS (OPTICS) packets — Process packet
+- DataListenerFactory; buildOpticsPayload; Iterates `Optics` channels into a timestamped payload.
+
+### EEG quality (IS_GOOD) packets — Register
+- FlutterBridge.Callbacks; startEegQuality; Entry from Flutter to start EEG quality measurement.
+- MuseService; startEegQuality; Registers IS_GOOD via `registerTypeForDevices()`.
+
+### EEG quality (IS_GOOD) packets — Unregister
+- FlutterBridge.Callbacks; stopEegQuality; Entry from Flutter to stop EEG quality measurement.
+- MuseService; stopEegQuality; Unregisters IS_GOOD via `unregisterTypeForDevices()`.
+
+### EEG quality (IS_GOOD) packets — Process packet
+- DataListenerFactory; buildEegQualityPayload; Converts per-channel values to boolean good-contact flags.
+
+### PPG quality (IS_PPG_GOOD) packets — Register
+- FlutterBridge.Callbacks; startPpgQuality; Entry from Flutter to start PPG quality monitoring.
+- MuseService; startPpgQuality; Registers IS_PPG_GOOD (and IS_HEART_GOOD) via `registerTypeForDevices()`.
+
+### PPG quality (IS_PPG_GOOD) packets — Unregister
+- FlutterBridge.Callbacks; stopPpgQuality; Entry from Flutter to stop PPG quality monitoring.
+- MuseService; stopPpgQuality; Unregisters IS_PPG_GOOD (and IS_HEART_GOOD) via `unregisterTypeForDevices()`.
+
+### PPG quality (IS_PPG_GOOD) packets — Process packet
+- DataListenerFactory; buildPpgQualityPayload; Maps AMBIENT/IR/RED booleans from packet values.
+
+### Heart quality (IS_HEART_GOOD) packets — Register
+- FlutterBridge.Callbacks; startPpgQuality; Entry from Flutter to start PPG/heart quality monitoring.
+- MuseService; startPpgQuality; Registers IS_HEART_GOOD via `registerTypeForDevices()`.
+
+### Heart quality (IS_HEART_GOOD) packets — Unregister
+- FlutterBridge.Callbacks; stopPpgQuality; Entry from Flutter to stop PPG/heart quality monitoring.
+- MuseService; stopPpgQuality; Unregisters IS_HEART_GOOD via `unregisterTypeForDevices()`.
+
+### Heart quality (IS_HEART_GOOD) packets — Process packet
+- DataListenerFactory; buildHeartQualityPayload; Produces single-channel boolean quality value with timestamp.
+
+### Artifacts (ARTIFACTS) packets — Register
+- FlutterBridge.Callbacks; startArtifacts; Entry from Flutter to start artifact monitoring.
+- MuseService; startArtifacts; Registers ARTIFACTS via `registerTypeForDevices()`.
+- DataListenerFactory; create; Produces listener that routes artifact packets via `receiveMuseArtifactPacket`.
+
+### Artifacts (ARTIFACTS) packets — Unregister
+- FlutterBridge.Callbacks; stopArtifacts; Entry from Flutter to stop artifact monitoring.
+- MuseService; stopArtifacts; Unregisters ARTIFACTS via `unregisterTypeForDevices()`.
+
+### Artifacts (ARTIFACTS) packets — Process packet
+- DataListenerFactory; buildArtifactPayload; Emits headbandOn/blink/jawClench flags with timestamp.
+
+### Band powers packets — Register
+- FlutterBridge.Callbacks; startBandPowers; Entry from Flutter to start band power metrics.
+- MuseService; startBandPowers; Registers all 15 ALPHA/BETA/DELTA/GAMMA/THETA ABSOLUTE/RELATIVE/SCORE types.
+- DataListenerFactory; create; Produces listeners that wrap band power values using EEG payload wrapper.
+
+### Band powers packets — Unregister
+- FlutterBridge.Callbacks; stopBandPowers; Entry from Flutter to stop band power metrics.
+- MuseService; stopBandPowers; Unregisters all 15 band power packet types.
+
+### Band powers packets — Process packet
+- DataListenerFactory; wrapEegPayload; Wraps timestamp and band power channel map for each type.
+
+### EEG‑derived packets (NOTCH_FILTERED_EEG, VARIANCE_EEG, VARIANCE_NOTCH_FILTERED_EEG) — Register
+- FlutterBridge.Callbacks; startEegDerived; Entry from Flutter to start EEG‑derived metrics.
+- MuseService; startEegDerived; Registers the three EEG‑derived packet types.
+
+### EEG‑derived packets (NOTCH_FILTERED_EEG, VARIANCE_EEG, VARIANCE_NOTCH_FILTERED_EEG) — Unregister
+- FlutterBridge.Callbacks; stopEegDerived; Entry from Flutter to stop EEG‑derived metrics.
+- MuseService; stopEegDerived; Unregisters the three EEG‑derived packet types.
+
+### EEG‑derived packets — Process packet
+- DataListenerFactory; wrapEegPayload; Wraps timestamp and derived EEG channel map.
+
+### HSI precision packets — Register
+- FlutterBridge.Callbacks; startHsiPrecision; Entry from Flutter to start HSI precision monitoring.
+- MuseService; startHsiPrecision; Registers HSI_PRECISION via `registerTypeForDevices()`.
+
+### HSI precision packets — Unregister
+- FlutterBridge.Callbacks; stopHsiPrecision; Entry from Flutter to stop HSI precision monitoring.
+- MuseService; stopHsiPrecision; Unregisters HSI_PRECISION via `unregisterTypeForDevices()`.
+
+### HSI precision packets — Process packet
+- DataListenerFactory; buildHsiPrecisionPayload; Maps EEG channels to `HsiPrecision` enum names with timestamp.
+
+### QUANTIZATION packets — Register
+- FlutterBridge.Callbacks; startQuantization; Entry from Flutter to start QUANTIZATION stream.
+- MuseService; startQuantization; Registers QUANTIZATION via `registerTypeForDevices()`.
+
+### QUANTIZATION packets — Unregister
+- FlutterBridge.Callbacks; stopQuantization; Entry from Flutter to stop QUANTIZATION stream.
+- MuseService; stopQuantization; Unregisters QUANTIZATION via `unregisterTypeForDevices()`.
+
+### QUANTIZATION packets — Process packet
+- DataListenerFactory; wrapEegPayload; Wraps timestamp and channel map for QUANTIZATION data.
