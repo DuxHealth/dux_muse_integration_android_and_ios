@@ -12,28 +12,84 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
     // MARK: - Properties
     
     private let flutterBridge: FlutterBridge
+    private let museService: MuseService
+    private let permissionManager: PermissionManager
     
     // MARK: - Initialization
     
-    init(messenger: FlutterBinaryMessenger) {
-        // Initialize FlutterBridge with its own dependencies
-        let permissionManager = PermissionManager()
+    init(messenger: FlutterBinaryMessenger, appDelegate: AppDelegate? = nil) {
+        // Initialize dependencies
+        self.permissionManager = PermissionManager()
         let deviceRegistry = DeviceRegistry()
         let deviceInfoMapper = DeviceInfoMapper()
         
         // Initialize MuseService first
-        let museService = MuseService(emitter: nil) // Will be set after FlutterBridge creation
+        self.museService = MuseService(emitter: nil) // Will be set after FlutterBridge creation
         
         self.flutterBridge = FlutterBridge(
             messenger: messenger,
             permissions: permissionManager,
-            callbacks: museService
+            callbacks: museService,
+            appDelegate: appDelegate
         )
         
         super.init()
         
         // Set FlutterBridge as emitter for MuseService
         museService.setEmitter(flutterBridge)
+    }
+    
+    // MARK: - Public Methods
+    
+    /// Validates that all required permissions are granted.
+    /// Equivalent to Android MainActivity permission validation.
+    /// 
+    /// - Returns: true if all permissions are granted, false otherwise
+    func validatePermissions() -> Bool {
+        print("MuseChannelHandler: validatePermissions called")
+        let result = permissionManager.hasRequiredPermissions()
+        print("MuseChannelHandler: Permission validation result: \(result)")
+        return result
+    }
+    
+    /// Initializes the Muse service.
+    /// Equivalent to Android MainActivity delegating to MuseService.initialize().
+    /// 
+    /// - Returns: true if initialization successful, false otherwise
+    func initializeMuseService() -> Bool {
+        print("MuseChannelHandler: initializeMuseService called")
+        let result = museService.initialize()
+        print("MuseChannelHandler: MuseService.initialize() returned: \(result)")
+        return result
+    }
+    
+    /// Checks if the Muse service is initialized.
+    /// 
+    /// - Returns: true if initialized, false otherwise
+    func isInitialized() -> Bool {
+        return museService.getInitializationState()
+    }
+    
+    /// Starts device scanning.
+    /// Equivalent to Android MainActivity delegating to MuseService.startScan().
+    /// 
+    /// - Returns: true if scanning started successfully, false otherwise
+    func startDeviceScan() -> Bool {
+        print("MuseChannelHandler: startDeviceScan called")
+        let result = museService.startScan()
+        print("MuseChannelHandler: MuseService.startScan() returned: \(result)")
+        return result
+    }
+    
+    /// Stops device scanning.
+    /// Equivalent to Android MainActivity delegating to MuseService.stopScan().
+    /// 
+    /// - Returns: true if scanning stopped successfully, false otherwise
+    func stopDeviceScan() -> Bool {
+        print("MuseChannelHandler: stopDeviceScan called")
+        let result = museService.stopScan()
+        print("MuseChannelHandler: MuseService.stopScan() returned: \(result)")
+        return result
     }
     
     // MARK: - FlutterStreamHandler Implementation

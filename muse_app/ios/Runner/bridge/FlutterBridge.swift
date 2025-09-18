@@ -9,18 +9,21 @@ import Foundation
 ///   - messenger: The binary messenger for Flutter communication
 ///   - permissions: The permission manager for handling runtime permissions
 ///   - callbacks: The callbacks interface for handling method channel calls
+///   - appDelegate: The app delegate for handling SDK initialization (optional)
 public class FlutterBridge: NSObject, FlutterStreamHandler, EventEmitter {
     private let methodChannel: FlutterMethodChannel
     private let eventChannel: FlutterEventChannel
     private let permissions: PermissionManager
     private let callbacks: Callbacks
+    private weak var appDelegate: AppDelegate?
     private var eventSink: FlutterEventSink?
     
-    public init(messenger: FlutterBinaryMessenger, permissions: PermissionManager, callbacks: Callbacks) {
+    init(messenger: FlutterBinaryMessenger, permissions: PermissionManager, callbacks: Callbacks, appDelegate: AppDelegate? = nil) {
         self.methodChannel = FlutterMethodChannel(name: Constants.Channels.METHODS, binaryMessenger: messenger)
         self.eventChannel = FlutterEventChannel(name: Constants.Channels.EVENTS, binaryMessenger: messenger)
         self.permissions = permissions
         self.callbacks = callbacks
+        self.appDelegate = appDelegate
         
         super.init()
         
@@ -52,11 +55,38 @@ public class FlutterBridge: NSObject, FlutterStreamHandler, EventEmitter {
         
         switch call.method {
         case Constants.Methods.INITIALIZE_SDK:
-            callbacks.initializeSdk(result: result)
+            // Route through AppDelegate for permission validation (matching Android flow)
+            MuseLogger.info("FlutterBridge: INITIALIZE_SDK called - routing to AppDelegate", tag: "FlutterBridge")
+            if let appDelegate = appDelegate {
+                MuseLogger.info("FlutterBridge: AppDelegate available, delegating to initializeMuseSDK", tag: "FlutterBridge")
+                appDelegate.initializeMuseSDK(result: result)
+            } else {
+                // Fallback to direct callback if no AppDelegate available
+                MuseLogger.warn("FlutterBridge: No AppDelegate available, using fallback callback", tag: "FlutterBridge")
+                callbacks.initializeSdk(result: result)
+            }
         case Constants.Methods.START_DEVICE_SCAN:
-            callbacks.startDeviceScan(result: result)
+            // Route through AppDelegate for state validation (matching Android flow)
+            MuseLogger.info("FlutterBridge: START_DEVICE_SCAN called - routing to AppDelegate", tag: "FlutterBridge")
+            if let appDelegate = appDelegate {
+                MuseLogger.info("FlutterBridge: AppDelegate available, delegating to startDeviceScan", tag: "FlutterBridge")
+                appDelegate.startDeviceScan(result: result)
+            } else {
+                // Fallback to direct callback if no AppDelegate available
+                MuseLogger.warn("FlutterBridge: No AppDelegate available, using fallback callback", tag: "FlutterBridge")
+                callbacks.startDeviceScan(result: result)
+            }
         case Constants.Methods.STOP_DEVICE_SCAN:
-            callbacks.stopDeviceScan(result: result)
+            // Route through AppDelegate (matching Android flow)
+            MuseLogger.info("FlutterBridge: STOP_DEVICE_SCAN called - routing to AppDelegate", tag: "FlutterBridge")
+            if let appDelegate = appDelegate {
+                MuseLogger.info("FlutterBridge: AppDelegate available, delegating to stopDeviceScan", tag: "FlutterBridge")
+                appDelegate.stopDeviceScan(result: result)
+            } else {
+                // Fallback to direct callback if no AppDelegate available
+                MuseLogger.warn("FlutterBridge: No AppDelegate available, using fallback callback", tag: "FlutterBridge")
+                callbacks.stopDeviceScan(result: result)
+            }
         case Constants.Methods.CONNECT_DEVICE:
             guard let args = call.arguments as? [String: Any],
                   let deviceId = args["deviceId"] as? String else {

@@ -24,6 +24,7 @@
 		98EF8F4D2E79C8070092508C /* EventPayloadMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98EF8F4A2E79C8070092508C /* EventPayloadMapper.swift */; };
 		98EF8F592E79C82E0092508C /* DeviceInfoMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98EF8F4F2E79C82E0092508C /* DeviceInfoMapper.swift */; };
 		98EF8F5A2E79C82E0092508C /* MuseService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98EF8F502E79C82E0092508C /* MuseService.swift */; };
+		A997A2F7664A4E4E9015BD58 /* MuseListenerAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A997A2F7664A4E4E9015BD59 /* MuseListenerAdapter.swift */; };
 		98EF8F5B2E79C82E0092508C /* DeviceRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98EF8F512E79C82E0092508C /* DeviceRegistry.swift */; };
 		98EF8F5C2E79C82E0092508C /* DeviceInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98EF8F522E79C82E0092508C /* DeviceInfo.swift */; };
 		98EF8F5D2E79C82E0092508C /* DataListenerFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98EF8F542E79C82E0092508C /* DataListenerFactory.swift */; };
@@ -90,6 +91,7 @@
 		98EF8F4A2E79C8070092508C /* EventPayloadMapper.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = EventPayloadMapper.swift; sourceTree = "<group>"; };
 		98EF8F4F2E79C82E0092508C /* DeviceInfoMapper.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DeviceInfoMapper.swift; sourceTree = "<group>"; };
 		98EF8F502E79C82E0092508C /* MuseService.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MuseService.swift; sourceTree = "<group>"; };
+		A997A2F7664A4E4E9015BD59 /* MuseListenerAdapter.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MuseListenerAdapter.swift; sourceTree = "<group>"; };
 		98EF8F512E79C82E0092508C /* DeviceRegistry.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DeviceRegistry.swift; sourceTree = "<group>"; };
 		98EF8F522E79C82E0092508C /* DeviceInfo.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DeviceInfo.swift; sourceTree = "<group>"; };
 		98EF8F542E79C82E0092508C /* DataListenerFactory.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DataListenerFactory.swift; sourceTree = "<group>"; };
@@ -251,6 +253,7 @@
 				98EF8F562E79C82E0092508C /* ConnectionListenerFactory.swift */,
 				98EF8F572E79C82E0092508C /* ErrorListenerAdapter.swift */,
 				98EF8F582E79C82E0092508C /* ErrorListenerFactory.swift */,
+				A997A2F7664A4E4E9015BD59 /* MuseListenerAdapter.swift */,
 			);
 			path = listeners;
 			sourceTree = "<group>";
@@ -513,6 +516,7 @@
 				98EF8F592E79C82E0092508C /* DeviceInfoMapper.swift in Sources */,
 				98EF8F5E2E79C82E0092508C /* ConnectionListenerAdapter.swift in Sources */,
 				98EF8F5A2E79C82E0092508C /* MuseService.swift in Sources */,
+				A997A2F7664A4E4E9015BD58 /* MuseListenerAdapter.swift in Sources */,
 				98EF8F5F2E79C82E0092508C /* ConnectionListenerFactory.swift in Sources */,
 				98EF8F4C2E79C8070092508C /* AppEvent.swift in Sources */,
 				98EF8F4D2E79C8070092508C /* EventPayloadMapper.swift in Sources */,

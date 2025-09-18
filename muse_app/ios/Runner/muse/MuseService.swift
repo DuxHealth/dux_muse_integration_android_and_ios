@@ -40,12 +40,36 @@ public class MuseService: Callbacks {
     // App-initiated disconnection tracking (matching Kotlin structure)
     private var appInitiatedDisconnections: Set<String> = []
     
+    // Device discovery listener
+    private var museListenerAdapter: MuseListenerAdapter?
+    
     init(emitter: EventEmitter?) {
         self.emitter = emitter
         self.deviceRegistry = DeviceRegistry()
         self.deviceInfoMapper = DeviceInfoMapper()
         self.permissionManager = PermissionManager()
-        self.museManager = IXNMuseManagerIos()
+        self.museManager = IXNMuseManagerIos.sharedManager()
+        
+        // Initialize device discovery listener and register on manager
+        if let emitter = emitter {
+            self.museListenerAdapter = MuseListenerAdapter(
+                museService: self,
+                deviceRegistry: self.deviceRegistry,
+                deviceInfoMapper: self.deviceInfoMapper,
+                emitter: emitter
+            )
+            if let listener = self.museListenerAdapter {
+                // iOS provides a readwrite property on IXNMuseManagerIos
+                museManager.museListener = listener
+                MuseLogger.info("MuseListener set on MuseManager", tag: "MuseService")
+            }
+        }
+        
+        // Start the Muse SDK event loop (required for device discovery)
+        // Note: IXNRunEventLoop() may not be available in this SDK version
+        // The event loop should start automatically when startListening() is called
+        
+        // Keep default remove-from-list behavior; explicit retention call not available on this class signature
         
         // DataListenerFactory is stateless, no initialization needed
     }
@@ -55,6 +79,27 @@ public class MuseService: Callbacks {
     /// - Parameter emitter: The event emitter to use for sending events
     public func setEmitter(_ emitter: EventEmitter?) {
         self.emitter = emitter
+    }
+    
+    /// Gets the MuseManager instance for device discovery
+    /// 
+    /// - Returns: The MuseManager instance
+    func getMuseManager() -> IXNMuseManagerIos? {
+        return museManager
+    }
+    
+    /// Gets the current initialization state
+    /// 
+    /// - Returns: true if initialized, false otherwise
+    func getInitializationState() -> Bool {
+        return isInitialized
+    }
+    
+    /// Gets the current scanning state
+    /// 
+    /// - Returns: true if currently scanning, false otherwise
+    func getScanningState() -> Bool {
+        return isScanning
     }
     
     // MARK: - EventEmitter Implementation
@@ -279,13 +324,21 @@ public class MuseService: Callbacks {
     /// 
     /// - Returns: true if initialization successful, false otherwise
     public func initialize() -> Bool {
+        print("MuseService: initialize() called")
         do {
-            if isInitialized { return true }
+            if isInitialized { 
+                print("MuseService: Already initialized, returning true")
+                return true 
+            }
+            print("MuseService: Starting Muse SDK initialization...")
             // TODO: Initialize Muse SDK properly
+            print("MuseService: Setting MuseManager on DeviceRegistry")
             deviceRegistry.setMuseManager(museManager)
             isInitialized = true
+            print("MuseService: Initialization completed successfully")
             return true
         } catch {
+            print("MuseService: Initialization failed with error: \(error.localizedDescription)")
             MuseLogger.error("Failed to initialize Muse SDK: \(error.localizedDescription)", tag: "MuseService")
             isInitialized = false
             return false
@@ -297,14 +350,37 @@ public class MuseService: Callbacks {
     /// 
     /// - Returns: true if scanning started successfully, false otherwise
     public func startScan() -> Bool {
+        print("MuseService: startScan() called")
         do {
-            if !isInitialized { return false }
-            if isScanning { return false }
-            // TODO: Start Muse SDK scanning
+            if !isInitialized { 
+                print("MuseService: Cannot start scan - SDK not initialized")
+                MuseLogger.warn("Cannot start scan: SDK not initialized", tag: "MuseService")
+                return false 
+            }
+            if isScanning { 
+                print("MuseService: Scan already in progress")
+                MuseLogger.warn("Scan already in progress", tag: "MuseService")
+                return false 
+            }
+            
+            print("MuseService: Starting MuseManager listening...")
+            MuseLogger.info("Starting MuseManager listening...", tag: "MuseService")
+            
+            // Start listening for Muse devices
+            museManager.startListening()
             isScanning = true
+            print("MuseService: MuseManager.startListening() called, isScanning set to true")
             emitScanStatus(Constants.ScanStatus.STARTED, message: "Device scanning started")
+            
+            // Emit immediate snapshot of any already-known devices
+            print("MuseService: Emitting current discovered devices...")
+            emitCurrentDiscoveredDevices(scanActive: true)
+            
+            print("MuseService: Device scanning started successfully")
+            MuseLogger.info("Started device scanning successfully", tag: "MuseService")
             return true
         } catch {
+            print("MuseService: Failed to start device scan with error: \(error.localizedDescription)")
             MuseLogger.error("Failed to start device scan: \(error.localizedDescription)", tag: "MuseService")
             emitError(Constants.EventTypes.SCAN_ERROR, error: "Failed to start device scan", details: error.localizedDescription)
             isScanning = false
@@ -319,15 +395,36 @@ public class MuseService: Callbacks {
     public func stopScan() -> Bool {
         do {
             if !isScanning { return false }
-            // TODO: Stop Muse SDK scanning
+            
+            // Stop listening for Muse devices
+            museManager.stopListening()
             isScanning = false
             emitScanStatus(Constants.ScanStatus.STOPPED, message: "Device scanning stopped")
+            
+            // Emit final snapshot to update UI state
+            emitCurrentDiscoveredDevices(scanActive: false)
+            
+            MuseLogger.info("Stopped device scanning", tag: "MuseService")
             return true
         } catch {
             MuseLogger.error("Failed to stop device scan: \(error.localizedDescription)", tag: "MuseService")
             emitError(Constants.EventTypes.SCAN_ERROR, error: "Failed to stop device scan", details: error.localizedDescription)
             return false
         }
+    }
+
+    /// Emits a deviceDiscovery event with the current list from MuseManager
+    private func emitCurrentDiscoveredDevices(scanActive: Bool) {
+        let discoveredMuses = museManager.getMuses()
+        let deviceInfos = discoveredMuses.map { muse in
+            return DeviceInfoMapper.build(muse, includeExtendedInfo: true)
+        }
+        emitEvent(type: "deviceDiscovery", data: [
+            "devices": deviceInfos,
+            "totalCount": deviceInfos.count,
+            "scanActive": scanActive,
+            "timestamp": Int64(Date().timeIntervalSince1970 * 1000)
+        ])
     }
     
     /// Attempts to connect to a specific Muse device by its ID.
@@ -896,8 +993,16 @@ public class MuseService: Callbacks {
     }
     
     public func scanDevices(result: @escaping FlutterResult) {
-        // TODO: Remove this method for strict Kotlin parity
-        result(FlutterMethodNotImplemented)
+        MuseLogger.info("Scanning devices", tag: "MuseService")
+        
+        // Get currently discovered devices
+        let discoveredMuses = museManager.getMuses()
+        let deviceInfos = discoveredMuses.map { muse in
+            return DeviceInfoMapper.build(muse, includeExtendedInfo: true)
+        }
+        
+        MuseLogger.info("Found \(deviceInfos.count) devices", tag: "MuseService")
+        result(deviceInfos)
     }
     
     public func connectDevice(deviceId: String, result: @escaping FlutterResult) {
