@@ -43,12 +43,14 @@ class MuseListenerAdapter: NSObject, IXNMuseListener {
         
         // Force immediate emission - this is the key fix for discovery timing
         // Remove DispatchQueue.main.async to ensure immediate emission
-        emitter.emitEvent(type: "deviceDiscovery", data: [
+        DispatchQueue.main.async { [weak self] in 
+        self?.emitter.emitEvent(type: "deviceDiscovery", data: [
             "devices": deviceInfos,
             "totalCount": deviceInfos.count,
             "scanActive": scanActive,
             "timestamp": Int64(Date().timeIntervalSince1970 * 1000)
         ])
+        }
         print("MuseListenerAdapter: Device discovery event emitted immediately at \(Date())")
 
         MuseLogger.info("Emitted device discovery event with \(deviceInfos.count) devices", tag: "MuseListenerAdapter")

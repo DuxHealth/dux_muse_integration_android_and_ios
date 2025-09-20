@@ -516,28 +516,59 @@ public class MuseService: Callbacks {
     /// 
     /// - Parameter deviceId: Specific device ID to disconnect, or nil to disconnect all devices
     /// - Returns: true if disconnection process started successfully, false otherwise
-    public func disconnect(deviceId: String? = nil) -> Bool {
+    // ... existing code ...
+    public func disconnect(deviceId: String?) -> Bool {
         print("MuseService: disconnect() called with deviceId: \(deviceId ?? "nil")")
         do {
-            let ids = deviceId == nil ? Array(deviceRegistry.keys()) : [deviceId!]
-            print("MuseService: Disconnecting from \(ids.count) device(s): \(ids)")
-            if ids.isEmpty { 
-                print("MuseService: No devices to disconnect")
-                return false 
+            if !isInitialized {
+                print("MuseService: Cannot disconnect - SDK not initialized")
+                return false
             }
-            for id in ids {
-                print("MuseService: Processing disconnection for device: \(id)")
-                // Mark as app-initiated disconnection
-                appInitiatedDisconnections.insert(id)
-                print("MuseService: Marked device as app-initiated disconnection")
-                cleanupDevice(deviceId: id)
-                print("MuseService: Cleaned up device: \(id)")
+
+            guard let deviceId = deviceId else {
+                print("MuseService: No device ID provided for disconnection")
+                return false
             }
+
+            print("MuseService: Getting device from registry...")
+            guard let muse = deviceRegistry.get(deviceId) else {
+                print("MuseService: Device not found in registry for disconnection")
+                return false
+            }
+
+            print("MuseService: Device found in registry, checking connection state...")
+            let connectionState = muse.getConnectionState()
+            print("MuseService: Current connection state: \(connectionState.rawValue)")
+
+            if connectionState == .disconnected {
+                print("MuseService: Device is already disconnected")
+                return true
+            }
+
+            print("MuseService: Device is connected, proceeding with disconnection...")
+            
+            // CRITICAL FIX: Actually disconnect the device using Muse SDK
+            print("MuseService: Calling muse.disconnect() to actually disconnect the device...")
+            muse.disconnect()
+            print("MuseService: muse.disconnect() called successfully")
+
+            // Mark as app-initiated disconnection
+            appInitiatedDisconnections.insert(deviceId)
+            print("MuseService: Marked device as app-initiated disconnection")
+
+            // Cancel any pending connection timeout
+            cancelConnectionTimeout(deviceId: deviceId)
+            print("MuseService: Cancelled connection timeout for device")
+
+            // Clean up device listeners
+            cleanupDevice(deviceId: deviceId)
+            print("MuseService: Cleaned up device listeners")
+
             print("MuseService: Disconnection process completed successfully")
             return true
         } catch {
-            print("MuseService: Failed to disconnect device(s) with error: \(error.localizedDescription)")
-            MuseLogger.error("Failed to disconnect device(s): \(error.localizedDescription)", tag: "MuseService")
+            print("MuseService: Failed to disconnect device \(deviceId ?? "nil") with error: \(error.localizedDescription)")
+            MuseLogger.error("Failed to disconnect device \(deviceId ?? "nil"): \(error.localizedDescription)", tag: "MuseService")
             return false
         }
     }
