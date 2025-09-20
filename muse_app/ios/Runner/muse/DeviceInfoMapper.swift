@@ -15,7 +15,7 @@ public class DeviceInfoMapper {
             "id": muse.getMacAddress() ?? "unknown",
             "name": muse.getName() ?? Constants.Defaults.UNKNOWN,
             "address": muse.getMacAddress() ?? "unknown",
-            "connectionState": muse.getConnectionState().rawValue,
+            "connectionState": convertConnectionStateToString(muse.getConnectionState()),
             "model": muse.getModel().rawValue,
             "firmwareVersion": Constants.Defaults.UNKNOWN
         ]
@@ -67,7 +67,7 @@ public class DeviceInfoMapper {
             "name": muse.getName() ?? Constants.Defaults.UNKNOWN,
             "model": model.rawValue,
             "family": family,
-            "connectionState": muse.getConnectionState().rawValue,
+            "connectionState": convertConnectionStateToString(muse.getConnectionState()),
             "eegChannels": eegChannels
         ]
         
@@ -118,5 +118,24 @@ public class DeviceInfoMapper {
         
         return baseInfo.merging(firmwareInfo) { _, new in new }
             .merging(configInfo) { _, new in new }
+    }
+    
+    /// Converts IXNConnectionState enum to string representation
+    /// 
+    /// - Parameter state: The connection state enum value
+    /// - Returns: String representation of the connection state
+    private static func convertConnectionStateToString(_ state: IXNConnectionState) -> String {
+        switch state {
+        case .connected:
+            return "CONNECTED"
+        case .connecting:
+            return "CONNECTING"
+        case .disconnected:
+            return "DISCONNECTED"
+        case .needsUpdate:
+            return "NEEDS_UPDATE"
+        @unknown default:
+            return "UNKNOWN"
+        }
     }
 }

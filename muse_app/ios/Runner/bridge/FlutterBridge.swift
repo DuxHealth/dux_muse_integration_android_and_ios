@@ -93,14 +93,32 @@ public class FlutterBridge: NSObject, FlutterStreamHandler, EventEmitter {
                 result(false)
                 return
             }
-            callbacks.connectDevice(deviceId: deviceId, result: result)
+            // Route through AppDelegate for state validation (matching Android flow)
+            MuseLogger.info("FlutterBridge: CONNECT_DEVICE called - routing to AppDelegate", tag: "FlutterBridge")
+            if let appDelegate = appDelegate {
+                MuseLogger.info("FlutterBridge: AppDelegate available, delegating to connectDevice", tag: "FlutterBridge")
+                appDelegate.connectDevice(deviceId: deviceId, result: result)
+            } else {
+                // Fallback to direct callback if no AppDelegate available
+                MuseLogger.warn("FlutterBridge: No AppDelegate available, using fallback callback", tag: "FlutterBridge")
+                callbacks.connectDevice(deviceId: deviceId, result: result)
+            }
         case Constants.Methods.DISCONNECT_DEVICE:
             guard let args = call.arguments as? [String: Any] else {
                 result(false)
                 return
             }
             let deviceId = args["deviceId"] as? String
-            callbacks.disconnectDevice(deviceId: deviceId, result: result)
+            // Route through AppDelegate (matching Android flow)
+            MuseLogger.info("FlutterBridge: DISCONNECT_DEVICE called - routing to AppDelegate", tag: "FlutterBridge")
+            if let appDelegate = appDelegate {
+                MuseLogger.info("FlutterBridge: AppDelegate available, delegating to disconnectDevice", tag: "FlutterBridge")
+                appDelegate.disconnectDevice(deviceId: deviceId, result: result)
+            } else {
+                // Fallback to direct callback if no AppDelegate available
+                MuseLogger.warn("FlutterBridge: No AppDelegate available, using fallback callback", tag: "FlutterBridge")
+                callbacks.disconnectDevice(deviceId: deviceId, result: result)
+            }
         case Constants.Methods.START_DATA_STREAM:
             guard let args = call.arguments as? [String: Any],
                   let deviceId = args["deviceId"] as? String else {

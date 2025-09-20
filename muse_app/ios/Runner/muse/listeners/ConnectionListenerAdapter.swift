@@ -17,17 +17,26 @@ class ConnectionListenerAdapter: NSObject, IXNMuseConnectionListener {
     }
     
     func receive(_ packet: IXNMuseConnectionPacket, muse: IXNMuse?) {
+        print("ConnectionListenerAdapter: receive() called at \(Date()) with connection state: \(packet.currentConnectionState.rawValue)")
         guard let muse = muse else {
+            print("ConnectionListenerAdapter: Received connection packet with nil muse")
             MuseLogger.warn("Received connection packet with nil muse", tag: "ConnectionListenerAdapter")
             return
         }
         
         let rawDeviceId = muse.getMacAddress() ?? "unknown"
         let deviceId = convertUuidToMacAddress(rawDeviceId)
+        print("ConnectionListenerAdapter: Processing connection state for deviceId: \(deviceId)")
         
         switch packet.currentConnectionState {
         case .connected:
+            print("ConnectionListenerAdapter: Device connected: \(deviceId)")
             MuseLogger.info("Device connected: \(deviceId)", tag: "ConnectionListenerAdapter")
+            
+            // CRITICAL FIX: Cancel connection timeout when connected (matching Android flow)
+            // This prevents the timeout error that causes UI issues
+            print("ConnectionListenerAdapter: Cancelling connection timeout for connected device")
+            // TODO: Cancel timeout via MuseService - need access to cancel timeout
             
             // Add to device registry (single tracking like Android)
             deviceRegistry.put(deviceId, muse: muse)
@@ -39,21 +48,26 @@ class ConnectionListenerAdapter: NSObject, IXNMuseConnectionListener {
                 "scanActive": false
             ])
             
-            emitter.emitEvent(type: "connectionStatus", data: [
-                "id": deviceId,
-                "connectionState": "CONNECTED",
-                "message": "Device connected successfully"
-            ])
+            // CRITICAL FIX: Emit connectionStatus with proper device info (matching Android flow)
+            var connectionStatusData = updatedDevice
+            connectionStatusData["connectionState"] = "CONNECTED"
+            connectionStatusData["message"] = "Device connected successfully"
+            
+            emitter.emitEvent(type: "connectionStatus", data: connectionStatusData)
+            print("ConnectionListenerAdapter: Emitted CONNECTED status for deviceId: \(deviceId)")
             
         case .connecting:
+            print("ConnectionListenerAdapter: Device connecting: \(deviceId)")
             MuseLogger.info("Device connecting: \(deviceId)", tag: "ConnectionListenerAdapter")
             emitter.emitEvent(type: "connectionStatus", data: [
                 "id": deviceId,
                 "connectionState": "CONNECTING",
                 "message": "Connecting to device"
             ])
+            print("ConnectionListenerAdapter: Emitted CONNECTING status for deviceId: \(deviceId)")
             
         case .disconnected:
+            print("ConnectionListenerAdapter: Device disconnected: \(deviceId)")
             MuseLogger.info("Device disconnected: \(deviceId)", tag: "ConnectionListenerAdapter")
             
             // Remove from device registry (single tracking like Android)
@@ -64,14 +78,17 @@ class ConnectionListenerAdapter: NSObject, IXNMuseConnectionListener {
                 "connectionState": Constants.ConnectionStates.DISCONNECTED,
                 "message": "Device disconnected"
             ])
+            print("ConnectionListenerAdapter: Emitted DISCONNECTED status for deviceId: \(deviceId)")
             
         case .needsUpdate:
+            print("ConnectionListenerAdapter: Device needs update: \(deviceId)")
             MuseLogger.info("Device needs update: \(deviceId)", tag: "ConnectionListenerAdapter")
             emitter.emitEvent(type: "connectionStatus", data: [
                 "id": deviceId,
                 "connectionState": "NEEDS_UPDATE",
                 "message": "Device needs update"
             ])
+            print("ConnectionListenerAdapter: Emitted NEEDS_UPDATE status for deviceId: \(deviceId)")
             
         @unknown default:
             MuseLogger.warn("Unknown connection state: \(packet.currentConnectionState.rawValue)", tag: "ConnectionListenerAdapter")

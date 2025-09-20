@@ -1,10 +1,10 @@
 /// Provides a platform-specific interface for interacting with Muse EEG devices.
-/// 
+///
 /// This service implements the bridge between Flutter and native platform code (Android/iOS)
 /// for all Muse SDK operations. It uses Flutter's platform channels to communicate with
 /// native implementations, providing a unified interface for device discovery, connection
 /// management, signal acquisition, and real-time data streaming.
-/// 
+///
 /// Key features:
 /// - Device discovery and connection management
 /// - Signal acquisition control (EEG, PPG, fNIR)
@@ -23,24 +23,21 @@ import '../models/preset_option.dart';
 import '../services/logging_service.dart';
 import '../services/connection_retry_manager.dart';
 
-
-
-
 /// Low-level platform channel service for direct Muse EEG device communication.
-/// 
+///
 /// This singleton class serves as the direct interface between Flutter and native platform
 /// code (Android/iOS) for all Muse SDK operations. It provides raw platform channel communication
 /// without state management or business logic.
-/// 
+///
 /// ## Key Differences from MuseController:
-/// 
+///
 /// **MusePlatformChannel (Low-Level)**:
 /// - Direct platform channel communication
 /// - Raw data streams from native side
 /// - Technical error messages
 /// - Stateless operations
 /// - Used internally by MuseController
-/// 
+///
 /// **MuseController (High-Level)**:
 /// - Stateful application management
 /// - UI-ready reactive streams
@@ -48,75 +45,75 @@ import '../services/connection_retry_manager.dart';
 /// - Business logic and validation
 /// - Auto-reconnection and retry management
 /// - Device signal state tracking
-/// 
+///
 /// ## Usage Recommendation:
-/// 
+///
 /// Use MuseController for UI components and application features. Only use MusePlatformChannel
 /// directly when building lower-level services or implementing custom business logic.
-/// 
+///
 /// ## Key Responsibilities:
-/// 
+///
 /// **Device Management:**
 /// - SDK initialization and permission handling
 /// - Device discovery and scanning
 /// - Connection establishment and teardown
 /// - Device information retrieval
-/// 
+///
 /// **Signal Control:**
 /// - EEG, PPG, and fNIR signal acquisition start/stop
 /// - Quality measurement controls (electrode contact, signal quality)
 /// - Artifacts detection (blink, jaw clench, headband fit)
 /// - EEG-derived data controls (band powers, HSI precision)
-/// 
+///
 /// **Configuration:**
 /// - Preset management and device configuration
 /// - Device ID validation and error handling
 /// - Auto-reconnection with configurable retry policies
-/// 
+///
 /// **Data Streaming:**
 /// - Real-time data streams for all signal types
 /// - Per-device filtered streams
 /// - Quality assessment streams
 /// - Error event streams with standardized error handling
-/// 
+///
 /// **Advanced Features:**
 
 /// - Connection health monitoring
 /// - Comprehensive logging and error reporting
-/// 
+///
 /// ## Usage Pattern:
-/// 
+///
 /// ```dart
 /// final muse = MusePlatformChannel();
-/// 
+///
 /// // Initialize and discover devices
 /// await muse.initializeSDK();
 /// final devices = await muse.scanDevices();
-/// 
+///
 /// // Connect and start data streams
 /// await muse.connectDevice(deviceId);
 /// await muse.startEeg(deviceId);
-/// 
+///
 /// // Listen to real-time data
 /// muse.eegStream.listen((data) => processEegData(data));
 /// muse.eegQualityStream.listen((quality) => updateQualityUI(quality));
 /// ```
-/// 
+///
 /// ## Stream Architecture:
-/// 
+///
 /// The class provides a unified event stream (`eventsStream`) that filters into specialized
 /// streams for different data types. All streams are broadcast streams that can be safely
 /// listened to by multiple subscribers without creating additional native subscriptions.
-/// 
+///
 /// ## Error Handling:
-/// 
+///
 /// All platform method calls include comprehensive error handling with logging. Device ID
 /// validation is performed on the Flutter side before making native calls. Error events
 /// are standardized into `MuseErrorEvent` objects for consistent error handling across
 /// the application.
-/// 
+///
 /// ## Thread Safety:
-/// 
+///
 /// This class is implemented as a singleton and is designed to be thread-safe for typical
 /// Flutter usage patterns. All platform channel operations are asynchronous and return
 /// Futures that can be safely awaited from any isolate.
@@ -124,14 +121,15 @@ class MusePlatformChannel {
   // Channel names - must match native side
   static const MethodChannel _methodChannel = MethodChannel('muse_methods');
   static const EventChannel _eventChannel = EventChannel('muse_events');
-  
+
   // Logging service
   static final LoggingService _log = LoggingService();
 
   // Connection retry manager for auto-reconnect
   final ConnectionRetryManager _retryManager = ConnectionRetryManager();
   // Expose attempts stream for UI
-  Stream<ConnectionRetryAttempt> get retryAttemptsStream => _retryManager.attemptsStream;
+  Stream<ConnectionRetryAttempt> get retryAttemptsStream =>
+      _retryManager.attemptsStream;
 
   // Singleton pattern for easy access
   static final MusePlatformChannel _instance = MusePlatformChannel._internal();
@@ -139,31 +137,26 @@ class MusePlatformChannel {
   MusePlatformChannel._internal() {
     // Create a single shared broadcast stream so multiple listeners don't
     // repeatedly subscribe/unsubscribe the native EventChannel.
-    _sharedEvents = _eventChannel
-        .receiveBroadcastStream()
-        .map((event) {
-          if (event is Map) {
-            final safe = Map<String, dynamic>.fromEntries(
-              event.entries.map((entry) => MapEntry(
-                entry.key.toString(),
-                entry.value,
-              )),
-            );
-            final data = safe['data'];
-            if (data is Map) {
-              safe['data'] = Map<String, dynamic>.fromEntries(
-                data.entries.map((entry) => MapEntry(
-                  entry.key.toString(),
-                  entry.value,
-                )),
-              );
-            }
-            return safe;
-          }
-          return <String, dynamic>{};
-        })
-        .asBroadcastStream();
-    
+    _sharedEvents = _eventChannel.receiveBroadcastStream().map((event) {
+      if (event is Map) {
+        final safe = Map<String, dynamic>.fromEntries(
+          event.entries.map(
+            (entry) => MapEntry(entry.key.toString(), entry.value),
+          ),
+        );
+        final data = safe['data'];
+        if (data is Map) {
+          safe['data'] = Map<String, dynamic>.fromEntries(
+            data.entries.map(
+              (entry) => MapEntry(entry.key.toString(), entry.value),
+            ),
+          );
+        }
+        return safe;
+      }
+      return <String, dynamic>{};
+    }).asBroadcastStream();
+
     // Wire retry manager to platform streams
     _retryManager.attachStreams(
       errorStream: errorStream,
@@ -180,7 +173,7 @@ class MusePlatformChannel {
     _log.platformCall('initializeSDK');
     try {
       final dynamic result = await _methodChannel.invokeMethod('initializeSDK');
-      
+
       // Handle the case where native side returns a map for permission status
       if (result is Map) {
         final status = result['status'] as String?;
@@ -189,13 +182,13 @@ class MusePlatformChannel {
           return false;
         }
       }
-      
+
       // Handle boolean result
       if (result is bool) {
         _log.platformResponse('initializeSDK', result);
         return result;
       }
-      
+
       // Default to false if result type is unexpected
       _log.platformResponse('initializeSDK', 'unexpected_result_type', false);
       return false;
@@ -207,7 +200,9 @@ class MusePlatformChannel {
 
   Future<List<MuseDevice>> scanDevices() async {
     try {
-      final List<dynamic> result = await _methodChannel.invokeMethod('scanDevices');
+      final List<dynamic> result = await _methodChannel.invokeMethod(
+        'scanDevices',
+      );
       return result.map((device) => MuseDevice.fromMap(device)).toList();
     } on PlatformException catch (e) {
       _log.error('Error scanning devices: ${e.message}');
@@ -227,28 +222,38 @@ class MusePlatformChannel {
 
   Future<bool> startDataStream([String? deviceId]) async {
     try {
-      final Map<String, dynamic> arguments = deviceId != null 
-          ? {'deviceId': deviceId} 
+      final Map<String, dynamic> arguments = deviceId != null
+          ? {'deviceId': deviceId}
           : <String, dynamic>{};
-      
-      final bool result = await _methodChannel.invokeMethod('startDataStream', arguments);
+
+      final bool result = await _methodChannel.invokeMethod(
+        'startDataStream',
+        arguments,
+      );
       return result;
     } on PlatformException catch (e) {
-      _log.error('Error starting data stream${deviceId != null ? ' for device $deviceId' : ''}: ${e.message}');
+      _log.error(
+        'Error starting data stream${deviceId != null ? ' for device $deviceId' : ''}: ${e.message}',
+      );
       return false;
     }
   }
 
   Future<bool> stopDataStream([String? deviceId]) async {
     try {
-      final Map<String, dynamic> arguments = deviceId != null 
-          ? {'deviceId': deviceId} 
+      final Map<String, dynamic> arguments = deviceId != null
+          ? {'deviceId': deviceId}
           : <String, dynamic>{};
-      
-      final bool result = await _methodChannel.invokeMethod('stopDataStream', arguments);
+
+      final bool result = await _methodChannel.invokeMethod(
+        'stopDataStream',
+        arguments,
+      );
       return result;
     } on PlatformException catch (e) {
-      _log.error('Error stopping data stream${deviceId != null ? ' for device $deviceId' : ''}: ${e.message}');
+      _log.error(
+        'Error stopping data stream${deviceId != null ? ' for device $deviceId' : ''}: ${e.message}',
+      );
       return false;
     }
   }
@@ -274,184 +279,221 @@ class MusePlatformChannel {
   }
 
   // --- Per-signal controls (EEG / PPG / FNIR) ---
-  Future<bool> startEeg([String? deviceId]) => _invokeSignalControl('startEeg', deviceId);
-  Future<bool> stopEeg([String? deviceId]) => _invokeSignalControl('stopEeg', deviceId);
-  Future<bool> startPpg([String? deviceId]) => _invokeSignalControl('startPpg', deviceId);
-  Future<bool> stopPpg([String? deviceId]) => _invokeSignalControl('stopPpg', deviceId);
-  Future<bool> startFnir([String? deviceId]) => _invokeSignalControl('startFnir', deviceId);
-  Future<bool> stopFnir([String? deviceId]) => _invokeSignalControl('stopFnir', deviceId);
+  Future<bool> startEeg([String? deviceId]) =>
+      _invokeSignalControl('startEeg', deviceId);
+  Future<bool> stopEeg([String? deviceId]) =>
+      _invokeSignalControl('stopEeg', deviceId);
+  Future<bool> startPpg([String? deviceId]) =>
+      _invokeSignalControl('startPpg', deviceId);
+  Future<bool> stopPpg([String? deviceId]) =>
+      _invokeSignalControl('stopPpg', deviceId);
+  Future<bool> startFnir([String? deviceId]) =>
+      _invokeSignalControl('startFnir', deviceId);
+  Future<bool> stopFnir([String? deviceId]) =>
+      _invokeSignalControl('stopFnir', deviceId);
 
   // --- QUANTIZATION controls ---
   /// Start QUANTIZATION data streaming for specified device.
-  /// 
+  ///
   /// Returns true if successful, false otherwise.
-  /// 
+  ///
   /// The [deviceId] parameter is optional. If null, applies to all connected devices.
-  Future<bool> startQuantization([String? deviceId]) => _invokeSignalControl('startQuantization', deviceId);
-  
+  Future<bool> startQuantization([String? deviceId]) =>
+      _invokeSignalControl('startQuantization', deviceId);
+
   /// Stop QUANTIZATION data streaming for specified device.
-  /// 
+  ///
   /// Returns true if successful, false otherwise.
-  /// 
+  ///
   /// The [deviceId] parameter is optional. If null, applies to all connected devices.
-  Future<bool> stopQuantization([String? deviceId]) => _invokeSignalControl('stopQuantization', deviceId);
+  Future<bool> stopQuantization([String? deviceId]) =>
+      _invokeSignalControl('stopQuantization', deviceId);
 
   // --- Quality measurement controls ---
   /// Start EEG quality measurement for specified device.
-  /// 
+  ///
   /// Returns true if successful, false otherwise.
-  /// 
+  ///
   /// The [deviceId] parameter is optional. If null, applies to all connected devices.
-  Future<bool> startEegQuality([String? deviceId]) => _invokeSignalControl('startEegQuality', deviceId);
-  
+  Future<bool> startEegQuality([String? deviceId]) =>
+      _invokeSignalControl('startEegQuality', deviceId);
+
   /// Stop EEG quality measurement for specified device.
-  /// 
+  ///
   /// Returns true if successful, false otherwise.
-  /// 
+  ///
   /// The [deviceId] parameter is optional. If null, applies to all connected devices.
-  Future<bool> stopEegQuality([String? deviceId]) => _invokeSignalControl('stopEegQuality', deviceId);
-  
+  Future<bool> stopEegQuality([String? deviceId]) =>
+      _invokeSignalControl('stopEegQuality', deviceId);
+
   /// Start PPG quality measurement for specified device.
-  /// 
+  ///
   /// Returns true if successful, false otherwise.
-  /// 
+  ///
   /// The [deviceId] parameter is optional. If null, applies to all connected devices.
-  Future<bool> startPpgQuality([String? deviceId]) => _invokeSignalControl('startPpgQuality', deviceId);
-  
+  Future<bool> startPpgQuality([String? deviceId]) =>
+      _invokeSignalControl('startPpgQuality', deviceId);
+
   /// Stop PPG quality measurement for specified device.
-  /// 
+  ///
   /// Returns true if successful, false otherwise.
-  /// 
+  ///
   /// The [deviceId] parameter is optional. If null, applies to all connected devices.
-  Future<bool> stopPpgQuality([String? deviceId]) => _invokeSignalControl('stopPpgQuality', deviceId);
-  
+  Future<bool> stopPpgQuality([String? deviceId]) =>
+      _invokeSignalControl('stopPpgQuality', deviceId);
+
   /// Start fNIRS quality measurement for specified device.
-  /// 
+  ///
   /// Note: Currently backed by artifacts detection (headband fit, blink, jaw clench).
-  /// 
+  ///
   /// Returns true if successful, false otherwise.
-  /// 
+  ///
   /// The [deviceId] parameter is optional. If null, applies to all connected devices.
-  Future<bool> startFnirQuality([String? deviceId]) => _invokeSignalControl('startFnirQuality', deviceId);
-  
+  Future<bool> startFnirQuality([String? deviceId]) =>
+      _invokeSignalControl('startFnirQuality', deviceId);
+
   /// Stop fNIRS quality measurement for specified device.
-  /// 
+  ///
   /// Returns true if successful, false otherwise.
-  /// 
+  ///
   /// The [deviceId] parameter is optional. If null, applies to all connected devices.
-  Future<bool> stopFnirQuality([String? deviceId]) => _invokeSignalControl('stopFnirQuality', deviceId);
-  
+  Future<bool> stopFnirQuality([String? deviceId]) =>
+      _invokeSignalControl('stopFnirQuality', deviceId);
+
   /// Start artifacts detection for specified device.
-  /// 
+  ///
   /// Returns true if successful, false otherwise.
-  /// 
+  ///
   /// The [deviceId] parameter is optional. If null, applies to all connected devices.
-  Future<bool> startArtifacts([String? deviceId]) => _invokeSignalControl('startArtifacts', deviceId);
-  
+  Future<bool> startArtifacts([String? deviceId]) =>
+      _invokeSignalControl('startArtifacts', deviceId);
+
   /// Stop artifacts detection for specified device.
-  /// 
+  ///
   /// Returns true if successful, false otherwise.
-  /// 
+  ///
   /// The [deviceId] parameter is optional. If null, applies to all connected devices.
-  Future<bool> stopArtifacts([String? deviceId]) => _invokeSignalControl('stopArtifacts', deviceId);
+  Future<bool> stopArtifacts([String? deviceId]) =>
+      _invokeSignalControl('stopArtifacts', deviceId);
 
   // --- New EEG-Derived Data Controls ---
   /// Start HSI precision measurement for specified device.
-  /// 
+  ///
   /// Returns true if successful, false otherwise.
-  /// 
+  ///
   /// The [deviceId] parameter is optional. If null, applies to all connected devices.
-  Future<bool> startHsiPrecision([String? deviceId]) => _invokeSignalControl('startHsiPrecision', deviceId);
-  
+  Future<bool> startHsiPrecision([String? deviceId]) =>
+      _invokeSignalControl('startHsiPrecision', deviceId);
+
   /// Stop HSI precision measurement for specified device.
-  /// 
+  ///
   /// Returns true if successful, false otherwise.
-  /// 
+  ///
   /// The [deviceId] parameter is optional. If null, applies to all connected devices.
-  Future<bool> stopHsiPrecision([String? deviceId]) => _invokeSignalControl('stopHsiPrecision', deviceId);
-  
+  Future<bool> stopHsiPrecision([String? deviceId]) =>
+      _invokeSignalControl('stopHsiPrecision', deviceId);
+
   /// Start band powers measurement for specified device.
-  /// 
+  ///
   /// Returns true if successful, false otherwise.
-  /// 
+  ///
   /// The [deviceId] parameter is optional. If null, applies to all connected devices.
-  Future<bool> startBandPowers([String? deviceId]) => _invokeSignalControl('startBandPowers', deviceId);
-  
+  Future<bool> startBandPowers([String? deviceId]) =>
+      _invokeSignalControl('startBandPowers', deviceId);
+
   /// Stop band powers measurement for specified device.
-  /// 
+  ///
   /// Returns true if successful, false otherwise.
-  /// 
+  ///
   /// The [deviceId] parameter is optional. If null, applies to all connected devices.
-  Future<bool> stopBandPowers([String? deviceId]) => _invokeSignalControl('stopBandPowers', deviceId);
-  
+  Future<bool> stopBandPowers([String? deviceId]) =>
+      _invokeSignalControl('stopBandPowers', deviceId);
+
   /// Start other EEG-derived measurements for specified device.
-  /// 
+  ///
   /// Returns true if successful, false otherwise.
-  /// 
+  ///
   /// The [deviceId] parameter is optional. If null, applies to all connected devices.
-  Future<bool> startEegDerived([String? deviceId]) => _invokeSignalControl('startEegDerived', deviceId);
-  
+  Future<bool> startEegDerived([String? deviceId]) =>
+      _invokeSignalControl('startEegDerived', deviceId);
+
   /// Stop other EEG-derived measurements for specified device.
-  /// 
+  ///
   /// Returns true if successful, false otherwise.
-  /// 
+  ///
   /// The [deviceId] parameter is optional. If null, applies to all connected devices.
-  Future<bool> stopEegDerived([String? deviceId]) => _invokeSignalControl('stopEegDerived', deviceId);
-
-
+  Future<bool> stopEegDerived([String? deviceId]) =>
+      _invokeSignalControl('stopEegDerived', deviceId);
 
   // --- Preset management ---
   /// Get supported presets for a device based on its model.
-  /// 
+  ///
   /// Returns a list of PresetOption objects or empty list if error occurred.
-  /// 
+  ///
   /// The [deviceId] parameter specifies the device ID to get presets for.
   Future<List<PresetOption>> getSupportedPresets(String deviceId) async {
     try {
-      final List<dynamic> result = await _methodChannel.invokeMethod('getSupportedPresets', {'deviceId': deviceId});
-      
+      final List<dynamic> result = await _methodChannel.invokeMethod(
+        'getSupportedPresets',
+        {'deviceId': deviceId},
+      );
+
       if (result is List) {
-        return result.map((item) {
-          if (item is Map) {
-            return PresetOption.fromMap(Map<String, dynamic>.from(item));
-          }
-          return null;
-        }).whereType<PresetOption>().toList();
+        return result
+            .map((item) {
+              if (item is Map) {
+                return PresetOption.fromMap(Map<String, dynamic>.from(item));
+              }
+              return null;
+            })
+            .whereType<PresetOption>()
+            .toList();
       }
-      
-      _log.error('getSupportedPresets returned unexpected type: ${result.runtimeType}');
+
+      _log.error(
+        'getSupportedPresets returned unexpected type: ${result.runtimeType}',
+      );
       return [];
     } on PlatformException catch (e) {
-      _log.error('Error getting supported presets for device $deviceId: ${e.message}');
+      _log.error(
+        'Error getting supported presets for device $deviceId: ${e.message}',
+      );
       return [];
     }
   }
 
   /// Get current preset for a device.
-  /// 
+  ///
   /// Returns the current preset name or null if error occurred.
-  /// 
+  ///
   /// The [deviceId] parameter specifies the device ID to get current preset for.
   Future<String?> getCurrentPreset(String deviceId) async {
     try {
-      final dynamic result = await _methodChannel.invokeMethod('getCurrentPreset', {'deviceId': deviceId});
-      
+      final dynamic result = await _methodChannel.invokeMethod(
+        'getCurrentPreset',
+        {'deviceId': deviceId},
+      );
+
       if (result is String) {
         return result;
       }
-      
-      _log.error('getCurrentPreset returned unexpected type: ${result.runtimeType}');
+
+      _log.error(
+        'getCurrentPreset returned unexpected type: ${result.runtimeType}',
+      );
       return null;
     } on PlatformException catch (e) {
-      _log.error('Error getting current preset for device $deviceId: ${e.message}');
+      _log.error(
+        'Error getting current preset for device $deviceId: ${e.message}',
+      );
       return null;
     }
   }
 
   /// Set preset for a device.
-  /// 
+  ///
   /// Returns true if successful, false otherwise.
-  /// 
+  ///
   /// The [deviceId] parameter specifies the device ID to set preset for.
   /// The [presetName] parameter specifies the name of the preset to set.
   Future<bool> setPreset(String deviceId, String presetName) async {
@@ -462,38 +504,51 @@ class MusePlatformChannel {
       });
       return result;
     } on PlatformException catch (e) {
-      _log.error('Error setting preset $presetName for device $deviceId: ${e.message}');
+      _log.error(
+        'Error setting preset $presetName for device $deviceId: ${e.message}',
+      );
       return false;
     }
   }
 
   Future<bool> _invokeSignalControl(String method, [String? deviceId]) async {
     try {
-      final Map<String, dynamic>? arguments = deviceId != null ? {'deviceId': deviceId} : null;
+      final Map<String, dynamic>? arguments = deviceId != null
+          ? {'deviceId': deviceId}
+          : null;
       final bool result = await _methodChannel.invokeMethod(method, arguments);
       return result;
     } on PlatformException catch (e) {
-      _log.error('Error invoking $method${deviceId != null ? ' for device $deviceId' : ''}: ${e.message}');
+      _log.error(
+        'Error invoking $method${deviceId != null ? ' for device $deviceId' : ''}: ${e.message}',
+      );
       return false;
     }
   }
 
   /// Validates device ID format and returns appropriate error message.
-  /// 
+  ///
   /// Returns null if valid, error message if invalid.
-  /// 
+  ///
   /// The [deviceId] parameter specifies the device ID to validate.
   String? validateDeviceId(String? deviceId) {
     if (deviceId == null || deviceId.isEmpty) {
       return 'Device ID cannot be null or empty';
     }
-    
-    // Basic MAC address format validation (XX:XX:XX:XX:XX:XX)
-    final macAddressRegex = RegExp(r'^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$');
-    if (!macAddressRegex.hasMatch(deviceId)) {
-      return 'Device ID must be a valid MAC address format (XX:XX:XX:XX:XX:XX)';
+
+    // MAC address format validation (XX:XX:XX:XX:XX:XX)
+    final macAddressRegex = RegExp(
+      r'^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$',
+    );
+    // UUID format validation (XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX)
+    final uuidRegex = RegExp(
+      r'^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$',
+    );
+
+    if (!macAddressRegex.hasMatch(deviceId) && !uuidRegex.hasMatch(deviceId)) {
+      return 'Device ID must be a valid MAC address format (XX:XX:XX:XX:XX:XX) or UUID format (XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX)';
     }
-    
+
     return null;
   }
 
@@ -505,9 +560,11 @@ class MusePlatformChannel {
       _log.error('Device ID validation failed: $validationError');
       return false;
     }
-    
+
     try {
-      final bool result = await _methodChannel.invokeMethod('connectDevice', {'deviceId': deviceId});
+      final bool result = await _methodChannel.invokeMethod('connectDevice', {
+        'deviceId': deviceId,
+      });
       return result;
     } on PlatformException catch (e) {
       _log.error('Error connecting to device $deviceId: ${e.message}');
@@ -525,65 +582,86 @@ class MusePlatformChannel {
         return false;
       }
     }
-    
+
     try {
-      final bool result = await _methodChannel.invokeMethod('disconnectDevice', 
-        deviceId != null ? {'deviceId': deviceId} : null);
+      final bool result = await _methodChannel.invokeMethod(
+        'disconnectDevice',
+        deviceId != null ? {'deviceId': deviceId} : null,
+      );
       return result;
     } on PlatformException catch (e) {
-      _log.error('Error disconnecting device${deviceId != null ? ' $deviceId' : ''}: ${e.message}');
+      _log.error(
+        'Error disconnecting device${deviceId != null ? ' $deviceId' : ''}: ${e.message}',
+      );
       return false;
     }
   }
 
   /// Retrieves comprehensive information about a specific device.
-  /// 
+  ///
   /// Returns a DeviceInfo instance or null if device not found or error occurred.
-  /// 
+  ///
   /// The [deviceId] parameter is optional. If null, returns info for the first connected device.
   Future<DeviceInfo?> getDeviceInfo([String? deviceId]) async {
     try {
-      final Map<String, dynamic>? arguments = deviceId != null ? {'deviceId': deviceId} : null;
-      final dynamic result = await _methodChannel.invokeMethod('getDeviceInfo', arguments);
-      
+      final Map<String, dynamic>? arguments = deviceId != null
+          ? {'deviceId': deviceId}
+          : null;
+      final dynamic result = await _methodChannel.invokeMethod(
+        'getDeviceInfo',
+        arguments,
+      );
+
       if (result == null) return null;
-      
+
       if (result is Map) {
         // Convert Map<Object?, Object?> to Map<String, dynamic>
-        final Map<String, dynamic> deviceMap = Map<String, dynamic>.from(result);
+        final Map<String, dynamic> deviceMap = Map<String, dynamic>.from(
+          result,
+        );
         return DeviceInfo.fromMap(deviceMap);
       }
-      
-      _log.error('getDeviceInfo returned unexpected type: ${result.runtimeType}');
+
+      _log.error(
+        'getDeviceInfo returned unexpected type: ${result.runtimeType}',
+      );
       return null;
     } on PlatformException catch (e) {
-      _log.error('Error getting device info${deviceId != null ? ' for device $deviceId' : ''}: ${e.message}');
+      _log.error(
+        'Error getting device info${deviceId != null ? ' for device $deviceId' : ''}: ${e.message}',
+      );
       return null;
     }
   }
 
   /// Retrieves comprehensive information about all known devices.
-  /// 
+  ///
   /// Returns a list of DeviceInfo instances for all devices.
   Future<List<DeviceInfo>> getAllDeviceInfo() async {
     try {
-      final dynamic result = await _methodChannel.invokeMethod('getAllDeviceInfo');
-      
+      final dynamic result = await _methodChannel.invokeMethod(
+        'getAllDeviceInfo',
+      );
+
       if (result == null) return [];
-      
+
       if (result is List) {
         return result
             .whereType<Map>()
             .map((map) {
               // Convert Map<Object?, Object?> to Map<String, dynamic>
-              final Map<String, dynamic> deviceMap = Map<String, dynamic>.from(map);
+              final Map<String, dynamic> deviceMap = Map<String, dynamic>.from(
+                map,
+              );
               return DeviceInfo.fromMap(deviceMap);
             })
             .whereType<DeviceInfo>()
             .toList();
       }
-      
-      _log.error('getAllDeviceInfo returned unexpected type: ${result.runtimeType}');
+
+      _log.error(
+        'getAllDeviceInfo returned unexpected type: ${result.runtimeType}',
+      );
       return [];
     } on PlatformException catch (e) {
       _log.error('Error getting all device info: ${e.message}');
@@ -621,12 +699,13 @@ class MusePlatformChannel {
           final safeData = data is Map<String, dynamic>
               ? data
               : Map<String, dynamic>.fromEntries(
-                  (data as Map).entries.map((e) => MapEntry(
-                        e.key.toString(),
-                        e.value,
-                      )),
+                  (data as Map).entries.map(
+                    (e) => MapEntry(e.key.toString(), e.value),
+                  ),
                 );
-          return (safeData['message'] as String?) ?? (safeData['error'] as String?) ?? 'Error occurred while connecting to the device';
+          return (safeData['message'] as String?) ??
+              (safeData['error'] as String?) ??
+              'Error occurred while connecting to the device';
         });
   }
 
@@ -640,10 +719,9 @@ class MusePlatformChannel {
           final safeData = data is Map<String, dynamic>
               ? data
               : Map<String, dynamic>.fromEntries(
-                  (data as Map).entries.map((e) => MapEntry(
-                        e.key.toString(),
-                        e.value,
-                      )),
+                  (data as Map).entries.map(
+                    (e) => MapEntry(e.key.toString(), e.value),
+                  ),
                 );
           return MuseErrorEvent.fromMap(safeData);
         })
@@ -653,14 +731,14 @@ class MusePlatformChannel {
 
   // --- DataPacket-based streams (EEG / PPG / FNIR) ---
   Stream<Map<String, dynamic>> get _dataPacketEvents {
-    return eventsStream
-        .where((event) => event['type'] == 'dataPacket')
-        .map((event) {
-          final data = event['data'];
-          return data is Map<String, dynamic>
-              ? data
-              : Map<String, dynamic>.from(data as Map);
-        });
+    return eventsStream.where((event) => event['type'] == 'dataPacket').map((
+      event,
+    ) {
+      final data = event['data'];
+      return data is Map<String, dynamic>
+          ? data
+          : Map<String, dynamic>.from(data as Map);
+    });
   }
 
   Stream<Map<String, dynamic>> _signalEventsOf(String packetType) {
@@ -682,32 +760,37 @@ class MusePlatformChannel {
   /// Emits raw data packet maps for QUANTIZATION packets. Shape:
   /// { deviceId, type: 'QUANTIZATION', payload: { timestamp, channels: { EEG1: number, EEG2: number, EEG3: number, EEG4: number } }, app_timestamp }
   /// Values range 1-16 (higher indicates worse quantization)
-  Stream<Map<String, dynamic>> get quantizationStream => _signalEventsOf('QUANTIZATION');
+  Stream<Map<String, dynamic>> get quantizationStream =>
+      _signalEventsOf('QUANTIZATION');
 
   // --- Quality measurement streams ---
   /// Emits EEG quality data packets. Shape:
   /// { deviceId, type: 'IS_GOOD', payload: { timestamp, channels: { EEG1: bool, EEG2: bool, EEG3: bool, EEG4: bool } }, app_timestamp }
   /// Boolean values indicate good electrode contact (>0.5 threshold)
-  Stream<Map<String, dynamic>> get eegQualityStream => _signalEventsOf('IS_GOOD');
-  
+  Stream<Map<String, dynamic>> get eegQualityStream =>
+      _signalEventsOf('IS_GOOD');
+
   /// Emits PPG quality data packets (boolean flags from IS_PPG_GOOD). Shape:
   /// { deviceId, type: 'IS_PPG_GOOD', payload: { timestamp, channels: { AMBIENT: bool, IR: bool, RED: bool } }, app_timestamp }
-  Stream<Map<String, dynamic>> get ppgQualityStream => _signalEventsOf('IS_PPG_GOOD');
-  
+  Stream<Map<String, dynamic>> get ppgQualityStream =>
+      _signalEventsOf('IS_PPG_GOOD');
+
   /// Emits heart rate quality data packets (boolean flag from IS_HEART_GOOD). Shape:
   /// { deviceId, type: 'IS_HEART_GOOD', payload: { timestamp, channels: { HEART: bool } }, app_timestamp }
-  Stream<Map<String, dynamic>> get heartQualityStream => _signalEventsOf('IS_HEART_GOOD');
-  
+  Stream<Map<String, dynamic>> get heartQualityStream =>
+      _signalEventsOf('IS_HEART_GOOD');
+
   /// Emits artifacts detection data packets. Shape:
   /// { deviceId, type: 'ARTIFACTS', payload: { timestamp, headbandOn: bool, blink: bool, jawClench: bool }, app_timestamp }
   /// Boolean values indicate detection of various artifacts
-  Stream<Map<String, dynamic>> get artifactsStream => _signalEventsOf('ARTIFACTS');
-  
+  Stream<Map<String, dynamic>> get artifactsStream =>
+      _signalEventsOf('ARTIFACTS');
+
   /// Emits battery data packets. Shape:
   /// { deviceId, type: 'BATTERY', payload: { timestamp, battery_level: double }, app_timestamp }
   /// Battery level represents charge percentage remaining (0-100)
   Stream<Map<String, dynamic>> get batteryStream => _signalEventsOf('BATTERY');
-  
+
   /// Emits fNIRS quality data packets. Currently aliased to artifacts stream.
   /// Shape: Same as artifactsStream
   /// Note: This is NOT optics signal quality - it's headband fit/blink/jaw clench detection.
@@ -716,77 +799,88 @@ class MusePlatformChannel {
 
   // Per-device filtered streams
   Stream<Map<String, dynamic>> eegStreamFor(String deviceId) {
-    return _dataPacketEvents.where((data) =>
-      data['deviceId'] == deviceId && data['type'] == 'EEG');
+    return _dataPacketEvents.where(
+      (data) => data['deviceId'] == deviceId && data['type'] == 'EEG',
+    );
   }
 
   Stream<Map<String, dynamic>> ppgStreamFor(String deviceId) {
-    return _dataPacketEvents.where((data) =>
-      data['deviceId'] == deviceId && data['type'] == 'PPG');
+    return _dataPacketEvents.where(
+      (data) => data['deviceId'] == deviceId && data['type'] == 'PPG',
+    );
   }
 
   Stream<Map<String, dynamic>> fnirStreamFor(String deviceId) {
-    return _dataPacketEvents.where((data) =>
-      data['deviceId'] == deviceId && data['type'] == 'OPTICS');
+    return _dataPacketEvents.where(
+      (data) => data['deviceId'] == deviceId && data['type'] == 'OPTICS',
+    );
   }
 
   /// Emits QUANTIZATION data packets for a specific device. Shape:
   /// { deviceId, type: 'QUANTIZATION', payload: { timestamp, channels: { EEG1: number, EEG2: number, EEG3: number, EEG4: number } }, app_timestamp }
   /// Values range 1-16 (higher indicates worse quantization)
   Stream<Map<String, dynamic>> quantizationStreamFor(String deviceId) {
-    return _dataPacketEvents.where((data) =>
-      data['deviceId'] == deviceId && data['type'] == 'QUANTIZATION');
+    return _dataPacketEvents.where(
+      (data) => data['deviceId'] == deviceId && data['type'] == 'QUANTIZATION',
+    );
   }
 
   // Per-device filtered quality streams
   /// Emits EEG quality data packets for a specific device. Shape:
   /// { deviceId, type: 'IS_GOOD', payload: { timestamp, channels: { EEG1: bool, EEG2: bool, EEG3: bool, EEG4: bool } }, app_timestamp }
   Stream<Map<String, dynamic>> eegQualityStreamFor(String deviceId) {
-    return _dataPacketEvents.where((data) =>
-      data['deviceId'] == deviceId && data['type'] == 'IS_GOOD');
+    return _dataPacketEvents.where(
+      (data) => data['deviceId'] == deviceId && data['type'] == 'IS_GOOD',
+    );
   }
 
   /// Emits PPG quality data packets for a specific device. Shape:
   /// { deviceId, type: 'IS_PPG_GOOD', payload: { timestamp, channels: { AMBIENT: bool, IR: bool, RED: bool } }, app_timestamp }
   Stream<Map<String, dynamic>> ppgQualityStreamFor(String deviceId) {
-    return _dataPacketEvents.where((data) =>
-      data['deviceId'] == deviceId && data['type'] == 'IS_PPG_GOOD');
+    return _dataPacketEvents.where(
+      (data) => data['deviceId'] == deviceId && data['type'] == 'IS_PPG_GOOD',
+    );
   }
 
   /// Emits heart rate quality data packets for a specific device. Shape:
   /// { deviceId, type: 'IS_HEART_GOOD', payload: { timestamp, channels: { HEART: bool } }, app_timestamp }
   Stream<Map<String, dynamic>> heartQualityStreamFor(String deviceId) {
-    return _dataPacketEvents.where((data) =>
-      data['deviceId'] == deviceId && data['type'] == 'IS_HEART_GOOD');
+    return _dataPacketEvents.where(
+      (data) => data['deviceId'] == deviceId && data['type'] == 'IS_HEART_GOOD',
+    );
   }
 
   /// Emits artifacts detection data packets for a specific device. Shape:
   /// { deviceId, type: 'ARTIFACTS', payload: { timestamp, headbandOn: bool, blink: bool, jawClench: bool }, app_timestamp }
   Stream<Map<String, dynamic>> artifactsStreamFor(String deviceId) {
-    return _dataPacketEvents.where((data) =>
-      data['deviceId'] == deviceId && data['type'] == 'ARTIFACTS');
+    return _dataPacketEvents.where(
+      (data) => data['deviceId'] == deviceId && data['type'] == 'ARTIFACTS',
+    );
   }
 
   /// Emits battery data packets for a specific device. Shape:
   /// { deviceId, type: 'BATTERY', payload: { timestamp, battery_level: double }, app_timestamp }
   /// Battery level represents charge percentage remaining (0-100)
   Stream<Map<String, dynamic>> batteryStreamFor(String deviceId) {
-    return _dataPacketEvents.where((data) =>
-      data['deviceId'] == deviceId && data['type'] == 'BATTERY');
+    return _dataPacketEvents.where(
+      (data) => data['deviceId'] == deviceId && data['type'] == 'BATTERY',
+    );
   }
 
   /// Emits fNIRS quality data packets for a specific device. Currently aliased to artifacts stream.
   /// Shape: Same as artifactsStreamFor
   /// Note: This is NOT optics signal quality - it's headband fit/blink/jaw clench detection.
 
-  Stream<Map<String, dynamic>> fnirQualityStreamFor(String deviceId) => artifactsStreamFor(deviceId);
+  Stream<Map<String, dynamic>> fnirQualityStreamFor(String deviceId) =>
+      artifactsStreamFor(deviceId);
 
   // --- New EEG-Derived Data Streams ---
   /// Emits HSI precision data packets for a specific device. Shape:
   /// { deviceId, type: 'HSI_PRECISION', payload: { timestamp, channels: { EEG1: 'good'|'mediocre'|'poor'|'unknown', ... } }, app_timestamp }
   Stream<Map<String, dynamic>> hsiPrecisionStreamFor(String deviceId) {
-    return _dataPacketEvents.where((data) =>
-      data['deviceId'] == deviceId && data['type'] == 'HSI_PRECISION');
+    return _dataPacketEvents.where(
+      (data) => data['deviceId'] == deviceId && data['type'] == 'HSI_PRECISION',
+    );
   }
 
   /// Emits band powers data packets for a specific device. Shape:
@@ -794,10 +888,13 @@ class MusePlatformChannel {
   Stream<Map<String, dynamic>> bandPowersStreamFor(String deviceId) {
     return _dataPacketEvents.where((data) {
       final type = data['type'] as String?;
-      return data['deviceId'] == deviceId && 
-             type != null && 
-             (type.startsWith('ALPHA_') || type.startsWith('BETA_') || type.startsWith('DELTA_') || 
-              type.startsWith('GAMMA_') || type.startsWith('THETA_'));
+      return data['deviceId'] == deviceId &&
+          type != null &&
+          (type.startsWith('ALPHA_') ||
+              type.startsWith('BETA_') ||
+              type.startsWith('DELTA_') ||
+              type.startsWith('GAMMA_') ||
+              type.startsWith('THETA_'));
     });
   }
 
@@ -806,9 +903,9 @@ class MusePlatformChannel {
   Stream<Map<String, dynamic>> eegDerivedStreamFor(String deviceId) {
     return _dataPacketEvents.where((data) {
       final type = data['type'] as String?;
-      return data['deviceId'] == deviceId && 
-             type != null && 
-             (type == 'NOTCH_FILTERED_EEG' || type.startsWith('VARIANCE_'));
+      return data['deviceId'] == deviceId &&
+          type != null &&
+          (type == 'NOTCH_FILTERED_EEG' || type.startsWith('VARIANCE_'));
     });
   }
 

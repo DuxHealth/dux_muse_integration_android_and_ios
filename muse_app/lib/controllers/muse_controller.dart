@@ -1112,6 +1112,7 @@ class MuseController {
 
   void _handleDeviceDiscovery(Map<String, dynamic> event) {
     try {
+      _log.debug('_handleDeviceDiscovery called with event: $event');
       final data = event['data'];
       if (data is! Map) {
         _log.warn('Device discovery data is not a Map: $data');
@@ -1130,18 +1131,30 @@ class MuseController {
       final devices = safeData['devices'] as List<dynamic>? ?? [];
       final scanActive = safeData['scanActive'] as bool? ?? false;
 
+      _log.debug(
+        'Raw device discovery data - devices count: ${devices.length}, scanActive: $scanActive',
+      );
+      _log.debug('Raw devices list: $devices');
+
       _devices = devices
           .map((device) {
+            _log.debug('Processing device: $device');
             // Convert each device to Map<String, dynamic> before passing to MuseDevice.fromMap
             if (device is Map<String, dynamic>) {
-              return MuseDevice.fromMap(device);
+              final museDevice = MuseDevice.fromMap(device);
+              _log.debug(
+                'Created MuseDevice from Map<String, dynamic>: ${museDevice.id}',
+              );
+              return museDevice;
             } else if (device is Map) {
               final safeDevice = Map<String, dynamic>.fromEntries(
                 device.entries.map(
                   (entry) => MapEntry(entry.key.toString(), entry.value),
                 ),
               );
-              return MuseDevice.fromMap(safeDevice);
+              final museDevice = MuseDevice.fromMap(safeDevice);
+              _log.debug('Created MuseDevice from Map: ${museDevice.id}');
+              return museDevice;
             } else {
               _log.warn('Device is not a Map: $device');
               return null;
@@ -1151,22 +1164,28 @@ class MuseController {
           .cast<MuseDevice>()
           .toList();
 
+      _log.debug('Processed devices count: ${_devices.length}');
+      _log.debug('Device IDs: ${_devices.map((d) => d.id).toList()}');
+
       _isScanning = scanActive;
       _retryManager
           .resetScanRetryCount(); // Reset retry count on successful discovery
 
       // Emit updated devices
+      _log.debug('Emitting devices to stream...');
       _devicesController.add(_devices);
       _log.info(
         'Device discovery: Found ${_devices.length} devices, scan active: $scanActive',
       );
     } catch (e) {
+      _log.error('Device discovery processing error: $e');
       _handleError('Device discovery processing error: $e');
     }
   }
 
   void _handleScanStatus(Map<String, dynamic> event) {
     try {
+      _log.debug('_handleScanStatus called with event: $event');
       final data = event['data'];
       if (data is! Map) {
         _log.warn('Scan status data is not a Map: $data');
@@ -1184,26 +1203,36 @@ class MuseController {
 
       final status = safeData['status'] as String;
       final message = safeData['message'] as String;
+      final timestamp = safeData['timestamp'] as int?;
+
+      _log.debug(
+        'Scan status data - status: $status, message: $message, timestamp: $timestamp',
+      );
 
       _isScanning = status == 'started';
+      _log.debug('Updated _isScanning to: $_isScanning');
       _updateStatus(message);
 
       if (status == 'started') {
         _retryManager
             .resetScanRetryCount(); // Reset retry count when scan starts
         _updateScanStatus('Ready to scan');
+        _log.debug('Scan started - reset retry count and updated scan status');
       } else if (status == 'stopped') {
         _updateScanStatus('Ready to scan');
+        _log.debug('Scan stopped - updated scan status');
       }
 
       _log.info('Scan status: $status - $message');
     } catch (e) {
+      _log.error('Scan status processing error: $e');
       _handleError('Scan status processing error: $e');
     }
   }
 
   void _handleConnectionStatus(Map<String, dynamic> event) {
     try {
+      _log.debug('_handleConnectionStatus called with event: $event');
       final Map<String, dynamic> safeEvent = event;
 
       final data = safeEvent['data'];
@@ -1223,11 +1252,18 @@ class MuseController {
 
       final deviceId = safeData['id'] as String;
       final connectionState = safeData['connectionState'] as String;
+      final message = safeData['message'] as String?;
+      final timestamp = safeData['timestamp'] as int?;
+
+      _log.debug(
+        'Connection status data - deviceId: $deviceId, state: $connectionState, message: $message, timestamp: $timestamp',
+      );
 
       _log.info(
         'Connection status received: $connectionState for device $deviceId',
       );
 
+      _log.debug('Updating device connection state...');
       _updateDeviceConnectionState(deviceId, connectionState);
 
       // Update connection state manager

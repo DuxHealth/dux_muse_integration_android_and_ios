@@ -43,6 +43,9 @@ public class MuseService: Callbacks {
     // Device discovery listener
     private var museListenerAdapter: MuseListenerAdapter?
     
+    // Periodic discovery check timer (iOS-specific fix)
+    private var discoveryTimer: Timer?
+    
     init(emitter: EventEmitter?) {
         self.emitter = emitter
         self.deviceRegistry = DeviceRegistry()
@@ -61,6 +64,7 @@ public class MuseService: Callbacks {
             if let listener = self.museListenerAdapter {
                 // iOS provides a readwrite property on IXNMuseManagerIos
                 museManager.museListener = listener
+                print("MuseService: MuseListener set on MuseManager at \(Date())")
                 MuseLogger.info("MuseListener set on MuseManager", tag: "MuseService")
             }
         }
@@ -376,6 +380,22 @@ public class MuseService: Callbacks {
             print("MuseService: Emitting current discovered devices...")
             emitCurrentDiscoveredDevices(scanActive: true)
             
+            // CRITICAL FIX: Periodically trigger museListChanged during scanning
+            // iOS Muse SDK may not automatically call the listener, so we force periodic checks
+            startPeriodicDiscoveryCheck()
+            
+            // Also do an immediate check after 1 second
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+                print("MuseService: Checking for devices after 1 second...")
+                if let self = self {
+                    let discoveredMuses = self.museManager.getMuses()
+                    print("MuseService: Found \(discoveredMuses.count) devices after 1 second")
+                    // Always trigger museListChanged, even if no devices found (to update UI state)
+                    print("MuseService: Triggering museListChanged...")
+                    self.museListenerAdapter?.museListChanged()
+                }
+            }
+            
             print("MuseService: Device scanning started successfully")
             MuseLogger.info("Started device scanning successfully", tag: "MuseService")
             return true
@@ -395,6 +415,9 @@ public class MuseService: Callbacks {
     public func stopScan() -> Bool {
         do {
             if !isScanning { return false }
+            
+            // Stop periodic discovery check timer
+            stopPeriodicDiscoveryCheck()
             
             // Stop listening for Muse devices
             museManager.stopListening()
@@ -433,16 +456,55 @@ public class MuseService: Callbacks {
     /// - Parameter deviceId: The unique identifier of the device to connect to
     /// - Returns: true if connection process started successfully, false otherwise
     public func connect(deviceId: String) -> Bool {
+        print("MuseService: connect() called with deviceId: \(deviceId)")
         do {
-            if !isInitialized { return false }
-            guard let muse = deviceRegistry.getOrCreate(deviceId) else { return false }
-            // If already connected, treat as success
-            // TODO: Check connection state properly
+            if !isInitialized { 
+                print("MuseService: Cannot connect - SDK not initialized")
+                return false 
+            }
+            
+            print("MuseService: Getting/creating device from registry...")
+            guard let muse = deviceRegistry.getOrCreate(deviceId) else { 
+                print("MuseService: Failed to get/create device from registry")
+                return false 
+            }
+            print("MuseService: Device obtained from registry successfully")
+            
+            // Check if already connected
+            print("MuseService: Checking if device is already connected...")
+            if muse.getConnectionState() == .connected {
+                print("MuseService: Device is already connected, returning success")
+                return true
+            }
+            print("MuseService: Device is not connected, proceeding with connection...")
+            
+            print("MuseService: Registering device listeners...")
             registerDeviceListeners(deviceId: deviceId, muse: muse)
-            // TODO: Start connection process
+            print("MuseService: Device listeners registered")
+            
+            // Start actual connection process
+            print("MuseService: Starting actual connection to device...")
+            print("MuseService: Device connection state before runAsynchronously: \(muse.getConnectionState().rawValue)")
+            
+            // Check if device is already connected
+            if muse.getConnectionState() == .connected {
+                print("MuseService: Device is already connected, emitting CONNECTED status")
+                emitConnectionStatus(deviceId: deviceId, muse: muse)
+                return true
+            }
+            
+            muse.runAsynchronously()
+            print("MuseService: Connection process started")
+            print("MuseService: Device connection state after runAsynchronously: \(muse.getConnectionState().rawValue)")
+            
+            print("MuseService: Starting connection timeout...")
             startConnectionTimeout(deviceId: deviceId)
+            print("MuseService: Connection timeout started")
+            
+            print("MuseService: Connection process initiated successfully")
             return true
         } catch {
+            print("MuseService: Failed to connect to device \(deviceId) with error: \(error.localizedDescription)")
             MuseLogger.error("Failed to connect to device \(deviceId): \(error.localizedDescription)", tag: "MuseService")
             unregisterDataListenerDeviceListeners(deviceId: deviceId)
             return false
@@ -455,16 +517,26 @@ public class MuseService: Callbacks {
     /// - Parameter deviceId: Specific device ID to disconnect, or nil to disconnect all devices
     /// - Returns: true if disconnection process started successfully, false otherwise
     public func disconnect(deviceId: String? = nil) -> Bool {
+        print("MuseService: disconnect() called with deviceId: \(deviceId ?? "nil")")
         do {
             let ids = deviceId == nil ? Array(deviceRegistry.keys()) : [deviceId!]
-            if ids.isEmpty { return false }
+            print("MuseService: Disconnecting from \(ids.count) device(s): \(ids)")
+            if ids.isEmpty { 
+                print("MuseService: No devices to disconnect")
+                return false 
+            }
             for id in ids {
+                print("MuseService: Processing disconnection for device: \(id)")
                 // Mark as app-initiated disconnection
                 appInitiatedDisconnections.insert(id)
+                print("MuseService: Marked device as app-initiated disconnection")
                 cleanupDevice(deviceId: id)
+                print("MuseService: Cleaned up device: \(id)")
             }
+            print("MuseService: Disconnection process completed successfully")
             return true
         } catch {
+            print("MuseService: Failed to disconnect device(s) with error: \(error.localizedDescription)")
             MuseLogger.error("Failed to disconnect device(s): \(error.localizedDescription)", tag: "MuseService")
             return false
         }
@@ -794,31 +866,48 @@ public class MuseService: Callbacks {
     
     /// Registers connection, error, and battery listeners for a specific device.
     private func registerDeviceListeners(deviceId: String, muse: IXNMuse) {
+        print("MuseService: registerDeviceListeners() called for deviceId: \(deviceId)")
         do {
+            print("MuseService: Creating connection listener...")
             let connectionListener = ConnectionListenerFactory.create(deviceId: deviceId) { [weak self] deviceId, muse in
-                // TODO: Handle connection status changes
+                print("MuseService: Connection listener callback triggered for deviceId: \(deviceId)")
+                
+                // CRITICAL FIX: Cancel connection timeout when device connects
+                if muse.getConnectionState() == .connected {
+                    print("MuseService: Device connected - cancelling timeout")
+                    self?.cancelConnectionTimeout(deviceId: deviceId)
+                }
+                
+                // Handle connection status changes
                 self?.emitConnectionStatus(deviceId: deviceId, muse: muse)
             }
             
+            print("MuseService: Creating error listener...")
             let errorListener = ErrorListenerFactory.create(deviceId: deviceId) { [weak self] deviceId, code, info in
+                print("MuseService: Error listener callback triggered for deviceId: \(deviceId), code: \(code)")
                 // TODO: Handle errors
                 self?.emitError(Constants.EventTypes.DEVICE_ERROR, error: code, details: info)
             }
             
+            print("MuseService: Storing listeners in maps...")
             connectionListeners[deviceId] = connectionListener
             errorListeners[deviceId] = errorListener
             
-            // TODO: Register listeners with Muse SDK
-            // muse.registerConnectionListener(connectionListener)
-            // muse.registerErrorListener(errorListener)
+            // Register listeners with Muse SDK
+            print("MuseService: Registering connection and error listeners with Muse SDK...")
+            muse.register(connectionListener)
+            muse.register(errorListener)
+            print("MuseService: Connection and error listeners registered with Muse SDK")
             
             // Register battery listener
+            print("MuseService: Creating and registering battery listener...")
             let batteryListener = DataListenerFactory.create(
                 deviceId: deviceId,
                 type: .battery,
                 onData: { [weak self] deviceId, _, payload in
                     if let batteryLevel = payload["battery_level"] as? Double {
                         self?.batterySnapshots[deviceId] = batteryLevel
+                        print("MuseService: Updated battery snapshot for \(deviceId): \(batteryLevel)%")
                         MuseLogger.debug("Updated battery snapshot for \(deviceId): \(batteryLevel)%", tag: "MuseService")
                     }
                 },
@@ -829,8 +918,11 @@ public class MuseService: Callbacks {
             )
             muse.register(batteryListener, type: .battery)
             dataListeners[deviceId] = (dataListeners[deviceId] ?? [:]).merging([.battery: batteryListener]) { _, new in new }
+            print("MuseService: Battery listener registered successfully")
             
+            print("MuseService: All device listeners registered successfully for deviceId: \(deviceId)")
         } catch {
+            print("MuseService: Error registering listeners for \(deviceId): \(error.localizedDescription)")
             MuseLogger.error("Error registering listeners for \(deviceId): \(error.localizedDescription)", tag: "MuseService")
             unregisterDataListenerDeviceListeners(deviceId: deviceId)
         }
@@ -868,17 +960,22 @@ public class MuseService: Callbacks {
     
     /// Performs complete cleanup for a specific device.
     private func cleanupDevice(deviceId: String) {
+        print("MuseService: cleanupDevice() called for deviceId: \(deviceId)")
         do {
             // Cancel any pending connection timeout
+            print("MuseService: Canceling connection timeout...")
             cancelConnectionTimeout(deviceId: deviceId)
             
             if let muse = deviceRegistry.get(deviceId) {
+                print("MuseService: Device found in registry, cleaning up...")
                 // Emit DISCONNECTED state
                 let info = DeviceInfoMapper.build(muse, includeExtendedInfo: true)
                 var updatedInfo = info
                 updatedInfo["connectionState"] = Constants.ConnectionStates.DISCONNECTED
+                print("MuseService: Emitting DISCONNECTED status...")
                 emit(type: Constants.EventTypes.CONNECTION_STATUS, data: updatedInfo)
                 
+                print("MuseService: Unregistering data listeners...")
                 unregisterDataListeners(deviceId: deviceId)
                 unregisterDataListenerDeviceListeners(deviceId: deviceId)
                 
@@ -886,10 +983,14 @@ public class MuseService: Callbacks {
                 // if muse.connectionState == .connected {
                 //     muse.disconnect()
                 // }
+                print("MuseService: SDK disconnection TODO")
                 
+                print("MuseService: Removing device from registry...")
                 deviceRegistry.remove(deviceId)
                 MuseLogger.debug("Cleaned up device \(deviceId)", tag: "MuseService")
+                print("MuseService: Device cleaned up successfully")
             } else {
+                print("MuseService: Device not found in registry, emitting unknown device disconnect...")
                 // Emit unknown device disconnect to unblock UI
                 emit(type: Constants.EventTypes.CONNECTION_STATUS, data: [
                     "id": deviceId,
@@ -899,18 +1000,27 @@ public class MuseService: Callbacks {
                     "model": Constants.Defaults.UNKNOWN,
                     "firmwareVersion": Constants.Defaults.UNKNOWN
                 ])
+                print("MuseService: Unknown device disconnect event emitted")
             }
             
             // Clean up tracking sets
+            print("MuseService: Cleaning up tracking sets...")
             appInitiatedDisconnections.remove(deviceId)
+            print("MuseService: Cleanup completed for deviceId: \(deviceId)")
         } catch {
+            print("MuseService: Error cleaning up device \(deviceId): \(error.localizedDescription)")
             MuseLogger.error("Error cleaning up device \(deviceId): \(error.localizedDescription)", tag: "MuseService")
         }
     }
     
     /// Starts a connection timeout watchdog for a specific device.
     private func startConnectionTimeout(deviceId: String) {
-        let timer = Timer.scheduledTimer(withTimeInterval: TimeInterval(Constants.Connection.TIMEOUT_MS) / 1000.0, repeats: false) { [weak self] _ in
+        print("MuseService: startConnectionTimeout() called for deviceId: \(deviceId)")
+        let timeoutInterval = TimeInterval(Constants.Connection.TIMEOUT_MS) / 1000.0
+        print("MuseService: Setting timeout interval to \(timeoutInterval) seconds")
+        
+        let timer = Timer.scheduledTimer(withTimeInterval: timeoutInterval, repeats: false) { [weak self] _ in
+            print("MuseService: Connection timeout triggered for deviceId: \(deviceId)")
             MuseLogger.warn("Connection timeout for device \(deviceId)", tag: "MuseService")
             self?.unregisterDataListenerDeviceListeners(deviceId: deviceId)
             self?.cleanupDevice(deviceId: deviceId)
@@ -923,14 +1033,23 @@ public class MuseService: Callbacks {
                 Constants.ErrorPayload.DEVICE_ID: deviceId,
                 Constants.ErrorPayload.TIMESTAMP: Int64(Date().timeIntervalSince1970 * 1000)
             ])
+            print("MuseService: Connection timeout error event emitted")
         }
         connectionTimeouts[deviceId] = timer
+        print("MuseService: Connection timeout timer started and stored for deviceId: \(deviceId)")
     }
     
     /// Cancels the connection timeout for a specific device.
     private func cancelConnectionTimeout(deviceId: String) {
+        print("MuseService: Cancelling connection timeout for deviceId: \(deviceId)")
         connectionTimeouts[deviceId]?.invalidate()
         connectionTimeouts.removeValue(forKey: deviceId)
+        print("MuseService: Connection timeout cancelled for deviceId: \(deviceId)")
+    }
+    
+    /// Public method to cancel connection timeout (called from ConnectionListenerAdapter)
+    public func cancelConnectionTimeoutForDevice(deviceId: String) {
+        cancelConnectionTimeout(deviceId: deviceId)
     }
     
     /// Emits scan status events to the Flutter side.
@@ -1130,6 +1249,31 @@ public class MuseService: Callbacks {
     
     public func getAllDeviceInfo(result: @escaping FlutterResult) {
         result(getAllDeviceInfo())
+    }
+    
+    // MARK: - Discovery Timer Methods (iOS-specific fixes)
+    
+    /// Starts periodic discovery check to ensure devices appear during scanning
+    private func startPeriodicDiscoveryCheck() {
+        print("MuseService: Starting periodic discovery check...")
+        stopPeriodicDiscoveryCheck() // Stop any existing timer
+        
+        // Check every 2 seconds during scanning
+        discoveryTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
+            guard let self = self, self.isScanning else { return }
+            
+            print("MuseService: Periodic discovery check - triggering museListChanged...")
+            self.museListenerAdapter?.museListChanged()
+        }
+        print("MuseService: Periodic discovery check timer started")
+    }
+    
+    /// Stops periodic discovery check
+    private func stopPeriodicDiscoveryCheck() {
+        print("MuseService: Stopping periodic discovery check...")
+        discoveryTimer?.invalidate()
+        discoveryTimer = nil
+        print("MuseService: Periodic discovery check timer stopped")
     }
 }
 

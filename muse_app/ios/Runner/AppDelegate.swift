@@ -88,4 +88,46 @@ import UIKit
     print("AppDelegate: MuseChannelHandler returned success: \(success)")
     result(success)
   }
+  
+  /// Connects to a specific device with state validation.
+  /// Equivalent to Android MainActivity.connectDevice().
+  /// 
+  /// - Parameters:
+  ///   - deviceId: The device ID to connect to
+  ///   - result: The Flutter result callback
+  func connectDevice(deviceId: String, result: @escaping FlutterResult) {
+    print("AppDelegate: connectDevice called with deviceId: \(deviceId)")
+    
+    // Validate state before connecting (matching Android behavior)
+    guard museChannelHandler?.isInitialized() == true else {
+      print("AppDelegate: SDK not initialized, returning error")
+      result(FlutterError(
+        code: "SDK_NOT_INITIALIZED",
+        message: "Muse SDK not initialized",
+        details: nil
+      ))
+      return
+    }
+    
+    print("AppDelegate: SDK is initialized, delegating to MuseChannelHandler")
+    // Delegate to MuseService for actual connection
+    let success = museChannelHandler?.connectDevice(deviceId: deviceId) ?? false
+    print("AppDelegate: MuseChannelHandler returned success: \(success)")
+    result(success)
+  }
+  
+  /// Disconnects from a specific device or all devices.
+  /// Equivalent to Android MainActivity.disconnectDevice().
+  /// 
+  /// - Parameters:
+  ///   - deviceId: The device ID to disconnect from, or nil for all devices
+  ///   - result: The Flutter result callback
+  func disconnectDevice(deviceId: String?, result: @escaping FlutterResult) {
+    print("AppDelegate: disconnectDevice called with deviceId: \(deviceId ?? "nil")")
+    
+    // Delegate to MuseService for actual disconnection
+    let success = museChannelHandler?.disconnectDevice(deviceId: deviceId) ?? false
+    print("AppDelegate: MuseChannelHandler returned success: \(success)")
+    result(success)
+  }
 }

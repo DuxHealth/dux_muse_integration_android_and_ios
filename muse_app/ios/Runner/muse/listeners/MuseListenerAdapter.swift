@@ -17,33 +17,40 @@ class MuseListenerAdapter: NSObject, IXNMuseListener {
     
     /// Called when the list of Muses detected by MuseManager has changed
     func museListChanged() {
-        print("MuseListenerAdapter: museListChanged() called")
+        print("MuseListenerAdapter: museListChanged() called at \(Date())")
         MuseLogger.info("Muse list changed - discovering devices", tag: "MuseListenerAdapter")
-        
+
         // Get the current list of discovered devices
         guard let museManager = museService.getMuseManager() else {
             print("MuseListenerAdapter: MuseManager not available for device discovery")
             MuseLogger.warn("MuseManager not available for device discovery", tag: "MuseListenerAdapter")
             return
         }
-        
+
         let discoveredMuses = museManager.getMuses()
         print("MuseListenerAdapter: Found \(discoveredMuses.count) devices")
         MuseLogger.info("Found \(discoveredMuses.count) devices", tag: "MuseListenerAdapter")
-        
+
         // Convert discovered devices to device info maps
         let deviceInfos = discoveredMuses.map { muse in
             return DeviceInfoMapper.build(muse, includeExtendedInfo: true)
         }
+
+        // CRITICAL FIX: Always emit device discovery event immediately when list changes
+        // This ensures devices appear during scanning, not just when scan stops
+        let scanActive = museService.getScanningState()
+        print("MuseListenerAdapter: Emitting device discovery event with \(deviceInfos.count) devices, scanActive: \(scanActive)")
         
-        // Emit device discovery event
+        // Force immediate emission - this is the key fix for discovery timing
+        // Remove DispatchQueue.main.async to ensure immediate emission
         emitter.emitEvent(type: "deviceDiscovery", data: [
             "devices": deviceInfos,
             "totalCount": deviceInfos.count,
-            "scanActive": museService.getScanningState(),
+            "scanActive": scanActive,
             "timestamp": Int64(Date().timeIntervalSince1970 * 1000)
         ])
-        
+        print("MuseListenerAdapter: Device discovery event emitted immediately at \(Date())")
+
         MuseLogger.info("Emitted device discovery event with \(deviceInfos.count) devices", tag: "MuseListenerAdapter")
     }
 }

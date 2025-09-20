@@ -92,6 +92,30 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
         return result
     }
     
+    /// Connects to a specific device.
+    /// Equivalent to Android MainActivity delegating to MuseService.connect().
+    /// 
+    /// - Parameter deviceId: The device ID to connect to
+    /// - Returns: true if connection started successfully, false otherwise
+    func connectDevice(deviceId: String) -> Bool {
+        print("MuseChannelHandler: connectDevice called with deviceId: \(deviceId)")
+        let result = museService.connect(deviceId: deviceId)
+        print("MuseChannelHandler: MuseService.connect() returned: \(result)")
+        return result
+    }
+    
+    /// Disconnects from a specific device or all devices.
+    /// Equivalent to Android MainActivity delegating to MuseService.disconnect().
+    /// 
+    /// - Parameter deviceId: The device ID to disconnect from, or nil for all devices
+    /// - Returns: true if disconnection started successfully, false otherwise
+    func disconnectDevice(deviceId: String?) -> Bool {
+        print("MuseChannelHandler: disconnectDevice called with deviceId: \(deviceId ?? "nil")")
+        let result = museService.disconnect(deviceId: deviceId)
+        print("MuseChannelHandler: MuseService.disconnect() returned: \(result)")
+        return result
+    }
+    
     // MARK: - FlutterStreamHandler Implementation
     
     func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
