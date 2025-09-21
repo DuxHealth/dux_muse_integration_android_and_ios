@@ -48,6 +48,8 @@ public class DeviceInfoMapper {
             family = "Muse 2"
         case .mu03:
             family = "Muse 2 2018"
+        case .mu05:
+            family = "Muse 2 2019"
         case .mu06:
             family = "Muse 2 Gen 3"
         default:
@@ -142,13 +144,15 @@ public class DeviceInfoMapper {
     /// Converts IXNMuseModel enum to string representation matching Kotlin format
     /// 
     /// - Parameter model: The Muse model enum value
-    /// - Returns: String representation of the model (e.g., "MU_02", "MU_03", "MS_03")
+    /// - Returns: String representation of the model (e.g., "MU_02", "MU_03", "MU_05", "MU_06", "MS_03")
     private static func convertModelToString(_ model: IXNMuseModel) -> String {
         switch model {
         case .mu02:
             return "MU_02"
         case .mu03:
             return "MU_03"
+        case .mu05:
+            return "MU_05"
         case .mu06:
             return "MU_06"
         case .ms03:

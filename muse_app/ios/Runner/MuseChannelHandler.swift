@@ -137,6 +137,28 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
         return museService.getAllDeviceInfo()
     }
     
+    /// Gets current preset for a specific device.
+    /// Delegates to MuseService for actual implementation.
+    /// 
+    /// - Parameter deviceId: The device ID to get preset for, or nil for first available device
+    /// - Returns: Current preset name or nil if device not found
+    func getCurrentPreset(deviceId: String?) -> String? {
+        print("MuseChannelHandler: getCurrentPreset called with deviceId: \(deviceId ?? "nil")")
+        return museService.getCurrentPreset(deviceId: deviceId)
+    }
+    
+    /// Sets preset for a specific device.
+    /// Delegates to MuseService for actual implementation.
+    /// 
+    /// - Parameters:
+    ///   - deviceId: The device ID to set preset for
+    ///   - presetName: The name of the preset to apply
+    /// - Returns: true if preset was set successfully, false otherwise
+    func setPreset(deviceId: String?, presetName: String?) -> Bool {
+        print("MuseChannelHandler: setPreset called with deviceId: \(deviceId ?? "nil"), presetName: \(presetName ?? "nil")")
+        return museService.setPreset(deviceId: deviceId, presetName: presetName)
+    }
+    
     func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
         return flutterBridge.onListen(withArguments: arguments, eventSink: events)
     }

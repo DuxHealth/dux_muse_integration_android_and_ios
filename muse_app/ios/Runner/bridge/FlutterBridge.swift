@@ -315,20 +315,38 @@ public class FlutterBridge: NSObject, FlutterStreamHandler, EventEmitter {
                 callbacks.getAllDeviceInfo(result: result)
             }
         case Constants.Methods.GET_CURRENT_PRESET:
-            guard let args = call.arguments as? [String: Any],
-                  let deviceId = args["deviceId"] as? String else {
+            guard let args = call.arguments as? [String: Any] else {
                 result(nil)
                 return
             }
-            callbacks.getCurrentPreset(deviceId: deviceId, result: result)
+            let deviceId = args["deviceId"] as? String
+            // Route through AppDelegate for state validation (matching Android flow)
+            MuseLogger.info("FlutterBridge: GET_CURRENT_PRESET called - routing to AppDelegate", tag: "FlutterBridge")
+            if let appDelegate = appDelegate {
+                MuseLogger.info("FlutterBridge: AppDelegate available, delegating to getCurrentPreset", tag: "FlutterBridge")
+                appDelegate.getCurrentPreset(deviceId: deviceId, result: result)
+            } else {
+                // Fallback to direct callback if no AppDelegate available
+                MuseLogger.warn("FlutterBridge: No AppDelegate available, using fallback callback", tag: "FlutterBridge")
+                callbacks.getCurrentPreset(deviceId: deviceId ?? "", result: result)
+            }
         case Constants.Methods.SET_PRESET:
-            guard let args = call.arguments as? [String: Any],
-                  let deviceId = args["deviceId"] as? String,
-                  let presetName = args["presetName"] as? String else {
+            guard let args = call.arguments as? [String: Any] else {
                 result(false)
                 return
             }
-            callbacks.setPreset(deviceId: deviceId, presetName: presetName, result: result)
+            let deviceId = args["deviceId"] as? String
+            let presetName = args["presetName"] as? String
+            // Route through AppDelegate for state validation (matching Android flow)
+            MuseLogger.info("FlutterBridge: SET_PRESET called - routing to AppDelegate", tag: "FlutterBridge")
+            if let appDelegate = appDelegate {
+                MuseLogger.info("FlutterBridge: AppDelegate available, delegating to setPreset", tag: "FlutterBridge")
+                appDelegate.setPreset(deviceId: deviceId, presetName: presetName, result: result)
+            } else {
+                // Fallback to direct callback if no AppDelegate available
+                MuseLogger.warn("FlutterBridge: No AppDelegate available, using fallback callback", tag: "FlutterBridge")
+                callbacks.setPreset(deviceId: deviceId ?? "", presetName: presetName ?? "", result: result)
+            }
         // TODO: Remove these non-parity methods for strict Kotlin alignment
         case "scanDevices":
             callbacks.scanDevices(result: result)

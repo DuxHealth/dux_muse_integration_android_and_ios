@@ -752,9 +752,11 @@ public class MuseService: Callbacks {
         }
     }
     
-    // MARK: - Preset management (matching Kotlin API)
-    
     /// Get current preset for a device.
+    /// Retrieves the currently active preset configuration from the device.
+    /// 
+    /// - Parameter deviceId: The device ID to get preset for
+    /// - Returns: Current preset name or nil if not available
     public func getCurrentPreset(deviceId: String?) -> String? {
         do {
             guard let deviceId = deviceId else {
@@ -762,9 +764,15 @@ public class MuseService: Callbacks {
                 return nil
             }
             
-            guard let muse = deviceRegistry.get(deviceId) else { return nil }
-            // TODO: Get preset from Muse SDK
-            return "PRESET_20" // Stub
+            guard let muse = deviceRegistry.get(deviceId) else {
+                MuseLogger.warn("Device not found: \(deviceId)", tag: "MuseService")
+                return nil
+            }
+            
+            // Read preset from muse configuration and convert to string
+            let config = muse.getConfiguration()
+            let preset = config?.getPreset()
+            return convertPresetEnumToString(preset)
         } catch {
             MuseLogger.error("Error getting current preset for device \(deviceId ?? "nil"): \(error.localizedDescription)", tag: "MuseService")
             return nil
@@ -772,6 +780,12 @@ public class MuseService: Callbacks {
     }
     
     /// Set preset for a device.
+    /// Applies a specific preset configuration to the device based on preset name.
+    /// 
+    /// - Parameters:
+    ///   - deviceId: The device ID to set preset for
+    ///   - presetName: The name of the preset to apply
+    /// - Returns: true if preset was set successfully, false otherwise
     public func setPreset(deviceId: String?, presetName: String?) -> Bool {
         do {
             guard let deviceId = deviceId else {
@@ -789,12 +803,165 @@ public class MuseService: Callbacks {
                 return false
             }
             
-            // TODO: Set preset using Muse SDK
+            let preset = convertPresetNameToEnum(presetName)
+            guard let presetEnum = preset else {
+                MuseLogger.warn("Invalid preset name: \(presetName)", tag: "MuseService")
+                return false
+            }
+            
+            muse.setPreset(presetEnum)
             MuseLogger.debug("Successfully set preset \(presetName) for device \(deviceId)", tag: "MuseService")
             return true
         } catch {
             MuseLogger.error("Error setting preset \(presetName ?? "nil") for device \(deviceId ?? "nil"): \(error.localizedDescription)", tag: "MuseService")
             return false
+        }
+    }
+    
+    /// Converts preset name string to IXNMusePreset enum value.
+    /// This is a minimal mapping for native preset operations.
+    /// 
+    /// - Parameter presetName: The preset name (e.g., "PRESET_20", "PRESET_21")
+    /// - Returns: IXNMusePreset enum value or nil if not found
+    private func convertPresetNameToEnum(_ presetName: String) -> IXNMusePreset? {
+        // Map common preset names to iOS Muse SDK enum values
+        switch presetName.uppercased() {
+        case "PRESET_10":
+            return .preset10
+        case "PRESET_12":
+            return .preset12
+        case "PRESET_14":
+            return .preset14
+        case "PRESET_20":
+            return .preset20
+        case "PRESET_21":
+            return .preset21
+        case "PRESET_22":
+            return .preset22
+        case "PRESET_23":
+            return .preset23
+        case "PRESET_31":
+            return .preset31
+        case "PRESET_32":
+            return .preset32
+        case "PRESET_50":
+            return .preset50
+        case "PRESET_51":
+            return .preset51
+        case "PRESET_52":
+            return .preset52
+        case "PRESET_53":
+            return .preset53
+        case "PRESET_54":
+            return .preset54
+        case "PRESET_55":
+            return .preset55
+        case "PRESET_60":
+            return .preset60
+        case "PRESET_61":
+            return .preset61
+        case "PRESET_63":
+            return .preset63
+        case "PRESET_AB":
+            return .presetAb
+        case "PRESET_AD":
+            return .presetAd
+        default:
+            MuseLogger.warn("Unknown preset name: \(presetName)", tag: "MuseService")
+            return nil
+        }
+    }
+    
+    /// Converts IXNMusePreset enum value to string representation.
+    /// 
+    /// - Parameter preset: The preset enum value
+    /// - Returns: String representation of the preset (e.g., "PRESET_20", "PRESET_21")
+    private func convertPresetEnumToString(_ preset: IXNMusePreset?) -> String? {
+        guard let preset = preset else { return nil }
+        
+        switch preset {
+        case .preset10:
+            return "PRESET_10"
+        case .preset12:
+            return "PRESET_12"
+        case .preset14:
+            return "PRESET_14"
+        case .preset20:
+            return "PRESET_20"
+        case .preset21:
+            return "PRESET_21"
+        case .preset22:
+            return "PRESET_22"
+        case .preset23:
+            return "PRESET_23"
+        case .preset31:
+            return "PRESET_31"
+        case .preset32:
+            return "PRESET_32"
+        case .preset50:
+            return "PRESET_50"
+        case .preset51:
+            return "PRESET_51"
+        case .preset52:
+            return "PRESET_52"
+        case .preset53:
+            return "PRESET_53"
+        case .preset54:
+            return "PRESET_54"
+        case .preset55:
+            return "PRESET_55"
+        case .preset60:
+            return "PRESET_60"
+        case .preset61:
+            return "PRESET_61"
+        case .preset63:
+            return "PRESET_63"
+        case .presetAb:
+            return "PRESET_AB"
+        case .presetAd:
+            return "PRESET_AD"
+        @unknown default:
+            MuseLogger.warn("Unknown preset enum value: \(preset.rawValue)", tag: "MuseService")
+            return nil
+        }
+    }
+    
+    // MARK: - FlutterResult callback methods (matching Kotlin API)
+    
+    /// Get current preset for a device with Flutter result callback.
+    public func getCurrentPreset(deviceId: String?, result: @escaping FlutterResult) {
+        let preset = getCurrentPreset(deviceId: deviceId)
+        if let preset = preset {
+            result(preset)
+        } else {
+            result(FlutterError(
+                code: Constants.ErrorCodes.DEVICE_NOT_FOUND,
+                message: "Device not found or no preset set",
+                details: nil
+            ))
+        }
+    }
+    
+    /// Set preset for a device with Flutter result callback.
+    public func setPreset(deviceId: String?, presetName: String?, result: @escaping FlutterResult) {
+        guard let presetName = presetName else {
+            result(FlutterError(
+                code: Constants.ErrorCodes.INVALID_ARGUMENT,
+                message: "Preset name is required",
+                details: nil
+            ))
+            return
+        }
+        
+        let success = setPreset(deviceId: deviceId, presetName: presetName)
+        if success {
+            result(true)
+        } else {
+            result(FlutterError(
+                code: Constants.ErrorCodes.DEVICE_ERROR_GENERIC,
+                message: "Failed to set preset \(presetName)",
+                details: nil
+            ))
         }
     }
     
