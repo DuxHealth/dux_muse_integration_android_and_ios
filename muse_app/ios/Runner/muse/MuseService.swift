@@ -772,7 +772,9 @@ public class MuseService: Callbacks {
             // Read preset from muse configuration and convert to string
             let config = muse.getConfiguration()
             let preset = config?.getPreset()
-            return convertPresetEnumToString(preset)
+            let presetString = convertPresetEnumToString(preset)
+            MuseLogger.info("getCurrentPreset: deviceId=\(deviceId), preset=\(preset?.rawValue ?? -1), presetString=\(presetString ?? "nil")", tag: "MuseService")
+            return presetString
         } catch {
             MuseLogger.error("Error getting current preset for device \(deviceId ?? "nil"): \(error.localizedDescription)", tag: "MuseService")
             return nil
@@ -809,8 +811,19 @@ public class MuseService: Callbacks {
                 return false
             }
             
+            MuseLogger.info("Setting preset \(presetName) (enum: \(presetEnum.rawValue)) for device \(deviceId)", tag: "MuseService")
             muse.setPreset(presetEnum)
-            MuseLogger.debug("Successfully set preset \(presetName) for device \(deviceId)", tag: "MuseService")
+            MuseLogger.info("Successfully called setPreset for device \(deviceId)", tag: "MuseService")
+            
+            // Wait a moment for the preset to be applied
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                // Verify the preset was actually set
+                let config = muse.getConfiguration()
+                let currentPreset = config?.getPreset()
+                let currentPresetString = self.convertPresetEnumToString(currentPreset)
+                MuseLogger.info("Preset verification - Device \(deviceId): requested=\(presetName), actual=\(currentPresetString ?? "nil"), enum=\(currentPreset?.rawValue ?? -1)", tag: "MuseService")
+            }
+            
             return true
         } catch {
             MuseLogger.error("Error setting preset \(presetName ?? "nil") for device \(deviceId ?? "nil"): \(error.localizedDescription)", tag: "MuseService")
@@ -1014,8 +1027,7 @@ public class MuseService: Callbacks {
                             self?.handleDataPacket(deviceId: deviceId, packetType: packetType, payload: payload)
                         },
                         isConnected: { [weak self] deviceId in
-                            // TODO: Check connection state properly
-                            return true
+                            return self?.deviceRegistry.isConnected(deviceId: deviceId) ?? false
                         }
                     )
                     muse.register(listener, type: type)
@@ -1331,13 +1343,33 @@ public class MuseService: Callbacks {
     }
     
     public func startDataStream(deviceId: String, result: @escaping FlutterResult) {
-        // TODO: Implement startDataStream in MuseService
-        result(FlutterMethodNotImplemented)
+        MuseLogger.info("startDataStream called for device: \(deviceId)", tag: "MuseService")
+        
+        guard let muse = deviceRegistry.get(deviceId) else {
+            MuseLogger.warn("Device not found for startDataStream: \(deviceId)", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        // Enable data transmission on the device
+        muse.enableDataTransmission(true)
+        MuseLogger.info("Enabled data transmission for device: \(deviceId)", tag: "MuseService")
+        result(true)
     }
     
     public func stopDataStream(deviceId: String, result: @escaping FlutterResult) {
-        // TODO: Implement stopDataStream in MuseService
-        result(FlutterMethodNotImplemented)
+        MuseLogger.info("stopDataStream called for device: \(deviceId)", tag: "MuseService")
+        
+        guard let muse = deviceRegistry.get(deviceId) else {
+            MuseLogger.warn("Device not found for stopDataStream: \(deviceId)", tag: "MuseService")
+            result(false)
+            return
+        }
+        
+        // Disable data transmission on the device
+        muse.enableDataTransmission(false)
+        MuseLogger.info("Disabled data transmission for device: \(deviceId)", tag: "MuseService")
+        result(true)
     }
     
     public func startEeg(deviceId: String, result: @escaping FlutterResult) {

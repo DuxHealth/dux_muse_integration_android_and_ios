@@ -36,7 +36,7 @@ class ConnectionListenerAdapter: NSObject, IXNMuseConnectionListener {
             // CRITICAL FIX: Cancel connection timeout when connected (matching Android flow)
             // This prevents the timeout error that causes UI issues
             print("ConnectionListenerAdapter: Cancelling connection timeout for connected device")
-            // TODO: Cancel timeout via MuseService - need access to cancel timeout
+            museService.cancelConnectionTimeoutForDevice(deviceId: deviceId)
             
             // Add to device registry (single tracking like Android)
             deviceRegistry.put(deviceId, muse: muse)

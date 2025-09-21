@@ -794,16 +794,20 @@ class MuseController {
       final success = await _presetManager.setPreset(deviceId, presetName);
 
       if (success) {
-        // Update device signal state
-        state.currentPreset = presetName;
-        // Update signal support based on new preset
-        final preset =
-            _presetManager.getPresetInfo(presetName) ??
-            PresetOption.fromMap({});
-        state.updateSignalSupport(preset);
+        // Wait for device to reconnect and apply preset
+        _log.info('Waiting for device to reconnect and apply preset...');
+        await Future.delayed(const Duration(seconds: 3));
 
-        // Automatically stop unsupported signals
-        await _stopUnsupportedSignals(deviceId, preset);
+        // Fetch the actual current preset from the device after reconnection
+        _log.info('Fetching actual current preset from device...');
+        await fetchPresetInfo(deviceId);
+
+        // Automatically stop unsupported signals based on actual preset
+        final actualPreset = state.availablePresets.firstWhere(
+          (preset) => preset.name == state.currentPreset,
+          orElse: () => PresetOption.fromMap({}),
+        );
+        await _stopUnsupportedSignals(deviceId, actualPreset);
       }
 
       return success;
@@ -844,6 +848,12 @@ class MuseController {
 
       state.availablePresets = results[0] as List<PresetOption>;
       state.currentPreset = results[1] as String?;
+
+      _log.info('Current preset from device: "${state.currentPreset}"');
+      _log.info(
+        'Available presets: ${state.availablePresets.map((p) => p.name).toList()}',
+      );
+
       state.updateSignalSupport(
         state.availablePresets.firstWhere(
           (preset) => preset.name == state.currentPreset,

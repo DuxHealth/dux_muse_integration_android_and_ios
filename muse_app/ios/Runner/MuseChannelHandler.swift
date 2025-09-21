@@ -159,6 +159,158 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
         return museService.setPreset(deviceId: deviceId, presetName: presetName)
     }
     
+    // MARK: - Packet Flow Methods (matching Kotlin flows)
+    
+    /// Starts EEG streaming for a specific device.
+    /// Equivalent to Android MuseService.startEeg().
+    func startEeg(deviceId: String?) -> Bool {
+        print("MuseChannelHandler: startEeg called with deviceId: \(deviceId ?? "nil")")
+        return museService.startEeg(deviceId: deviceId)
+    }
+    
+    /// Stops EEG streaming for a specific device.
+    /// Equivalent to Android MuseService.stopEeg().
+    func stopEeg(deviceId: String?) -> Bool {
+        print("MuseChannelHandler: stopEeg called with deviceId: \(deviceId ?? "nil")")
+        return museService.stopEeg(deviceId: deviceId)
+    }
+    
+    /// Starts PPG streaming for a specific device.
+    /// Equivalent to Android MuseService.startPpg().
+    func startPpg(deviceId: String?) -> Bool {
+        print("MuseChannelHandler: startPpg called with deviceId: \(deviceId ?? "nil")")
+        return museService.startPpg(deviceId: deviceId)
+    }
+    
+    /// Stops PPG streaming for a specific device.
+    /// Equivalent to Android MuseService.stopPpg().
+    func stopPpg(deviceId: String?) -> Bool {
+        print("MuseChannelHandler: stopPpg called with deviceId: \(deviceId ?? "nil")")
+        return museService.stopPpg(deviceId: deviceId)
+    }
+    
+    /// Starts fNIRS (OPTICS) streaming for a specific device.
+    /// Equivalent to Android MuseService.startFnir().
+    func startFnir(deviceId: String?) -> Bool {
+        print("MuseChannelHandler: startFnir called with deviceId: \(deviceId ?? "nil")")
+        return museService.startFnir(deviceId: deviceId)
+    }
+    
+    /// Stops fNIRS (OPTICS) streaming for a specific device.
+    /// Equivalent to Android MuseService.stopFnir().
+    func stopFnir(deviceId: String?) -> Bool {
+        print("MuseChannelHandler: stopFnir called with deviceId: \(deviceId ?? "nil")")
+        return museService.stopFnir(deviceId: deviceId)
+    }
+    
+    /// Starts EEG quality measurement for a specific device.
+    /// Equivalent to Android MuseService.startEegQuality().
+    func startEegQuality(deviceId: String?) -> Bool {
+        print("MuseChannelHandler: startEegQuality called with deviceId: \(deviceId ?? "nil")")
+        return museService.startEegQuality(deviceId: deviceId)
+    }
+    
+    /// Stops EEG quality measurement for a specific device.
+    /// Equivalent to Android MuseService.stopEegQuality().
+    func stopEegQuality(deviceId: String?) -> Bool {
+        print("MuseChannelHandler: stopEegQuality called with deviceId: \(deviceId ?? "nil")")
+        return museService.stopEegQuality(deviceId: deviceId)
+    }
+    
+    /// Starts PPG quality measurement for a specific device.
+    /// Equivalent to Android MuseService.startPpgQuality().
+    func startPpgQuality(deviceId: String?) -> Bool {
+        print("MuseChannelHandler: startPpgQuality called with deviceId: \(deviceId ?? "nil")")
+        return museService.startPpgQuality(deviceId: deviceId)
+    }
+    
+    /// Stops PPG quality measurement for a specific device.
+    /// Equivalent to Android MuseService.stopPpgQuality().
+    func stopPpgQuality(deviceId: String?) -> Bool {
+        print("MuseChannelHandler: stopPpgQuality called with deviceId: \(deviceId ?? "nil")")
+        return museService.stopPpgQuality(deviceId: deviceId)
+    }
+    
+    /// Starts artifacts monitoring for a specific device.
+    /// Equivalent to Android MuseService.startArtifacts().
+    func startArtifacts(deviceId: String?) -> Bool {
+        print("MuseChannelHandler: startArtifacts called with deviceId: \(deviceId ?? "nil")")
+        return museService.startArtifacts(deviceId: deviceId)
+    }
+    
+    /// Stops artifacts monitoring for a specific device.
+    /// Equivalent to Android MuseService.stopArtifacts().
+    func stopArtifacts(deviceId: String?) -> Bool {
+        print("MuseChannelHandler: stopArtifacts called with deviceId: \(deviceId ?? "nil")")
+        return museService.stopArtifacts(deviceId: deviceId)
+    }
+    
+    /// Starts HSI precision monitoring for a specific device.
+    /// Equivalent to Android MuseService.startHsiPrecision().
+    func startHsiPrecision(deviceId: String?) -> Bool {
+        print("MuseChannelHandler: startHsiPrecision called with deviceId: \(deviceId ?? "nil")")
+        return museService.startHsiPrecision(deviceId: deviceId)
+    }
+    
+    /// Stops HSI precision monitoring for a specific device.
+    /// Equivalent to Android MuseService.stopHsiPrecision().
+    func stopHsiPrecision(deviceId: String?) -> Bool {
+        print("MuseChannelHandler: stopHsiPrecision called with deviceId: \(deviceId ?? "nil")")
+        return museService.stopHsiPrecision(deviceId: deviceId)
+    }
+    
+    /// Starts band powers monitoring for a specific device.
+    /// Equivalent to Android MuseService.startBandPowers().
+    func startBandPowers(deviceId: String?) -> Bool {
+        print("MuseChannelHandler: startBandPowers called with deviceId: \(deviceId ?? "nil")")
+        return museService.startBandPowers(deviceId: deviceId)
+    }
+    
+    /// Stops band powers monitoring for a specific device.
+    /// Equivalent to Android MuseService.stopBandPowers().
+    func stopBandPowers(deviceId: String?) -> Bool {
+        print("MuseChannelHandler: stopBandPowers called with deviceId: \(deviceId ?? "nil")")
+        return museService.stopBandPowers(deviceId: deviceId)
+    }
+    
+    /// Starts EEG derived monitoring for a specific device.
+    /// Equivalent to Android MuseService.startEegDerived().
+    func startEegDerived(deviceId: String?) -> Bool {
+        print("MuseChannelHandler: startEegDerived called with deviceId: \(deviceId ?? "nil")")
+        return museService.startEegDerived(deviceId: deviceId)
+    }
+    
+    /// Stops EEG derived monitoring for a specific device.
+    /// Equivalent to Android MuseService.stopEegDerived().
+    func stopEegDerived(deviceId: String?) -> Bool {
+        print("MuseChannelHandler: stopEegDerived called with deviceId: \(deviceId ?? "nil")")
+        return museService.stopEegDerived(deviceId: deviceId)
+    }
+    
+    /// Starts quantization monitoring for a specific device.
+    /// Equivalent to Android MuseService.startQuantization().
+    func startQuantization(deviceId: String?) -> Bool {
+        print("MuseChannelHandler: startQuantization called with deviceId: \(deviceId ?? "nil")")
+        return museService.startQuantization(deviceId: deviceId)
+    }
+    
+    /// Stops quantization monitoring for a specific device.
+    /// Equivalent to Android MuseService.stopQuantization().
+    func stopQuantization(deviceId: String?) -> Bool {
+        print("MuseChannelHandler: stopQuantization called with deviceId: \(deviceId ?? "nil")")
+        return museService.stopQuantization(deviceId: deviceId)
+    }
+    
+    func startDataStream(deviceId: String, result: @escaping FlutterResult) {
+        print("MuseChannelHandler: startDataStream called with deviceId: \(deviceId)")
+        museService.startDataStream(deviceId: deviceId, result: result)
+    }
+    
+    func stopDataStream(deviceId: String, result: @escaping FlutterResult) {
+        print("MuseChannelHandler: stopDataStream called with deviceId: \(deviceId)")
+        museService.stopDataStream(deviceId: deviceId, result: result)
+    }
+    
     func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
         return flutterBridge.onListen(withArguments: arguments, eventSink: events)
     }

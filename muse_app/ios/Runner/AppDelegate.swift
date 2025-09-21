@@ -272,4 +272,286 @@ import UIKit
       ))
     }
   }
+  
+  // MARK: - Packet Flow Methods (matching Kotlin flows)
+  
+  /// Starts EEG streaming for a specific device with state validation.
+  /// Equivalent to Android MainActivity.startEeg().
+  func startEeg(deviceId: String?, result: @escaping FlutterResult) {
+    print("AppDelegate: startEeg called with deviceId: \(deviceId ?? "nil")")
+    
+    guard museChannelHandler?.isInitialized() == true else {
+      result(FlutterError(code: "SDK_NOT_INITIALIZED", message: "Muse SDK not initialized", details: nil))
+      return
+    }
+    
+    let success = museChannelHandler?.startEeg(deviceId: deviceId) ?? false
+    result(success)
+  }
+  
+  /// Stops EEG streaming for a specific device with state validation.
+  /// Equivalent to Android MainActivity.stopEeg().
+  func stopEeg(deviceId: String?, result: @escaping FlutterResult) {
+    print("AppDelegate: stopEeg called with deviceId: \(deviceId ?? "nil")")
+    
+    guard museChannelHandler?.isInitialized() == true else {
+      result(FlutterError(code: "SDK_NOT_INITIALIZED", message: "Muse SDK not initialized", details: nil))
+      return
+    }
+    
+    let success = museChannelHandler?.stopEeg(deviceId: deviceId) ?? false
+    result(success)
+  }
+  
+  /// Starts PPG streaming for a specific device with state validation.
+  /// Equivalent to Android MainActivity.startPpg().
+  func startPpg(deviceId: String?, result: @escaping FlutterResult) {
+    print("AppDelegate: startPpg called with deviceId: \(deviceId ?? "nil")")
+    
+    guard museChannelHandler?.isInitialized() == true else {
+      result(FlutterError(code: "SDK_NOT_INITIALIZED", message: "Muse SDK not initialized", details: nil))
+      return
+    }
+    
+    let success = museChannelHandler?.startPpg(deviceId: deviceId) ?? false
+    result(success)
+  }
+  
+  /// Stops PPG streaming for a specific device with state validation.
+  /// Equivalent to Android MainActivity.stopPpg().
+  func stopPpg(deviceId: String?, result: @escaping FlutterResult) {
+    print("AppDelegate: stopPpg called with deviceId: \(deviceId ?? "nil")")
+    
+    guard museChannelHandler?.isInitialized() == true else {
+      result(FlutterError(code: "SDK_NOT_INITIALIZED", message: "Muse SDK not initialized", details: nil))
+      return
+    }
+    
+    let success = museChannelHandler?.stopPpg(deviceId: deviceId) ?? false
+    result(success)
+  }
+  
+  /// Starts fNIRS (OPTICS) streaming for a specific device with state validation.
+  /// Equivalent to Android MainActivity.startFnir().
+  func startFnir(deviceId: String?, result: @escaping FlutterResult) {
+    print("AppDelegate: startFnir called with deviceId: \(deviceId ?? "nil")")
+    
+    guard museChannelHandler?.isInitialized() == true else {
+      result(FlutterError(code: "SDK_NOT_INITIALIZED", message: "Muse SDK not initialized", details: nil))
+      return
+    }
+    
+    let success = museChannelHandler?.startFnir(deviceId: deviceId) ?? false
+    result(success)
+  }
+  
+  /// Stops fNIRS (OPTICS) streaming for a specific device with state validation.
+  /// Equivalent to Android MainActivity.stopFnir().
+  func stopFnir(deviceId: String?, result: @escaping FlutterResult) {
+    print("AppDelegate: stopFnir called with deviceId: \(deviceId ?? "nil")")
+    
+    guard museChannelHandler?.isInitialized() == true else {
+      result(FlutterError(code: "SDK_NOT_INITIALIZED", message: "Muse SDK not initialized", details: nil))
+      return
+    }
+    
+    let success = museChannelHandler?.stopFnir(deviceId: deviceId) ?? false
+    result(success)
+  }
+  
+  /// Starts EEG quality measurement for a specific device with state validation.
+  /// Equivalent to Android MainActivity.startEegQuality().
+  func startEegQuality(deviceId: String?, result: @escaping FlutterResult) {
+    print("AppDelegate: startEegQuality called with deviceId: \(deviceId ?? "nil")")
+    
+    guard museChannelHandler?.isInitialized() == true else {
+      result(FlutterError(code: "SDK_NOT_INITIALIZED", message: "Muse SDK not initialized", details: nil))
+      return
+    }
+    
+    let success = museChannelHandler?.startEegQuality(deviceId: deviceId) ?? false
+    result(success)
+  }
+  
+  /// Stops EEG quality measurement for a specific device with state validation.
+  /// Equivalent to Android MainActivity.stopEegQuality().
+  func stopEegQuality(deviceId: String?, result: @escaping FlutterResult) {
+    print("AppDelegate: stopEegQuality called with deviceId: \(deviceId ?? "nil")")
+    
+    guard museChannelHandler?.isInitialized() == true else {
+      result(FlutterError(code: "SDK_NOT_INITIALIZED", message: "Muse SDK not initialized", details: nil))
+      return
+    }
+    
+    let success = museChannelHandler?.stopEegQuality(deviceId: deviceId) ?? false
+    result(success)
+  }
+  
+  /// Starts PPG quality measurement for a specific device with state validation.
+  /// Equivalent to Android MainActivity.startPpgQuality().
+  func startPpgQuality(deviceId: String?, result: @escaping FlutterResult) {
+    print("AppDelegate: startPpgQuality called with deviceId: \(deviceId ?? "nil")")
+    
+    guard museChannelHandler?.isInitialized() == true else {
+      result(FlutterError(code: "SDK_NOT_INITIALIZED", message: "Muse SDK not initialized", details: nil))
+      return
+    }
+    
+    let success = museChannelHandler?.startPpgQuality(deviceId: deviceId) ?? false
+    result(success)
+  }
+  
+  /// Stops PPG quality measurement for a specific device with state validation.
+  /// Equivalent to Android MainActivity.stopPpgQuality().
+  func stopPpgQuality(deviceId: String?, result: @escaping FlutterResult) {
+    print("AppDelegate: stopPpgQuality called with deviceId: \(deviceId ?? "nil")")
+    
+    guard museChannelHandler?.isInitialized() == true else {
+      result(FlutterError(code: "SDK_NOT_INITIALIZED", message: "Muse SDK not initialized", details: nil))
+      return
+    }
+    
+    let success = museChannelHandler?.stopPpgQuality(deviceId: deviceId) ?? false
+    result(success)
+  }
+  
+  /// Starts artifacts monitoring for a specific device with state validation.
+  /// Equivalent to Android MainActivity.startArtifacts().
+  func startArtifacts(deviceId: String?, result: @escaping FlutterResult) {
+    print("AppDelegate: startArtifacts called with deviceId: \(deviceId ?? "nil")")
+    
+    guard museChannelHandler?.isInitialized() == true else {
+      result(FlutterError(code: "SDK_NOT_INITIALIZED", message: "Muse SDK not initialized", details: nil))
+      return
+    }
+    
+    let success = museChannelHandler?.startArtifacts(deviceId: deviceId) ?? false
+    result(success)
+  }
+  
+  /// Stops artifacts monitoring for a specific device with state validation.
+  /// Equivalent to Android MainActivity.stopArtifacts().
+  func stopArtifacts(deviceId: String?, result: @escaping FlutterResult) {
+    print("AppDelegate: stopArtifacts called with deviceId: \(deviceId ?? "nil")")
+    
+    guard museChannelHandler?.isInitialized() == true else {
+      result(FlutterError(code: "SDK_NOT_INITIALIZED", message: "Muse SDK not initialized", details: nil))
+      return
+    }
+    
+    let success = museChannelHandler?.stopArtifacts(deviceId: deviceId) ?? false
+    result(success)
+  }
+  
+  /// Starts HSI precision monitoring for a specific device with state validation.
+  /// Equivalent to Android MainActivity.startHsiPrecision().
+  func startHsiPrecision(deviceId: String?, result: @escaping FlutterResult) {
+    print("AppDelegate: startHsiPrecision called with deviceId: \(deviceId ?? "nil")")
+    
+    guard museChannelHandler?.isInitialized() == true else {
+      result(FlutterError(code: "SDK_NOT_INITIALIZED", message: "Muse SDK not initialized", details: nil))
+      return
+    }
+    
+    let success = museChannelHandler?.startHsiPrecision(deviceId: deviceId) ?? false
+    result(success)
+  }
+  
+  /// Stops HSI precision monitoring for a specific device with state validation.
+  /// Equivalent to Android MainActivity.stopHsiPrecision().
+  func stopHsiPrecision(deviceId: String?, result: @escaping FlutterResult) {
+    print("AppDelegate: stopHsiPrecision called with deviceId: \(deviceId ?? "nil")")
+    
+    guard museChannelHandler?.isInitialized() == true else {
+      result(FlutterError(code: "SDK_NOT_INITIALIZED", message: "Muse SDK not initialized", details: nil))
+      return
+    }
+    
+    let success = museChannelHandler?.stopHsiPrecision(deviceId: deviceId) ?? false
+    result(success)
+  }
+  
+  /// Starts band powers monitoring for a specific device with state validation.
+  /// Equivalent to Android MainActivity.startBandPowers().
+  func startBandPowers(deviceId: String?, result: @escaping FlutterResult) {
+    print("AppDelegate: startBandPowers called with deviceId: \(deviceId ?? "nil")")
+    
+    guard museChannelHandler?.isInitialized() == true else {
+      result(FlutterError(code: "SDK_NOT_INITIALIZED", message: "Muse SDK not initialized", details: nil))
+      return
+    }
+    
+    let success = museChannelHandler?.startBandPowers(deviceId: deviceId) ?? false
+    result(success)
+  }
+  
+  /// Stops band powers monitoring for a specific device with state validation.
+  /// Equivalent to Android MainActivity.stopBandPowers().
+  func stopBandPowers(deviceId: String?, result: @escaping FlutterResult) {
+    print("AppDelegate: stopBandPowers called with deviceId: \(deviceId ?? "nil")")
+    
+    guard museChannelHandler?.isInitialized() == true else {
+      result(FlutterError(code: "SDK_NOT_INITIALIZED", message: "Muse SDK not initialized", details: nil))
+      return
+    }
+    
+    let success = museChannelHandler?.stopBandPowers(deviceId: deviceId) ?? false
+    result(success)
+  }
+  
+  /// Starts EEG derived monitoring for a specific device with state validation.
+  /// Equivalent to Android MainActivity.startEegDerived().
+  func startEegDerived(deviceId: String?, result: @escaping FlutterResult) {
+    print("AppDelegate: startEegDerived called with deviceId: \(deviceId ?? "nil")")
+    
+    guard museChannelHandler?.isInitialized() == true else {
+      result(FlutterError(code: "SDK_NOT_INITIALIZED", message: "Muse SDK not initialized", details: nil))
+      return
+    }
+    
+    let success = museChannelHandler?.startEegDerived(deviceId: deviceId) ?? false
+    result(success)
+  }
+  
+  /// Stops EEG derived monitoring for a specific device with state validation.
+  /// Equivalent to Android MainActivity.stopEegDerived().
+  func stopEegDerived(deviceId: String?, result: @escaping FlutterResult) {
+    print("AppDelegate: stopEegDerived called with deviceId: \(deviceId ?? "nil")")
+    
+    guard museChannelHandler?.isInitialized() == true else {
+      result(FlutterError(code: "SDK_NOT_INITIALIZED", message: "Muse SDK not initialized", details: nil))
+      return
+    }
+    
+    let success = museChannelHandler?.stopEegDerived(deviceId: deviceId) ?? false
+    result(success)
+  }
+  
+  /// Starts quantization monitoring for a specific device with state validation.
+  /// Equivalent to Android MainActivity.startQuantization().
+  func startQuantization(deviceId: String?, result: @escaping FlutterResult) {
+    print("AppDelegate: startQuantization called with deviceId: \(deviceId ?? "nil")")
+    
+    guard museChannelHandler?.isInitialized() == true else {
+      result(FlutterError(code: "SDK_NOT_INITIALIZED", message: "Muse SDK not initialized", details: nil))
+      return
+    }
+    
+    let success = museChannelHandler?.startQuantization(deviceId: deviceId) ?? false
+    result(success)
+  }
+  
+  /// Stops quantization monitoring for a specific device with state validation.
+  /// Equivalent to Android MainActivity.stopQuantization().
+  func stopQuantization(deviceId: String?, result: @escaping FlutterResult) {
+    print("AppDelegate: stopQuantization called with deviceId: \(deviceId ?? "nil")")
+    
+    guard museChannelHandler?.isInitialized() == true else {
+      result(FlutterError(code: "SDK_NOT_INITIALIZED", message: "Muse SDK not initialized", details: nil))
+      return
+    }
+    
+    let success = museChannelHandler?.stopQuantization(deviceId: deviceId) ?? false
+    result(success)
+  }
 }

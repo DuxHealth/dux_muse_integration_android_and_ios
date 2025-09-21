@@ -347,6 +347,256 @@ public class FlutterBridge: NSObject, FlutterStreamHandler, EventEmitter {
                 MuseLogger.warn("FlutterBridge: No AppDelegate available, using fallback callback", tag: "FlutterBridge")
                 callbacks.setPreset(deviceId: deviceId ?? "", presetName: presetName ?? "", result: result)
             }
+        // EEG packets
+        case Constants.Methods.START_EEG:
+            guard let args = call.arguments as? [String: Any] else {
+                result(false)
+                return
+            }
+            let deviceId = args["deviceId"] as? String
+            MuseLogger.info("FlutterBridge: START_EEG called - routing to AppDelegate", tag: "FlutterBridge")
+            if let appDelegate = appDelegate {
+                appDelegate.startEeg(deviceId: deviceId, result: result)
+            } else {
+                callbacks.startEeg(deviceId: deviceId ?? "", result: result)
+            }
+        case Constants.Methods.STOP_EEG:
+            guard let args = call.arguments as? [String: Any] else {
+                result(false)
+                return
+            }
+            let deviceId = args["deviceId"] as? String
+            MuseLogger.info("FlutterBridge: STOP_EEG called - routing to AppDelegate", tag: "FlutterBridge")
+            if let appDelegate = appDelegate {
+                appDelegate.stopEeg(deviceId: deviceId, result: result)
+            } else {
+                callbacks.stopEeg(deviceId: deviceId ?? "", result: result)
+            }
+        // PPG packets
+        case Constants.Methods.START_PPG:
+            guard let args = call.arguments as? [String: Any] else {
+                result(false)
+                return
+            }
+            let deviceId = args["deviceId"] as? String
+            MuseLogger.info("FlutterBridge: START_PPG called - routing to AppDelegate", tag: "FlutterBridge")
+            if let appDelegate = appDelegate {
+                appDelegate.startPpg(deviceId: deviceId, result: result)
+            } else {
+                callbacks.startPpg(deviceId: deviceId ?? "", result: result)
+            }
+        case Constants.Methods.STOP_PPG:
+            guard let args = call.arguments as? [String: Any] else {
+                result(false)
+                return
+            }
+            let deviceId = args["deviceId"] as? String
+            MuseLogger.info("FlutterBridge: STOP_PPG called - routing to AppDelegate", tag: "FlutterBridge")
+            if let appDelegate = appDelegate {
+                appDelegate.stopPpg(deviceId: deviceId, result: result)
+            } else {
+                callbacks.stopPpg(deviceId: deviceId ?? "", result: result)
+            }
+        // fNIRS (OPTICS) packets
+        case Constants.Methods.START_FNIR:
+            guard let args = call.arguments as? [String: Any] else {
+                result(false)
+                return
+            }
+            let deviceId = args["deviceId"] as? String
+            MuseLogger.info("FlutterBridge: START_FNIR called - routing to AppDelegate", tag: "FlutterBridge")
+            if let appDelegate = appDelegate {
+                appDelegate.startFnir(deviceId: deviceId, result: result)
+            } else {
+                callbacks.startFnir(deviceId: deviceId ?? "", result: result)
+            }
+        case Constants.Methods.STOP_FNIR:
+            guard let args = call.arguments as? [String: Any] else {
+                result(false)
+                return
+            }
+            let deviceId = args["deviceId"] as? String
+            MuseLogger.info("FlutterBridge: STOP_FNIR called - routing to AppDelegate", tag: "FlutterBridge")
+            if let appDelegate = appDelegate {
+                appDelegate.stopFnir(deviceId: deviceId, result: result)
+            } else {
+                callbacks.stopFnir(deviceId: deviceId ?? "", result: result)
+            }
+        // EEG quality packets
+        case Constants.Methods.START_EEG_QUALITY:
+            guard let args = call.arguments as? [String: Any] else {
+                result(false)
+                return
+            }
+            let deviceId = args["deviceId"] as? String
+            MuseLogger.info("FlutterBridge: START_EEG_QUALITY called - routing to AppDelegate", tag: "FlutterBridge")
+            if let appDelegate = appDelegate {
+                appDelegate.startEegQuality(deviceId: deviceId, result: result)
+            } else {
+                callbacks.startEegQuality(deviceId: deviceId ?? "", result: result)
+            }
+        case Constants.Methods.STOP_EEG_QUALITY:
+            guard let args = call.arguments as? [String: Any] else {
+                result(false)
+                return
+            }
+            let deviceId = args["deviceId"] as? String
+            MuseLogger.info("FlutterBridge: STOP_EEG_QUALITY called - routing to AppDelegate", tag: "FlutterBridge")
+            if let appDelegate = appDelegate {
+                appDelegate.stopEegQuality(deviceId: deviceId, result: result)
+            } else {
+                callbacks.stopEegQuality(deviceId: deviceId ?? "", result: result)
+            }
+        // PPG quality packets
+        case Constants.Methods.START_PPG_QUALITY:
+            guard let args = call.arguments as? [String: Any] else {
+                result(false)
+                return
+            }
+            let deviceId = args["deviceId"] as? String
+            MuseLogger.info("FlutterBridge: START_PPG_QUALITY called - routing to AppDelegate", tag: "FlutterBridge")
+            if let appDelegate = appDelegate {
+                appDelegate.startPpgQuality(deviceId: deviceId, result: result)
+            } else {
+                callbacks.startPpgQuality(deviceId: deviceId ?? "", result: result)
+            }
+        case Constants.Methods.STOP_PPG_QUALITY:
+            guard let args = call.arguments as? [String: Any] else {
+                result(false)
+                return
+            }
+            let deviceId = args["deviceId"] as? String
+            MuseLogger.info("FlutterBridge: STOP_PPG_QUALITY called - routing to AppDelegate", tag: "FlutterBridge")
+            if let appDelegate = appDelegate {
+                appDelegate.stopPpgQuality(deviceId: deviceId, result: result)
+            } else {
+                callbacks.stopPpgQuality(deviceId: deviceId ?? "", result: result)
+            }
+        // Artifacts packets
+        case Constants.Methods.START_ARTIFACTS:
+            guard let args = call.arguments as? [String: Any] else {
+                result(false)
+                return
+            }
+            let deviceId = args["deviceId"] as? String
+            MuseLogger.info("FlutterBridge: START_ARTIFACTS called - routing to AppDelegate", tag: "FlutterBridge")
+            if let appDelegate = appDelegate {
+                appDelegate.startArtifacts(deviceId: deviceId, result: result)
+            } else {
+                callbacks.startArtifacts(deviceId: deviceId ?? "", result: result)
+            }
+        case Constants.Methods.STOP_ARTIFACTS:
+            guard let args = call.arguments as? [String: Any] else {
+                result(false)
+                return
+            }
+            let deviceId = args["deviceId"] as? String
+            MuseLogger.info("FlutterBridge: STOP_ARTIFACTS called - routing to AppDelegate", tag: "FlutterBridge")
+            if let appDelegate = appDelegate {
+                appDelegate.stopArtifacts(deviceId: deviceId, result: result)
+            } else {
+                callbacks.stopArtifacts(deviceId: deviceId ?? "", result: result)
+            }
+        // HSI precision packets
+        case Constants.Methods.START_HSI_PRECISION:
+            guard let args = call.arguments as? [String: Any] else {
+                result(false)
+                return
+            }
+            let deviceId = args["deviceId"] as? String
+            MuseLogger.info("FlutterBridge: START_HSI_PRECISION called - routing to AppDelegate", tag: "FlutterBridge")
+            if let appDelegate = appDelegate {
+                appDelegate.startHsiPrecision(deviceId: deviceId, result: result)
+            } else {
+                callbacks.startHsiPrecision(deviceId: deviceId ?? "", result: result)
+            }
+        case Constants.Methods.STOP_HSI_PRECISION:
+            guard let args = call.arguments as? [String: Any] else {
+                result(false)
+                return
+            }
+            let deviceId = args["deviceId"] as? String
+            MuseLogger.info("FlutterBridge: STOP_HSI_PRECISION called - routing to AppDelegate", tag: "FlutterBridge")
+            if let appDelegate = appDelegate {
+                appDelegate.stopHsiPrecision(deviceId: deviceId, result: result)
+            } else {
+                callbacks.stopHsiPrecision(deviceId: deviceId ?? "", result: result)
+            }
+        // Band powers packets
+        case Constants.Methods.START_BAND_POWERS:
+            guard let args = call.arguments as? [String: Any] else {
+                result(false)
+                return
+            }
+            let deviceId = args["deviceId"] as? String
+            MuseLogger.info("FlutterBridge: START_BAND_POWERS called - routing to AppDelegate", tag: "FlutterBridge")
+            if let appDelegate = appDelegate {
+                appDelegate.startBandPowers(deviceId: deviceId, result: result)
+            } else {
+                callbacks.startBandPowers(deviceId: deviceId ?? "", result: result)
+            }
+        case Constants.Methods.STOP_BAND_POWERS:
+            guard let args = call.arguments as? [String: Any] else {
+                result(false)
+                return
+            }
+            let deviceId = args["deviceId"] as? String
+            MuseLogger.info("FlutterBridge: STOP_BAND_POWERS called - routing to AppDelegate", tag: "FlutterBridge")
+            if let appDelegate = appDelegate {
+                appDelegate.stopBandPowers(deviceId: deviceId, result: result)
+            } else {
+                callbacks.stopBandPowers(deviceId: deviceId ?? "", result: result)
+            }
+        // EEG derived packets
+        case Constants.Methods.START_EEG_DERIVED:
+            guard let args = call.arguments as? [String: Any] else {
+                result(false)
+                return
+            }
+            let deviceId = args["deviceId"] as? String
+            MuseLogger.info("FlutterBridge: START_EEG_DERIVED called - routing to AppDelegate", tag: "FlutterBridge")
+            if let appDelegate = appDelegate {
+                appDelegate.startEegDerived(deviceId: deviceId, result: result)
+            } else {
+                callbacks.startEegDerived(deviceId: deviceId ?? "", result: result)
+            }
+        case Constants.Methods.STOP_EEG_DERIVED:
+            guard let args = call.arguments as? [String: Any] else {
+                result(false)
+                return
+            }
+            let deviceId = args["deviceId"] as? String
+            MuseLogger.info("FlutterBridge: STOP_EEG_DERIVED called - routing to AppDelegate", tag: "FlutterBridge")
+            if let appDelegate = appDelegate {
+                appDelegate.stopEegDerived(deviceId: deviceId, result: result)
+            } else {
+                callbacks.stopEegDerived(deviceId: deviceId ?? "", result: result)
+            }
+        // Quantization packets
+        case Constants.Methods.START_QUANTIZATION:
+            guard let args = call.arguments as? [String: Any] else {
+                result(false)
+                return
+            }
+            let deviceId = args["deviceId"] as? String
+            MuseLogger.info("FlutterBridge: START_QUANTIZATION called - routing to AppDelegate", tag: "FlutterBridge")
+            if let appDelegate = appDelegate {
+                appDelegate.startQuantization(deviceId: deviceId, result: result)
+            } else {
+                callbacks.startQuantization(deviceId: deviceId ?? "", result: result)
+            }
+        case Constants.Methods.STOP_QUANTIZATION:
+            guard let args = call.arguments as? [String: Any] else {
+                result(false)
+                return
+            }
+            let deviceId = args["deviceId"] as? String
+            MuseLogger.info("FlutterBridge: STOP_QUANTIZATION called - routing to AppDelegate", tag: "FlutterBridge")
+            if let appDelegate = appDelegate {
+                appDelegate.stopQuantization(deviceId: deviceId, result: result)
+            } else {
+                callbacks.stopQuantization(deviceId: deviceId ?? "", result: result)
+            }
         // TODO: Remove these non-parity methods for strict Kotlin alignment
         case "scanDevices":
             callbacks.scanDevices(result: result)
