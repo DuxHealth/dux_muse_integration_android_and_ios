@@ -293,9 +293,27 @@ public class FlutterBridge: NSObject, FlutterStreamHandler, EventEmitter {
                 return
             }
             let deviceId = args["deviceId"] as? String
-            callbacks.getDeviceInfo(deviceId: deviceId, result: result)
+            // Route through AppDelegate for state validation (matching Android flow)
+            MuseLogger.info("FlutterBridge: GET_DEVICE_INFO called - routing to AppDelegate", tag: "FlutterBridge")
+            if let appDelegate = appDelegate {
+                MuseLogger.info("FlutterBridge: AppDelegate available, delegating to getDeviceInfo", tag: "FlutterBridge")
+                appDelegate.getDeviceInfo(deviceId: deviceId, result: result)
+            } else {
+                // Fallback to direct callback if no AppDelegate available
+                MuseLogger.warn("FlutterBridge: No AppDelegate available, using fallback callback", tag: "FlutterBridge")
+                callbacks.getDeviceInfo(deviceId: deviceId, result: result)
+            }
         case Constants.Methods.GET_ALL_DEVICE_INFO:
-            callbacks.getAllDeviceInfo(result: result)
+            // Route through AppDelegate for state validation (matching Android flow)
+            MuseLogger.info("FlutterBridge: GET_ALL_DEVICE_INFO called - routing to AppDelegate", tag: "FlutterBridge")
+            if let appDelegate = appDelegate {
+                MuseLogger.info("FlutterBridge: AppDelegate available, delegating to getAllDeviceInfo", tag: "FlutterBridge")
+                appDelegate.getAllDeviceInfo(result: result)
+            } else {
+                // Fallback to direct callback if no AppDelegate available
+                MuseLogger.warn("FlutterBridge: No AppDelegate available, using fallback callback", tag: "FlutterBridge")
+                callbacks.getAllDeviceInfo(result: result)
+            }
         case Constants.Methods.GET_CURRENT_PRESET:
             guard let args = call.arguments as? [String: Any],
                   let deviceId = args["deviceId"] as? String else {

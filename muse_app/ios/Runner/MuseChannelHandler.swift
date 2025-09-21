@@ -118,6 +118,25 @@ class MuseChannelHandler: NSObject, FlutterStreamHandler {
     
     // MARK: - FlutterStreamHandler Implementation
     
+    /// Gets device information for a specific device.
+    /// Delegates to MuseService for actual implementation.
+    /// 
+    /// - Parameter deviceId: The device ID to get info for, or nil for first available device
+    /// - Returns: Device information map or nil if device not found
+    func getDeviceInfo(deviceId: String?) -> [String: Any]? {
+        print("MuseChannelHandler: getDeviceInfo called with deviceId: \(deviceId ?? "nil")")
+        return museService.getDeviceInfo(deviceId: deviceId)
+    }
+    
+    /// Gets device information for all available devices.
+    /// Delegates to MuseService for actual implementation.
+    /// 
+    /// - Returns: List of device information maps
+    func getAllDeviceInfo() -> [[String: Any]] {
+        print("MuseChannelHandler: getAllDeviceInfo called")
+        return museService.getAllDeviceInfo()
+    }
+    
     func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
         return flutterBridge.onListen(withArguments: arguments, eventSink: events)
     }

@@ -16,7 +16,7 @@ public class DeviceInfoMapper {
             "name": muse.getName() ?? Constants.Defaults.UNKNOWN,
             "address": muse.getMacAddress() ?? "unknown",
             "connectionState": convertConnectionStateToString(muse.getConnectionState()),
-            "model": muse.getModel().rawValue,
+            "model": convertModelToString(muse.getModel()),
             "firmwareVersion": Constants.Defaults.UNKNOWN
         ]
         
@@ -65,7 +65,7 @@ public class DeviceInfoMapper {
         let baseInfo: [String: Any] = [
             "deviceId": muse.getMacAddress() ?? "unknown",
             "name": muse.getName() ?? Constants.Defaults.UNKNOWN,
-            "model": model.rawValue,
+            "model": convertModelToString(model),
             "family": family,
             "connectionState": convertConnectionStateToString(muse.getConnectionState()),
             "eegChannels": eegChannels
@@ -136,6 +136,25 @@ public class DeviceInfoMapper {
             return "NEEDS_UPDATE"
         @unknown default:
             return "UNKNOWN"
+        }
+    }
+    
+    /// Converts IXNMuseModel enum to string representation matching Kotlin format
+    /// 
+    /// - Parameter model: The Muse model enum value
+    /// - Returns: String representation of the model (e.g., "MU_02", "MU_03", "MS_03")
+    private static func convertModelToString(_ model: IXNMuseModel) -> String {
+        switch model {
+        case .mu02:
+            return "MU_02"
+        case .mu03:
+            return "MU_03"
+        case .mu06:
+            return "MU_06"
+        case .ms03:
+            return "MS_03"
+        @unknown default:
+            return Constants.Defaults.UNKNOWN
         }
     }
 }

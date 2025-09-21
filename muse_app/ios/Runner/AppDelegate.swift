@@ -130,4 +130,64 @@ import UIKit
     print("AppDelegate: MuseChannelHandler returned success: \(success)")
     result(success)
   }
+  
+  /// Gets device information for a specific device with state validation.
+  /// Equivalent to Android MainActivity.getDeviceInfo().
+  /// 
+  /// - Parameters:
+  ///   - deviceId: The device ID to get info for, or nil for first available device
+  ///   - result: The Flutter result callback
+  func getDeviceInfo(deviceId: String?, result: @escaping FlutterResult) {
+    print("AppDelegate: getDeviceInfo called with deviceId: \(deviceId ?? "nil")")
+    
+    // Validate state before getting device info (matching Android behavior)
+    guard museChannelHandler?.isInitialized() == true else {
+      print("AppDelegate: SDK not initialized, returning error")
+      result(FlutterError(
+        code: "SDK_NOT_INITIALIZED",
+        message: "Muse SDK not initialized",
+        details: nil
+      ))
+      return
+    }
+    
+    print("AppDelegate: SDK is initialized, delegating to MuseChannelHandler")
+    // Delegate to MuseService for actual device info retrieval
+    if let deviceInfo = museChannelHandler?.getDeviceInfo(deviceId: deviceId) {
+      print("AppDelegate: MuseChannelHandler returned device info")
+      result(deviceInfo)
+    } else {
+      print("AppDelegate: Device not found")
+      result(FlutterError(
+        code: "DEVICE_NOT_FOUND",
+        message: "Device not found",
+        details: nil
+      ))
+    }
+  }
+  
+  /// Gets device information for all available devices with state validation.
+  /// Equivalent to Android MainActivity.getAllDeviceInfo().
+  /// 
+  /// - Parameter result: The Flutter result callback
+  func getAllDeviceInfo(result: @escaping FlutterResult) {
+    print("AppDelegate: getAllDeviceInfo called")
+    
+    // Validate state before getting device info (matching Android behavior)
+    guard museChannelHandler?.isInitialized() == true else {
+      print("AppDelegate: SDK not initialized, returning error")
+      result(FlutterError(
+        code: "SDK_NOT_INITIALIZED",
+        message: "Muse SDK not initialized",
+        details: nil
+      ))
+      return
+    }
+    
+    print("AppDelegate: SDK is initialized, delegating to MuseChannelHandler")
+    // Delegate to MuseService for actual device info retrieval
+    let allDeviceInfo = museChannelHandler?.getAllDeviceInfo() ?? []
+    print("AppDelegate: MuseChannelHandler returned \(allDeviceInfo.count) devices")
+    result(allDeviceInfo)
+  }
 }
