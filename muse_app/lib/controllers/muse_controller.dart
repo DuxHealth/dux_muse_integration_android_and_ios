@@ -844,12 +844,27 @@ class MuseController {
 
       state.availablePresets = results[0] as List<PresetOption>;
       state.currentPreset = results[1] as String?;
-      state.updateSignalSupport(
-        state.availablePresets.firstWhere(
+
+      // Handle "None" preset case - treat as no preset set (default EEG support)
+      if (state.currentPreset == "None" || state.currentPreset == null) {
+        state.updateSignalSupport(null); // This will default to EEG support
+      } else {
+        // Debug: Log the current preset and available presets
+        _log.debug('Current preset: ${state.currentPreset}');
+        _log.debug(
+          'Available presets: ${state.availablePresets.map((p) => p.name).toList()}',
+        );
+
+        final foundPreset = state.availablePresets.firstWhere(
           (preset) => preset.name == state.currentPreset,
           orElse: () => PresetOption.fromMap({}),
-        ),
-      );
+        );
+
+        _log.debug(
+          'Found preset: ${foundPreset.name}, supportsEeg: ${foundPreset.supportsEeg}',
+        );
+        state.updateSignalSupport(foundPreset);
+      }
 
       _signalsController.add(Map.from(_deviceSignals));
     } catch (e) {
@@ -871,11 +886,9 @@ class MuseController {
     final state = _deviceSignals[deviceId];
     if (state == null) return false;
 
-    return _presetManager.canStartSignal(
-      deviceId,
-      signalType,
-      state.currentPreset,
-    );
+    // Use DeviceSignalState's signal support instead of PresetManager
+    // This properly handles null presets (defaults to EEG support)
+    return state.isSignalSupported(signalType);
   }
 
   /// Get error message for unsupported signal.
@@ -1078,6 +1091,18 @@ class MuseController {
 
         final eventType = safeEvent['type'] as String?;
 
+        // Debug: Log all events to see what's being received
+        if (eventType == 'dataPacket') {
+          print('🔍 Received dataPacket event: $safeEvent');
+          final payload = safeEvent['payload'] as Map<String, dynamic>?;
+          if (payload != null) {
+            final packetType = payload['type'] as String?;
+            if (packetType == 'IS_GOOD') {
+              print('🔍 IS_GOOD packet received: $safeEvent');
+            }
+          }
+        }
+
         switch (eventType) {
           case 'deviceDiscovery':
             _handleDeviceDiscovery(safeEvent);
@@ -1099,6 +1124,11 @@ class MuseController {
 
           case 'dataPacket':
             // Signal/quality data is handled by stream APIs; ignore here to avoid log spam
+            break;
+
+          case 'permissionStatus':
+            // Handle permission status events (e.g., Bluetooth permissions)
+            _handlePermissionStatus(safeEvent);
             break;
 
           default:
@@ -1305,6 +1335,8 @@ class MuseController {
         _ensureDeviceSubscriptions(deviceId);
         // Fetch device info to get accurate battery level
         _fetchDeviceInfo(deviceId);
+        // Fetch preset info to determine signal support
+        fetchPresetInfo(deviceId);
       } else if (connectionState == 'DISCONNECTED') {
         _teardownDeviceSubscriptions(_deviceSignals[deviceId]);
         _deviceSignals.remove(deviceId);
@@ -1314,6 +1346,40 @@ class MuseController {
       _signalsController.add(Map.from(_deviceSignals));
     } catch (e) {
       _handleError('Connection status processing error: $e');
+    }
+  }
+
+  void _handlePermissionStatus(Map<String, dynamic> event) {
+    try {
+      _log.debug('_handlePermissionStatus called with event: $event');
+      final data = event['data'];
+      if (data is! Map) {
+        _log.warn('Permission status data is not a Map: $data');
+        return;
+      }
+
+      final Map<String, dynamic> safeData = data is Map<String, dynamic>
+          ? data
+          : Map<String, dynamic>.fromEntries(
+              data.entries.map(
+                (entry) => MapEntry(entry.key.toString(), entry.value),
+              ),
+            );
+
+      final permissionType = safeData['permissionType'] as String?;
+      final isGranted = safeData['isGranted'] as bool?;
+      final message = safeData['message'] as String?;
+
+      _log.info(
+        'Permission status: $permissionType = ${isGranted == true ? 'granted' : 'denied'}${message != null ? ' - $message' : ''}',
+      );
+
+      // Update status if permission is denied
+      if (isGranted == false) {
+        _updateStatus('Permission denied: $permissionType');
+      }
+    } catch (e) {
+      _handleError('Permission status processing error: $e');
     }
   }
 
@@ -1478,22 +1544,58 @@ class MuseController {
     // Avoid duplicate subscriptions
     state.eegSub ??= _channel.eegStreamFor(deviceId).listen((data) {
       state.eegCount++;
+      _log.debug(
+        '📊 EEG packet received for $deviceId (count: ${state.eegCount}): $data',
+      );
       _signalsController.add(Map.from(_deviceSignals));
     });
     state.ppgSub ??= _channel.ppgStreamFor(deviceId).listen((data) {
       state.ppgCount++;
+      _log.debug(
+        '📊 PPG packet received for $deviceId (count: ${state.ppgCount})',
+      );
       _signalsController.add(Map.from(_deviceSignals));
     });
     state.fnirSub ??= _channel.fnirStreamFor(deviceId).listen((data) {
       state.fnirCount++;
+      _log.debug(
+        '📊 fNIR packet received for $deviceId (count: ${state.fnirCount})',
+      );
       _signalsController.add(Map.from(_deviceSignals));
     });
 
     // Quality measurement stream subscriptions
+    print(
+      '🔍 Setting up EEG Quality stream subscription for device: $deviceId',
+    );
     state.eegQualitySub ??= _channel.eegQualityStreamFor(deviceId).listen((
       data,
     ) {
       state.eegQualityCount++;
+      print(
+        '📊 EEG Quality packet received for $deviceId (count: ${state.eegQualityCount})',
+      );
+      _log.debug(
+        '📊 EEG Quality packet received for $deviceId (count: ${state.eegQualityCount})',
+      );
+      print('📊 EEG Quality data: $data');
+      _log.debug('📊 EEG Quality data: $data');
+
+      // Print detailed quality information
+      final payload = data['payload'] as Map<String, dynamic>?;
+      if (payload != null) {
+        final channels = payload['channels'] as Map<String, dynamic>?;
+        if (channels != null) {
+          print('📊 Electrode Contact Quality:');
+          _log.debug('📊 Electrode Contact Quality:');
+          channels.forEach((channel, isGood) {
+            final status = isGood ? '✅ GOOD' : '❌ POOR';
+            print('📊   $channel: $status');
+            _log.debug('📊   $channel: $status');
+          });
+        }
+      }
+
       _signalsController.add(Map.from(_deviceSignals));
     });
     state.ppgQualitySub ??= _channel.ppgQualityStreamFor(deviceId).listen((
