@@ -1,8 +1,276 @@
-# iOS Setup Instructions
+# iOS Muse App Package
 
-This document provides step-by-step instructions for setting up the Muse iOS project in Xcode.
+This document provides a comprehensive overview of the iOS Muse app package, including architecture, module roles, data flow, and setup instructions.
 
-## Setup Xcode
+## 📋 **Package Overview**
+
+The iOS Muse app is a **Flutter app with native iOS platform code** that interfaces with the Muse brain-sensing headband SDK. The Swift code acts as a bridge between the Flutter UI (Dart) and the native iOS Muse SDK, providing device discovery, connection management, and real-time data streaming capabilities.
+
+### **Architecture Summary**
+
+```
+Flutter UI (Dart)
+    ↓
+FlutterBridge (Swift) - Communication layer
+    ↓
+AppDelegate (Swift) - Public API facade
+    ↓
+MuseChannelHandler (Swift) - Request routing
+    ↓
+MuseService (Swift) - Core business logic
+    ↓
+Muse SDK (Native iOS Framework)
+```
+
+## 🏗️ **Module Overview & Roles**
+
+### **Core Communication Layer**
+
+| Module | Role | Responsibility |
+|--------|------|----------------|
+| **`AppDelegate.swift`** | **Public API Facade** | Single entry point for Flutter; validates state and delegates operations |
+| **`FlutterBridge.swift`** | **Communication Router** | Handles Flutter method calls, argument parsing, and event emission |
+
+### **Service Layer**
+
+| Module | Role | Responsibility |
+|--------|------|----------------|
+| **`MuseChannelHandler.swift`** | **Request Router** | Routes requests from AppDelegate to appropriate services |
+| **`MuseService.swift`** | **Core Business Logic** | Manages device discovery, connection, data streaming, and Muse SDK operations |
+
+### **Data Management Layer**
+
+| Module | Role | Responsibility |
+|--------|------|----------------|
+| **`DeviceRegistry.swift`** | **Device Storage** | Centralized device instance management and retrieval |
+| **`DeviceInfoMapper.swift`** | **Data Transformation** | Converts Muse SDK objects to Flutter-compatible data structures |
+
+### **Event Handling Layer**
+
+| Module | Role | Responsibility |
+|--------|------|----------------|
+| **`DataListenerFactory.swift`** | **Listener Creation** | Creates data listeners for different signal types (EEG, PPG, etc.) |
+| **`ConnectionListenerAdapter.swift`** | **Connection Events** | Handles device connection/disconnection events |
+| **`ErrorListenerAdapter.swift`** | **Error Handling** | Manages error events from the Muse SDK |
+
+### **Supporting Modules**
+
+| Module | Role | Responsibility |
+|--------|------|----------------|
+| **`PermissionManager.swift`** | **Permission Handling** | Manages iOS Bluetooth and device permissions |
+| **`Constants.swift`** | **Configuration** | Centralized constants, error codes, and configuration values |
+| **`MuseLogger.swift`** | **Logging** | Unified logging system for debugging and monitoring |
+| **`MainThread.swift`** | **Threading** | Ensures UI updates happen on the main thread |
+
+## 🔄 **Data Flow & Control Flow**
+
+### **1. Flutter → Native Communication**
+
+```
+Flutter calls method (e.g., "initializeSDK")
+    ↓
+FlutterBridge.handleMethodCall() receives the call
+    ↓
+FlutterBridge routes to AppDelegate.initializeMuseSDK()
+    ↓
+AppDelegate validates permissions and state
+    ↓
+AppDelegate delegates to MuseChannelHandler.initializeMuseService()
+    ↓
+MuseChannelHandler delegates to MuseService.initialize()
+    ↓
+MuseService initializes the Muse SDK
+    ↓
+Result flows back up the chain to Flutter
+```
+
+### **2. Device Discovery Flow**
+
+```
+Flutter calls "startDeviceScan"
+    ↓
+AppDelegate.startDeviceScan() validates state
+    ↓
+MuseService.startScan() calls museManager.startListening()
+    ↓
+Muse SDK discovers devices and calls MuseListenerAdapter
+    ↓
+MuseListenerAdapter emits "deviceDiscovery" events
+    ↓
+FlutterBridge.emit() sends events to Flutter
+    ↓
+Flutter UI updates with discovered devices
+```
+
+### **3. Device Connection Flow**
+
+```
+Flutter calls "connectDevice" with deviceId
+    ↓
+AppDelegate.connectDevice() validates state
+    ↓
+MuseService.connect() gets device from DeviceRegistry
+    ↓
+MuseService registers connection and error listeners
+    ↓
+Muse SDK attempts connection via muse.runAsynchronously()
+    ↓
+ConnectionListenerAdapter handles connection events
+    ↓
+Events are emitted back to Flutter via FlutterBridge
+```
+
+### **4. Data Streaming Flow**
+
+```
+Flutter calls "startEeg" with deviceId
+    ↓
+MuseService.startEeg() registers data listener for EEG signals
+    ↓
+DataListenerFactory creates listener for .eeg packet type
+    ↓
+Muse SDK streams EEG data to the listener
+    ↓
+DataListenerAdapter processes the data packet
+    ↓
+MuseService.handleDataPacket() emits "dataPacket" event
+    ↓
+FlutterBridge.emit() sends data to Flutter
+    ↓
+Flutter UI displays real-time EEG data
+```
+
+## 📱 **Detailed Module Descriptions**
+
+### **AppDelegate.swift - The Public API Facade**
+
+**Purpose**: Provides a clean, high-level API that Flutter directly calls.
+
+**Key Characteristics**:
+- **Single Responsibility**: Each method does one specific operation
+- **State Validation**: Always checks if SDK is initialized before operations
+- **Error Handling**: Provides consistent error responses with proper error codes
+- **Delegation**: Routes requests to the appropriate service layer
+- **No Business Logic**: Contains no complex Muse SDK operations
+
+**Public Methods**:
+```swift
+func initializeMuseSDK(result: @escaping FlutterResult)
+func startDeviceScan(result: @escaping FlutterResult)
+func stopDeviceScan(result: @escaping FlutterResult)
+func connectDevice(deviceId: String, result: @escaping FlutterResult)
+func disconnectDevice(deviceId: String?, result: @escaping FlutterResult)
+func getDeviceInfo(deviceId: String?, result: @escaping FlutterResult)
+func getAllDeviceInfo(result: @escaping FlutterResult)
+func getCurrentPreset(deviceId: String?, result: @escaping FlutterResult)
+func setPreset(deviceId: String?, presetName: String?, result: @escaping FlutterResult)
+```
+
+### **FlutterBridge.swift - The Communication Router**
+
+**Purpose**: Handles low-level communication between Flutter and native code.
+
+**Key Characteristics**:
+- **Method Routing**: Routes Flutter method calls to the right handler
+- **Argument Parsing**: Extracts and validates parameters from Flutter calls
+- **Event Emission**: Sends events back to Flutter via event channels
+- **Protocol Implementation**: Implements `FlutterStreamHandler` for event streaming
+- **Fallback Logic**: Has fallback mechanisms when AppDelegate isn't available
+
+**Key Methods**:
+```swift
+private func handleMethodCall(_ call: FlutterMethodCall, result: @escaping FlutterResult)
+public func emit(type: String, data: [String: Any])
+public func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink)
+```
+
+### **MuseService.swift - The Core Business Logic**
+
+**Purpose**: Manages all Muse device operations and SDK interactions.
+
+**Key Characteristics**:
+- **Device Management**: Handles device discovery, connection, and disconnection
+- **Data Streaming**: Manages real-time data streaming for various signal types
+- **Listener Management**: Registers and unregisters data listeners
+- **State Tracking**: Maintains initialization, scanning, and connection states
+- **Event Emission**: Emits events for device discovery, connection status, and data packets
+
+**Key Methods**:
+```swift
+public func initialize() -> Bool
+public func startScan() -> Bool
+public func stopScan() -> Bool
+public func connect(deviceId: String) -> Bool
+public func disconnect(deviceId: String?) -> Bool
+public func startEeg(deviceId: String?) -> Bool
+public func startPpg(deviceId: String?) -> Bool
+public func startEegQuality(deviceId: String?) -> Bool
+```
+
+### **DeviceRegistry.swift - Device Storage Management**
+
+**Purpose**: Centralized management of Muse device instances.
+
+**Key Characteristics**:
+- **Device Storage**: Stores and retrieves Muse device instances by ID
+- **Connection Tracking**: Tracks device connection states
+- **Device Creation**: Creates new device instances when needed
+- **Registry Management**: Provides methods to add, remove, and query devices
+
+**Key Methods**:
+```swift
+func get(_ deviceId: String) -> IXNMuse?
+func put(_ deviceId: String, muse: IXNMuse)
+func remove(_ deviceId: String) -> IXNMuse?
+func getOrCreate(_ deviceId: String) -> IXNMuse?
+func keys() -> Set<String>
+```
+
+### **DeviceInfoMapper.swift - Data Transformation**
+
+**Purpose**: Converts Muse SDK objects to Flutter-compatible data structures.
+
+**Key Characteristics**:
+- **Data Mapping**: Converts Muse device objects to dictionaries
+- **Model Conversion**: Maps Muse model enums to string representations
+- **State Conversion**: Converts connection states to Flutter-compatible strings
+- **Comprehensive Info**: Builds detailed device information for Flutter consumption
+
+**Key Methods**:
+```swift
+static func build(_ muse: IXNMuse, includeExtendedInfo: Bool = false) -> [String: Any]
+static func buildComprehensive(_ muse: IXNMuse, batterySnapshot: Double? = nil) -> [String: Any]
+```
+
+## 🔧 **Key iOS Development Concepts**
+
+### **Protocols and Delegates**
+- **Protocols** define contracts that classes must implement
+- **Delegates** allow objects to communicate without tight coupling
+- `MuseService` implements `Callbacks` protocol
+- `FlutterBridge` implements `EventEmitter` protocol
+
+### **Optionals and Guard Statements**
+- **Optionals** (`String?`) can be `nil` or contain a value
+- **Guard statements** safely unwrap optionals and return early on failure
+- Prevents crash-prone code and provides clear error handling
+
+### **Closures and Callbacks**
+- **Closures** are anonymous functions used for callbacks
+- `[weak self]` prevents memory leaks in closures
+- Used extensively for event handling and data processing
+
+### **Error Handling**
+- **Do-catch blocks** handle errors gracefully
+- **Try** marks operations that might fail
+- **Catch** handles any errors that occur
+
+### **Memory Management**
+- **Weak references** prevent retain cycles
+- **Strong references** keep objects alive
+- Critical for preventing memory leaks in iOS apps
+
+## 🚀 **Setup Instructions**
 
 ### 1. Open the Xcode Workspace
 
@@ -183,3 +451,12 @@ flutter pub get
 ```
 
 Then in Xcode: Product → Clean Build Folder (Cmd+Shift+K)
+
+## 🎯 **Key Takeaways**
+
+- **Flutter directly uses only `AppDelegate.swift`** - all other modules are internal implementation
+- **Layered architecture** provides clean separation of concerns
+- **Protocol-based design** enables flexible and testable code
+- **Memory management** is critical for iOS app stability
+- **Error handling** prevents crashes and provides user feedback
+- **Event-driven architecture** enables real-time data streaming
