@@ -922,6 +922,53 @@ public class MuseService: Callbacks {
             return .presetAb
         case "PRESET_AD":
             return .presetAd
+        
+        // MS_03 (Muse S 2025) specific presets
+        case "PRESET_1021":
+            return .preset1021
+        case "PRESET_1022":
+            return .preset1022
+        case "PRESET_1023":
+            return .preset1023
+        case "PRESET_1024":
+            return .preset1024
+        case "PRESET_1025":
+            return .preset1025
+        case "PRESET_1026":
+            return .preset1026
+        case "PRESET_1027":
+            return .preset1027
+        case "PRESET_1028":
+            return .preset1028
+        case "PRESET_1029":
+            return .preset1029
+        case "PRESET_102A":
+            return .preset102A
+        case "PRESET_1031":
+            return .preset1031
+        case "PRESET_1032":
+            return .preset1032
+        case "PRESET_1033":
+            return .preset1033
+        case "PRESET_1034":
+            return .preset1034
+        case "PRESET_1035":
+            return .preset1035
+        case "PRESET_1036":
+            return .preset1036
+        case "PRESET_1041":
+            return .preset1041
+        case "PRESET_1042":
+            return .preset1042
+        case "PRESET_1043":
+            return .preset1043
+        case "PRESET_1044":
+            return .preset1044
+        case "PRESET_1045":
+            return .preset1045
+        case "PRESET_1046":
+            return .preset1046
+        
         default:
             MuseLogger.warn("Unknown preset name: \(presetName)", tag: "MuseService")
             return nil
@@ -976,6 +1023,53 @@ public class MuseService: Callbacks {
             return "PRESET_AB"
         case .presetAd:
             return "PRESET_AD"
+        
+        // MS_03 (Muse S 2025) specific presets
+        case .preset1021:
+            return "PRESET_1021"
+        case .preset1022:
+            return "PRESET_1022"
+        case .preset1023:
+            return "PRESET_1023"
+        case .preset1024:
+            return "PRESET_1024"
+        case .preset1025:
+            return "PRESET_1025"
+        case .preset1026:
+            return "PRESET_1026"
+        case .preset1027:
+            return "PRESET_1027"
+        case .preset1028:
+            return "PRESET_1028"
+        case .preset1029:
+            return "PRESET_1029"
+        case .preset102A:
+            return "PRESET_102A"
+        case .preset1031:
+            return "PRESET_1031"
+        case .preset1032:
+            return "PRESET_1032"
+        case .preset1033:
+            return "PRESET_1033"
+        case .preset1034:
+            return "PRESET_1034"
+        case .preset1035:
+            return "PRESET_1035"
+        case .preset1036:
+            return "PRESET_1036"
+        case .preset1041:
+            return "PRESET_1041"
+        case .preset1042:
+            return "PRESET_1042"
+        case .preset1043:
+            return "PRESET_1043"
+        case .preset1044:
+            return "PRESET_1044"
+        case .preset1045:
+            return "PRESET_1045"
+        case .preset1046:
+            return "PRESET_1046"
+        
         @unknown default:
             MuseLogger.warn("Unknown preset enum value: \(preset.rawValue)", tag: "MuseService")
             return nil
