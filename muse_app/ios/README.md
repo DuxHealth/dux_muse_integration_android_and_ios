@@ -52,6 +52,22 @@ Muse SDK (Native iOS Framework)
 | **`DataListenerFactory.swift`** | **Listener Creation** | Creates data listeners for different signal types (EEG, PPG, etc.) |
 | **`ConnectionListenerAdapter.swift`** | **Connection Events** | Handles device connection/disconnection events |
 | **`ErrorListenerAdapter.swift`** | **Error Handling** | Manages error events from the Muse SDK |
+| **`ConnectionListenerFactory.swift`** | **Connection Listener Factory** | Factory for creating connection listeners with custom handlers |
+| **`ErrorListenerFactory.swift`** | **Error Listener Factory** | Factory for creating error listeners with custom handlers |
+| **`MuseListenerAdapter.swift`** | **Device Discovery Listener** | Handles device discovery events from Muse SDK |
+
+### **Event System Layer**
+
+| Module | Role | Responsibility |
+|--------|------|----------------|
+| **`AppEvent.swift`** | **Event Type Definitions** | Defines typed event structures for type-safe event handling |
+| **`EventPayloadMapper.swift`** | **Event Serialization** | Maps typed events to Flutter-compatible payload format |
+
+### **Data Models Layer**
+
+| Module | Role | Responsibility |
+|--------|------|----------------|
+| **`DeviceInfo.swift`** | **Device Data Model** | Represents a Muse device with all its properties and metadata |
 
 ### **Supporting Modules**
 
@@ -242,6 +258,138 @@ static func build(_ muse: IXNMuse, includeExtendedInfo: Bool = false) -> [String
 static func buildComprehensive(_ muse: IXNMuse, batterySnapshot: Double? = nil) -> [String: Any]
 ```
 
+### **DeviceInfo.swift - Device Data Model**
+
+**Purpose**: Represents a Muse device with all its properties and metadata.
+
+**Key Characteristics**:
+- **Immutable Data Model**: All properties are read-only after initialization
+- **Flutter Serialization**: Provides `toMap()` method for Flutter communication
+- **Comprehensive Properties**: Includes ID, name, address, connection state, signal strength, firmware info
+- **Optional Metadata**: Handles optional fields like battery level and firmware version
+
+**Key Properties**:
+```swift
+let id: String
+let name: String
+let address: String
+let isConnected: Bool
+let connectionState: String
+let rssi: Int32
+let model: String?
+let firmwareVersion: String?
+let batteryLevel: Int?
+let lastSeen: Int64
+let isPaired: Bool?
+```
+
+### **AppEvent.swift - Event Type Definitions**
+
+**Purpose**: Defines typed event structures for type-safe event handling.
+
+**Key Characteristics**:
+- **Sealed Interface**: `AppEvent` protocol defines all possible event types
+- **Type Safety**: Each event type has its own struct with specific properties
+- **Structured Data**: Events contain well-defined data structures
+- **Timestamp Support**: Most events include automatic timestamp generation
+
+**Event Types**:
+```swift
+public struct PermissionStatus: AppEvent
+public struct ScanStatus: AppEvent
+public struct DeviceDiscovery: AppEvent
+public struct ConnectionStatus: AppEvent
+public struct Error: AppEvent
+public struct DataPacket: AppEvent
+```
+
+### **EventPayloadMapper.swift - Event Serialization**
+
+**Purpose**: Maps typed events to the exact Dart payload shapes consumed by the Flutter app.
+
+**Key Characteristics**:
+- **Type-Safe Mapping**: Converts Swift event structs to Flutter-compatible dictionaries
+- **Consistent Format**: Ensures all events follow the same payload structure
+- **Helper Methods**: Provides convenience methods for common event mappings
+- **Flutter Compatibility**: Outputs data in the exact format expected by Flutter
+
+**Key Methods**:
+```swift
+static func mapToFlutterPayload(_ event: AppEvent) -> [String: Any]
+static func mapDeviceDiscovery(devices: [DeviceInfo], scanActive: Bool) -> [String: Any]
+static func mapScanStatus(status: String, message: String) -> [String: Any]
+static func mapConnectionStatus(deviceInfo: [String: Any]) -> [String: Any]
+static func mapError(type: String, error: String, details: String? = nil, deviceId: String? = nil) -> [String: Any]
+static func mapDataPacket(deviceId: String, type: String, payload: [String: Any], timestamp: Int64? = nil) -> [String: Any]
+```
+
+### **ConnectionListenerFactory.swift - Connection Listener Factory**
+
+**Purpose**: Factory for creating connection listeners with custom handlers.
+
+**Key Characteristics**:
+- **Factory Pattern**: Provides a clean way to create connection listeners
+- **Custom Handlers**: Allows custom connection status change handlers
+- **Type Safety**: Uses type aliases for handler function signatures
+- **Encapsulation**: Hides the private implementation details
+
+**Key Methods**:
+```swift
+public static func create(deviceId: String, onStatus: @escaping ConnectionStatusHandler) -> IXNMuseConnectionListener
+```
+
+### **ErrorListenerFactory.swift - Error Listener Factory**
+
+**Purpose**: Factory for creating error listeners with custom handlers.
+
+**Key Characteristics**:
+- **Factory Pattern**: Provides a clean way to create error listeners
+- **Custom Handlers**: Allows custom error handling logic
+- **Type Safety**: Uses type aliases for handler function signatures
+- **Error Processing**: Handles Muse SDK error objects and extracts relevant information
+
+**Key Methods**:
+```swift
+public static func create(deviceId: String, onError: @escaping ErrorHandler) -> IXNMuseErrorListener
+```
+
+### **MuseListenerAdapter.swift - Device Discovery Listener**
+
+**Purpose**: Handles device discovery events from the Muse SDK.
+
+**Key Characteristics**:
+- **Discovery Management**: Responds to Muse SDK device list changes
+- **Immediate Emission**: Ensures devices appear during scanning, not just when scan stops
+- **Device Processing**: Converts discovered devices to Flutter-compatible format
+- **State Tracking**: Tracks scanning state for proper event emission
+
+**Key Methods**:
+```swift
+func museListChanged()
+```
+
+### **HsiPrecision.swift - Headband Fit Quality**
+
+**Purpose**: Represents the precision level of headband fit quality (HSI_PRECISION).
+
+**Key Characteristics**:
+- **Enum-Based**: Uses Swift enum for type-safe headband fit quality levels
+- **SDK Mapping**: Maps libmuse SDK values (1=good, 2=mediocre, 4=poor) to readable enum cases
+- **Conversion Function**: Provides utility function to convert Int values to enum
+- **Comprehensive Coverage**: Handles all possible values including unknown cases
+
+**Key Components**:
+```swift
+public enum HsiPrecision: String, CaseIterable {
+    case GOOD = "GOOD"
+    case MEDIOCRE = "MEDIOCRE"
+    case POOR = "POOR"
+    case UNKNOWN = "UNKNOWN"
+}
+
+public func hsiPrecisionFromInt(_ intValue: Int) -> HsiPrecision
+```
+
 ## 🔧 **Key iOS Development Concepts**
 
 ### **Protocols and Delegates**
@@ -368,6 +516,7 @@ Runner/
 ├── Base.lproj/ (existing)
 ├── bridge/ (NEW)
 │   ├── FlutterBridge.swift
+│   ├── EventEmitter.swift
 │   └── events/
 │       ├── AppEvent.swift
 │       └── EventPayloadMapper.swift
@@ -379,7 +528,10 @@ Runner/
 │   └── listeners/
 │       ├── DataListenerFactory.swift
 │       ├── ConnectionListenerAdapter.swift
-│       └── ErrorListenerAdapter.swift
+│       ├── ConnectionListenerFactory.swift
+│       ├── ErrorListenerAdapter.swift
+│       ├── ErrorListenerFactory.swift
+│       └── MuseListenerAdapter.swift
 ├── permissions/ (NEW)
 │   └── PermissionManager.swift
 ├── config/ (NEW)
