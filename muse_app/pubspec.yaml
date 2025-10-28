@@ -39,6 +39,7 @@ dependencies:
   logging: ^1.2.0          # Official Dart logging package
   logger: ^2.0.2           # Enhanced logging with colors/formatting
   shared_preferences: ^2.2.2  # Add this line
+  path_provider: ^2.1.0   # File system access
 
 dev_dependencies:
   flutter_test:

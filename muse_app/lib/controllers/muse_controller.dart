@@ -16,6 +16,8 @@
 /// - Reactive state management via streams
 
 import 'dart:async';
+import 'dart:io';
+import 'package:path_provider/path_provider.dart';
 import '../services/muse_platform_channel.dart';
 import '../models/preset_option.dart';
 import '../services/logging_service.dart';
@@ -87,8 +89,11 @@ class MuseController {
   }
 
   final MusePlatformChannel _channel;
-  final LoggingService _log;
-  final PresetManager _presetManager;
+    final LoggingService _log;
+    final PresetManager _presetManager;
+    
+    // Simple EEG recording
+    File? _eegFile;
 
   // === Stream Controllers ===
   final StreamController<List<MuseDevice>> _devicesController =
@@ -311,6 +316,9 @@ class MuseController {
           state.isEegActive = true;
           state.eegCount = 0;
           _signalsController.add(Map.from(_deviceSignals));
+          
+          // Start simple EEG recording
+          await _startEegRecording(deviceId);
         }
         return true;
       }
@@ -326,6 +334,10 @@ class MuseController {
   /// The [deviceId] parameter specifies the unique identifier of the device.
   Future<void> stopEeg(String deviceId) async {
     _log.info('Stopping EEG for $deviceId');
+    
+    // Stop EEG recording
+    await _stopEegRecording();
+    
     final ok = await _channel.stopEeg(deviceId);
     if (ok) {
       final state = _deviceSignals[deviceId];
@@ -1732,6 +1744,65 @@ class MuseController {
       }
     } catch (e) {
       _log.error('Failed to fetch device info for $deviceId: $e');
+    }
+  }
+
+  // === Simple EEG Recording Methods ===
+  
+  /// Start simple EEG recording to a CSV file
+  Future<void> _startEegRecording(String deviceId) async {
+    try {
+      // Get app documents directory
+      final directory = await getApplicationDocumentsDirectory();
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final fileName = '${deviceId}_eeg_$timestamp.csv';
+      _eegFile = File('${directory.path}/$fileName');
+      
+      // Write CSV header
+      await _eegFile!.writeAsString('timestamp,eeg1,eeg2,eeg3,eeg4\n');
+      
+      _log.info('Started EEG recording to: ${_eegFile!.path}');
+      
+      // Subscribe to EEG stream and write data
+      _channel.eegStreamFor(deviceId).listen((data) {
+        _writeEegData(data);
+      });
+      
+    } catch (e) {
+      _log.error('Failed to start EEG recording: $e');
+    }
+  }
+  
+  /// Write EEG data to file
+  void _writeEegData(Map<String, dynamic> data) {
+    if (_eegFile == null) return;
+    
+    try {
+      final payload = data['payload'];
+      if (payload != null && payload is Map) {
+        final timestamp = payload['timestamp'];
+        final channels = payload['channels'];
+        if (channels != null && channels is Map) {
+          final eeg1 = channels['EEG1'] ?? 0.0;
+          final eeg2 = channels['EEG2'] ?? 0.0;
+          final eeg3 = channels['EEG3'] ?? 0.0;
+          final eeg4 = channels['EEG4'] ?? 0.0;
+          
+          // Write CSV line
+          final csvLine = '$timestamp,$eeg1,$eeg2,$eeg3,$eeg4\n';
+          _eegFile!.writeAsStringSync(csvLine, mode: FileMode.append);
+        }
+      }
+    } catch (e) {
+      _log.warn('Failed to write EEG data: $e');
+    }
+  }
+  
+  /// Stop EEG recording
+  Future<void> _stopEegRecording() async {
+    if (_eegFile != null) {
+      _log.info('Stopped EEG recording. File saved to: ${_eegFile!.path}');
+      _eegFile = null;
     }
   }
 }
